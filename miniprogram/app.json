@@ -5,14 +5,41 @@
     "pages/item-form/index",
     "pages/item-detail/index",
     "pages/stock/index",
-    "pages/categories/index"
+    "pages/categories/index",
+    "pages/profile/index"
   ],
   "window": {
-    "navigationBarTitleText": "启元通物品管理",
+    "navigationBarTitleText": "启元通通讯",
     "navigationBarBackgroundColor": "#0052d9",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#f4f7fb",
     "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#697386",
+    "selectedColor": "#0756c7",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "主页",
+        "iconPath": "assets/tab-home.png",
+        "selectedIconPath": "assets/tab-home-active.png"
+      },
+      {
+        "pagePath": "pages/categories/index",
+        "text": "分类",
+        "iconPath": "assets/tab-category.png",
+        "selectedIconPath": "assets/tab-category-active.png"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的",
+        "iconPath": "assets/tab-profile.png",
+        "selectedIconPath": "assets/tab-profile-active.png"
+      }
+    ]
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"
