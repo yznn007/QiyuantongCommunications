@@ -11,19 +11,36 @@ export class QueryService {
     const input = asRecord(payload);
     const keyword = optionalString(input.keyword, 100).toUpperCase();
     const categoryId = optionalString(input.categoryId, 64);
+    const includeDisabled = booleanValue(input.includeDisabled);
     const [items, categories, instances] = await Promise.all([
-      this.repository.listItems(booleanValue(input.includeDisabled)),
+      this.repository.listItems(includeDisabled),
       this.repository.listCategories(true),
       this.repository.listInstances()
     ]);
     const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+    const categoryById = new Map(categories.map((category) => [category.id, category]));
+    const childIds = new Set(
+      categories
+        .filter((category) => category.parentId === categoryId)
+        .map((category) => category.id)
+    );
     const instanceCount = new Map<string, number>();
     for (const instance of instances) {
       if (instance.status === 'in_stock')
         instanceCount.set(instance.itemId, (instanceCount.get(instance.itemId) ?? 0) + 1);
     }
     return items
-      .filter((item) => !categoryId || item.categoryId === categoryId)
+      .filter(
+        (item) => !categoryId || item.categoryId === categoryId || childIds.has(item.categoryId)
+      )
+      .filter((item) => {
+        if (includeDisabled) return true;
+        const category = categoryById.get(item.categoryId);
+        return (
+          category?.enabled === true &&
+          (!category.parentId || categoryById.get(category.parentId)?.enabled === true)
+        );
+      })
       .filter((item) => {
         if (!keyword) return true;
         return [item.name, item.internalCode, item.barcode ?? ''].some((value) =>
