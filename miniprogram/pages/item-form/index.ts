@@ -2,6 +2,7 @@ import type { Category, ItemDetail, TrackingMode } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-service';
 import { scanInventoryCode } from '../../utils/scan';
+import { buildItemCategorySelection } from '../categories/workbench-state';
 
 Page({
   data: {
@@ -10,6 +11,8 @@ Page({
     categoryId: '',
     categoryIndex: 0,
     categories: [] as Category[],
+    allCategories: [] as Category[],
+    requestedCategoryId: '',
     trackingMode: 'quantity' as TrackingMode,
     unit: '件',
     barcode: '',
@@ -24,7 +27,10 @@ Page({
   },
 
   async onLoad(options: Record<string, string | undefined>) {
-    if (options.barcode) this.setData({ barcode: decodeURIComponent(options.barcode) });
+    this.setData({
+      ...(options.barcode ? { barcode: decodeURIComponent(options.barcode) } : {}),
+      requestedCategoryId: options.categoryId ? decodeURIComponent(options.categoryId) : ''
+    });
     await this.loadCategories(Boolean(options.id));
     if (options.id) await this.loadItem(options.id);
   },
@@ -47,15 +53,17 @@ Page({
       return;
     }
     const item = result.data.item;
-    const categoryIndex = Math.max(
-      0,
-      this.data.categories.findIndex((category) => category.id === item.categoryId)
+    const selection = buildItemCategorySelection(
+      this.data.allCategories,
+      this.data.requestedCategoryId,
+      item.categoryId
     );
     this.setData({
       id: item.id,
       name: item.name,
-      categoryId: item.categoryId,
-      categoryIndex,
+      categories: selection.categories,
+      categoryId: selection.categoryId,
+      categoryIndex: selection.categoryIndex,
       trackingMode: item.trackingMode,
       unit: item.unit,
       barcode: item.barcode ?? '',
@@ -74,11 +82,16 @@ Page({
       showApiError(result.error);
       return;
     }
-    const selected = result.data.find((category) => category.id === this.data.categoryId);
+    const selection = buildItemCategorySelection(
+      result.data,
+      this.data.requestedCategoryId,
+      this.data.id ? this.data.categoryId : ''
+    );
     this.setData({
-      categories: result.data,
-      categoryId: selected?.id ?? result.data[0]?.id ?? '',
-      categoryIndex: selected ? result.data.indexOf(selected) : 0
+      allCategories: result.data,
+      categories: selection.categories,
+      categoryId: selection.categoryId,
+      categoryIndex: selection.categoryIndex
     });
   },
 
@@ -98,7 +111,10 @@ Page({
   },
   onCategoryChange(event: WechatMiniprogram.PickerChange) {
     const categoryIndex = Number(event.detail.value);
-    this.setData({ categoryIndex, categoryId: this.data.categories[categoryIndex]?.id ?? '' });
+    this.setData({
+      categoryIndex,
+      categoryId: this.data.categories[categoryIndex]?.id ?? ''
+    });
   },
 
   async scanBarcode() {
