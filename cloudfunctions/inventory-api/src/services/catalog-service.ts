@@ -34,16 +34,38 @@ export class CatalogService {
     if (id && !current) throw new DomainError('NOT_FOUND', '分类不存在');
     if (current) assertVersion(current.version, expectedVersion(input.expectedVersion));
     const name = requiredString(input.name, '请输入分类名称', 40);
+    const parentId = optionalString(input.parentId, 64) || undefined;
+    if (parentId) {
+      const parent = await this.repository.getCategory(parentId);
+      if (!parent) throw new DomainError('NOT_FOUND', '父分类不存在');
+      if (!parent.enabled || parent.parentId || parent.id === current?.id) {
+        throw new DomainError('STATE_CONFLICT', '二级分类必须挂到启用的一级分类');
+      }
+    }
+    if (current && Boolean(current.parentId) !== Boolean(parentId)) {
+      const [categories, items] = await Promise.all([
+        this.repository.listCategories(true),
+        this.repository.listItems(true)
+      ]);
+      if (
+        categories.some((category) => category.parentId === current.id) ||
+        items.some((item) => item.categoryId === current.id)
+      ) {
+        throw new DomainError('STATE_CONFLICT', '已有子分类或关联物品，不能变更分类层级');
+      }
+    }
     const duplicate = (await this.repository.listCategories(true)).find(
       (category) =>
         category.id !== current?.id &&
         category.name.toLocaleLowerCase() === name.toLocaleLowerCase() &&
+        (category.parentId ?? '') === (parentId ?? '') &&
         category.enabled
     );
     if (duplicate) throw new DomainError('STATE_CONFLICT', '已存在同名分类');
     const category: Category = {
       id: current?.id ?? createId(),
       name,
+      ...(parentId ? { parentId } : {}),
       sortOrder: integer(input.sortOrder ?? 0, '排序值必须是非负整数'),
       enabled: current?.enabled ?? true,
       version: (current?.version ?? 0) + 1,
@@ -62,11 +84,18 @@ export class CatalogService {
     assertVersion(current.version, expectedVersion(input.expectedVersion));
     const enabled = booleanValue(input.enabled, !current.enabled);
     if (enabled) {
+      if (current.parentId) {
+        const parent = await this.repository.getCategory(current.parentId);
+        if (!parent || !parent.enabled) {
+          throw new DomainError('STATE_CONFLICT', '父分类未启用，不能恢复二级分类');
+        }
+      }
       const duplicate = (await this.repository.listCategories(true)).find(
         (category) =>
           category.id !== current.id &&
           category.enabled &&
-          category.name.toLocaleLowerCase() === current.name.toLocaleLowerCase()
+          category.name.toLocaleLowerCase() === current.name.toLocaleLowerCase() &&
+          (category.parentId ?? '') === (current.parentId ?? '')
       );
       if (duplicate) throw new DomainError('STATE_CONFLICT', '已有同名的启用分类');
     }

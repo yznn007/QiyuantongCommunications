@@ -5,6 +5,7 @@ export type MovementType = 'inbound' | 'outbound' | 'adjustment';
 export interface Category {
   id: string;
   name: string;
+  parentId?: string;
   sortOrder: number;
   enabled: boolean;
   version: number;
