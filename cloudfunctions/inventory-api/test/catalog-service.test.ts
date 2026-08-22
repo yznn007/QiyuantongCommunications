@@ -91,6 +91,40 @@ class MemoryRepository implements InventoryRepository {
 }
 
 describe('分类层级', () => {
+  it('不允许将新物品关联到一级分类', async () => {
+    const service = new CatalogService(new MemoryRepository());
+    const root = await service.saveCategory({ name: '线材', sortOrder: 0 });
+
+    await expect(
+      service.saveItem({
+        name: '旧网线',
+        categoryId: root.id,
+        trackingMode: 'quantity',
+        unit: '条',
+        imageFileIds: [],
+        note: ''
+      })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+  });
+
+  it('仅允许挂到启用一级分类下的启用二级分类', async () => {
+    const service = new CatalogService(new MemoryRepository());
+    const root = await service.saveCategory({ name: '线材', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '网线', parentId: root.id, sortOrder: 0 });
+    const payload = {
+      name: '六类网线',
+      categoryId: child.id,
+      trackingMode: 'quantity' as const,
+      unit: '条',
+      imageFileIds: [],
+      note: ''
+    };
+
+    await expect(service.saveItem(payload)).resolves.toMatchObject({ categoryId: child.id });
+    await service.toggleCategory({ id: root.id, enabled: false });
+    await expect(service.saveItem(payload)).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+  });
+
   it('只允许两级分类且二级分类必须挂到启用的一级分类', async () => {
     const service = new CatalogService(new MemoryRepository());
     const root = await service.saveCategory({ name: '线材', sortOrder: 0 });

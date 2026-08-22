@@ -119,6 +119,11 @@ export class CatalogService {
     const categoryId = requiredString(input.categoryId, '请选择分类', 64);
     const category = await this.repository.getCategory(categoryId);
     if (!category) throw new DomainError('NOT_FOUND', '分类不存在');
+    if (!category.parentId) throw new DomainError('STATE_CONFLICT', '物品必须关联到二级分类');
+    const parent = await this.repository.getCategory(category.parentId);
+    if (!parent || !parent.enabled) {
+      throw new DomainError('STATE_CONFLICT', '二级分类的父分类未启用');
+    }
     if (!category.enabled && current?.categoryId !== categoryId) {
       throw new DomainError('STATE_CONFLICT', '该分类已停用，请选择其他分类');
     }
