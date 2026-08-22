@@ -26,7 +26,9 @@ class MemoryRepository implements InventoryRepository {
   }
 
   listItems(includeDisabled = false): Promise<Item[]> {
-    return Promise.resolve([...this.items.values()].filter((item) => includeDisabled || item.enabled));
+    return Promise.resolve(
+      [...this.items.values()].filter((item) => includeDisabled || item.enabled)
+    );
   }
 
   getItem(id: string): Promise<Item | null> {
@@ -70,7 +72,16 @@ class MemoryRepository implements InventoryRepository {
 
 function category(id: string, enabled = true, parentId?: string): Category {
   const now = new Date('2026-08-23T00:00:00Z');
-  return { id, name: id, ...(parentId ? { parentId } : {}), sortOrder: 0, enabled, version: 1, createdAt: now, updatedAt: now };
+  return {
+    id,
+    name: id,
+    ...(parentId ? { parentId } : {}),
+    sortOrder: 0,
+    enabled,
+    version: 1,
+    createdAt: now,
+    updatedAt: now
+  };
 }
 
 function item(id: string, categoryId: string, enabled = true): Item {

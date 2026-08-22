@@ -28,7 +28,9 @@ class MemoryRepository implements InventoryRepository {
   }
 
   listItems(includeDisabled = false): Promise<Item[]> {
-    return Promise.resolve([...this.items.values()].filter((item) => includeDisabled || item.enabled));
+    return Promise.resolve(
+      [...this.items.values()].filter((item) => includeDisabled || item.enabled)
+    );
   }
 
   getItem(id: string): Promise<Item | null> {
@@ -72,7 +74,9 @@ class MemoryRepository implements InventoryRepository {
   }
 
   listMovements(itemId: string): Promise<StockMovement[]> {
-    return Promise.resolve([...this.movements.values()].filter((movement) => movement.itemId === itemId));
+    return Promise.resolve(
+      [...this.movements.values()].filter((movement) => movement.itemId === itemId)
+    );
   }
 
   runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
@@ -166,9 +170,9 @@ describe('分类层级', () => {
     await service.toggleCategory({ id: child.id, enabled: false });
     await service.toggleCategory({ id: root.id, enabled: false });
 
-    await expect(
-      service.toggleCategory({ id: child.id, enabled: true })
-    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+    await expect(service.toggleCategory({ id: child.id, enabled: true })).rejects.toMatchObject({
+      code: 'STATE_CONFLICT'
+    });
   });
 
   it('分类层级转换不能破坏已有子分类或关联物品', async () => {

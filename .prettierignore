@@ -4,5 +4,6 @@ miniprogram/config/env.local.ts
 cloudfunctions/*/node_modules/
 cloudfunctions/*/dist/
 coverage/
+.superpowers/
 package-lock.json
 docs/superpowers/
