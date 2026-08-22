@@ -1,0 +1,20 @@
+{
+  "name": "inventory-api",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "wx-server-sdk": "4.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.2.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.11"
+  }
+}
