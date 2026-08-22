@@ -1,0 +1,4 @@
+{
+  "read": "auth != null",
+  "write": "auth.openid == '请替换为管理员_OPENID'"
+}

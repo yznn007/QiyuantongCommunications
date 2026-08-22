@@ -1,0 +1,71 @@
+# 微信云开发配置
+
+## 1. 创建环境
+
+在微信开发者工具中打开本项目，进入“云开发”，创建或选择一个云环境。项目默认使用小程序当前关联环境；如需固定环境，复制 `miniprogram/config/env.example.ts` 为被 Git 忽略的 `env.local.ts`，填写环境 ID。
+
+## 2. 获取并绑定管理员 OpenID
+
+1. 暂不配置 `ADMIN_OPENID`，先在真机或开发者工具中打开首页。
+2. 首页会显示当前微信用户的 OpenID，点击即可复制。
+3. 在云开发控制台打开云函数 `inventory-api`，新增环境变量：
+
+   - 变量名：`ADMIN_OPENID`
+   - 变量值：刚复制的完整 OpenID
+
+4. 保存配置并重新部署云函数，再回到小程序下拉刷新。
+
+OpenID 只存于云函数环境变量，不要写入代码、配置文件、截图或 Git 提交。
+
+## 3. 创建数据库集合
+
+在当前云环境中创建以下四个集合：
+
+- `categories`
+- `items`
+- `item_instances`
+- `stock_movements`
+
+所有集合权限都设为“所有用户不可读写”。仓库根目录的 `database.rules.json` 可作为规则模板。小程序不直连数据库，云函数以管理端身份访问集合。
+
+建议建立以下普通索引以改善查询速度：
+
+| 集合              | 字段                   |
+| ----------------- | ---------------------- |
+| `categories`      | `enabled`, `sortOrder` |
+| `items`           | `enabled`, `updatedAt` |
+| `items`           | `internalCode`         |
+| `items`           | `barcode`              |
+| `item_instances`  | `itemId`, `updatedAt`  |
+| `item_instances`  | `internalCode`         |
+| `item_instances`  | `externalBarcode`      |
+| `stock_movements` | `itemId`, `occurredAt` |
+
+库存流水的文档 ID 直接使用客户端请求流水号，因此重复提交不会重复改变库存。
+
+## 4. 配置云存储权限
+
+把 `storage.rules.example.json` 中的占位文本替换为同一个管理员 OpenID，再将规则内容粘贴到当前环境的云存储权限设置中。不要提交替换后的真实规则文件。
+
+当前规则允许已登录用户读取图片，只允许指定管理员上传和删除图片。业务数据仍由云函数执行二次鉴权。
+
+## 5. 部署云函数
+
+先在本地安装并构建云函数依赖：
+
+```bash
+npm --prefix cloudfunctions/inventory-api install
+npm run build:cloud
+```
+
+在微信开发者工具中右键 `cloudfunctions/inventory-api`，选择“上传并部署：云端安装依赖”。默认入口保持 `index.main`；根目录的 `index.js` 会加载已构建的 `dist/index.js`。
+
+每次修改云函数后都要重新执行构建并上传 `inventory-api`。
+
+## 6. 发布前检查
+
+- 首页显示“已授权”的库存面板，而不是 OpenID 配置提示。
+- 非管理员微信账号只能看到无权限页面。
+- 小程序端无法直接读取四个数据库集合。
+- 管理员能上传图片，非管理员不能写入云存储。
+- 连续点击一次出入库按钮不会生成两条流水或重复扣减库存。
