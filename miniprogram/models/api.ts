@@ -29,6 +29,7 @@ export interface BootstrapData {
 export interface Category {
   id: string;
   name: string;
+  parentId?: string;
   sortOrder: number;
   enabled: boolean;
   version: number;
