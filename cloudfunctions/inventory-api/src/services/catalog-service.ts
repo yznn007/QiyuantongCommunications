@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { createId, createInternalCode } from '../domain/codes';
 import { DomainError } from '../domain/errors';
-import type { Category, Item } from '../domain/types';
+import type { CatalogRegistry, Category, Item } from '../domain/types';
 import {
   asRecord,
   assertVersion,
@@ -13,100 +14,236 @@ import {
   stringArray,
   trackingMode
 } from '../domain/validation';
-import type { InventoryRepository } from '../repositories/inventory-repository';
+import type {
+  InventoryRepository,
+  InventoryTransaction
+} from '../repositories/inventory-repository';
 import { serializeCategory, serializeItem } from './serializers';
+
+function categoryClaimKey(parentId: string | undefined, name: string): string {
+  return createHash('sha256')
+    .update(parentId ? `child:${parentId}` : 'root:')
+    .update('\0')
+    .update(name.trim().toLowerCase())
+    .digest('hex');
+}
+
+interface CategoryClaimState {
+  activeCategoryClaims: Record<string, string>;
+  conflictingCategoryClaims: Record<string, string[]>;
+}
+
+function categoryClaimState(registry: CatalogRegistry): CategoryClaimState {
+  return {
+    activeCategoryClaims: { ...registry.activeCategoryClaims },
+    conflictingCategoryClaims: Object.fromEntries(
+      Object.entries(registry.conflictingCategoryClaims ?? {}).map(([key, owners]) => [
+        key,
+        [...owners]
+      ])
+    )
+  };
+}
+
+function categoryClaimOwners(state: CategoryClaimState, claimKey: string): string[] {
+  const conflicts = state.conflictingCategoryClaims[claimKey];
+  if (conflicts) return [...conflicts];
+  const owner = state.activeCategoryClaims[claimKey];
+  return owner ? [owner] : [];
+}
+
+function setCategoryClaimOwners(
+  state: CategoryClaimState,
+  claimKey: string,
+  owners: string[]
+): CategoryClaimState {
+  const activeCategoryClaims = Object.fromEntries(
+    Object.entries(state.activeCategoryClaims).filter(([key]) => key !== claimKey)
+  );
+  const conflictingCategoryClaims = Object.fromEntries(
+    Object.entries(state.conflictingCategoryClaims).filter(([key]) => key !== claimKey)
+  );
+  const uniqueOwners = [...new Set(owners)].sort();
+  if (uniqueOwners.length === 1) activeCategoryClaims[claimKey] = uniqueOwners[0] ?? '';
+  if (uniqueOwners.length > 1) conflictingCategoryClaims[claimKey] = uniqueOwners;
+  return { activeCategoryClaims, conflictingCategoryClaims };
+}
+
+function releaseCategoryClaim(
+  state: CategoryClaimState,
+  claimKey: string,
+  categoryId: string
+): CategoryClaimState {
+  return setCategoryClaimOwners(
+    state,
+    claimKey,
+    categoryClaimOwners(state, claimKey).filter((owner) => owner !== categoryId)
+  );
+}
+
+function reserveCategoryClaim(
+  state: CategoryClaimState,
+  claimKey: string,
+  categoryId: string
+): CategoryClaimState {
+  return setCategoryClaimOwners(state, claimKey, [
+    ...categoryClaimOwners(state, claimKey),
+    categoryId
+  ]);
+}
+
+function initializeCatalogRegistry(categories: Category[], now: Date): CatalogRegistry {
+  let state: CategoryClaimState = {
+    activeCategoryClaims: {},
+    conflictingCategoryClaims: {}
+  };
+  for (const category of categories) {
+    if (!category.enabled) continue;
+    const key = categoryClaimKey(category.parentId, category.name);
+    state = reserveCategoryClaim(state, key, category.id);
+  }
+  return { ...state, version: 0, updatedAt: now };
+}
+
+async function loadCatalogRegistry(
+  transaction: InventoryTransaction,
+  initialCategories: Category[],
+  now: Date
+): Promise<CatalogRegistry> {
+  return (
+    (await transaction.getCatalogRegistry()) ?? initializeCatalogRegistry(initialCategories, now)
+  );
+}
 
 export class CatalogService {
   constructor(private readonly repository: InventoryRepository) {}
 
   async listCategories(payload: unknown) {
     const input = asRecord(payload);
-    return (await this.repository.listCategories(booleanValue(input.includeDisabled))).map(
-      serializeCategory
-    );
+    const includeDisabled = booleanValue(input.includeDisabled);
+    const categories = await this.repository.listCategories(true);
+    const categoryById = new Map(categories.map((category) => [category.id, category]));
+    return categories
+      .filter(
+        (category) =>
+          includeDisabled ||
+          (category.enabled &&
+            (!category.parentId ||
+              (categoryById.get(category.parentId)?.enabled === true &&
+                !categoryById.get(category.parentId)?.parentId)))
+      )
+      .map(serializeCategory);
   }
 
   async saveCategory(payload: unknown) {
     const input = asRecord(payload);
-    const id = optionalString(input.id, 64);
-    const now = new Date();
-    const current = id ? await this.repository.getCategory(id) : null;
-    if (id && !current) throw new DomainError('NOT_FOUND', '分类不存在');
-    if (current) assertVersion(current.version, expectedVersion(input.expectedVersion));
+    const requestedId = optionalString(input.id, 64);
+    const id = requestedId || createId();
     const name = requiredString(input.name, '请输入分类名称', 40);
     const parentId = optionalString(input.parentId, 64) || undefined;
-    if (parentId) {
-      const parent = await this.repository.getCategory(parentId);
-      if (!parent) throw new DomainError('NOT_FOUND', '父分类不存在');
-      if (!parent.enabled || parent.parentId || parent.id === current?.id) {
+    const sortOrder = integer(input.sortOrder ?? 0, '排序值必须是非负整数');
+    const requiredVersion = expectedVersion(input.expectedVersion);
+    const initialCategories = await this.repository.listCategories(true);
+
+    return this.repository.runTransaction(async (transaction) => {
+      const now = new Date();
+      const [registry, current, parent] = await Promise.all([
+        loadCatalogRegistry(transaction, initialCategories, now),
+        requestedId ? transaction.getCategory(requestedId) : Promise.resolve(null),
+        parentId ? transaction.getCategory(parentId) : Promise.resolve(null)
+      ]);
+      if (requestedId && !current) throw new DomainError('NOT_FOUND', '分类不存在');
+      if (current) assertVersion(current.version, requiredVersion);
+      if (parentId && !parent) throw new DomainError('NOT_FOUND', '父分类不存在');
+      if (parentId && (!parent?.enabled || parent.parentId || parent.id === current?.id)) {
         throw new DomainError('STATE_CONFLICT', '二级分类必须挂到启用的一级分类');
       }
-    }
-    if (current && Boolean(current.parentId) !== Boolean(parentId)) {
-      const [categories, items] = await Promise.all([
-        this.repository.listCategories(true),
-        this.repository.listItems(true)
-      ]);
-      if (
-        categories.some((category) => category.parentId === current.id) ||
-        items.some((item) => item.categoryId === current.id)
-      ) {
-        throw new DomainError('STATE_CONFLICT', '已有子分类或关联物品，不能变更分类层级');
+      if (current && Boolean(current.parentId) !== Boolean(parentId)) {
+        throw new DomainError('STATE_CONFLICT', '现有分类不能变更一级或二级层级');
       }
-    }
-    const duplicate = (await this.repository.listCategories(true)).find(
-      (category) =>
-        category.id !== current?.id &&
-        category.name.toLocaleLowerCase() === name.toLocaleLowerCase() &&
-        (category.parentId ?? '') === (parentId ?? '') &&
-        category.enabled
-    );
-    if (duplicate) throw new DomainError('STATE_CONFLICT', '已存在同名分类');
-    const category: Category = {
-      id: current?.id ?? createId(),
-      name,
-      ...(parentId ? { parentId } : {}),
-      sortOrder: integer(input.sortOrder ?? 0, '排序值必须是非负整数'),
-      enabled: current?.enabled ?? true,
-      version: (current?.version ?? 0) + 1,
-      createdAt: current?.createdAt ?? now,
-      updatedAt: now
-    };
-    await this.repository.saveCategory(category);
-    return serializeCategory(category);
+
+      let claims = categoryClaimState(registry);
+      const nextClaimKey = categoryClaimKey(parentId, name);
+      if (current?.enabled) {
+        const currentClaimKey = categoryClaimKey(current.parentId, current.name);
+        claims = releaseCategoryClaim(claims, currentClaimKey, current.id);
+      }
+      const enabled = current?.enabled ?? true;
+      const claimOwners = categoryClaimOwners(claims, nextClaimKey);
+      if (enabled && claimOwners.some((owner) => owner !== id)) {
+        throw new DomainError('STATE_CONFLICT', '已存在同名分类');
+      }
+      if (enabled) claims = reserveCategoryClaim(claims, nextClaimKey, id);
+
+      const category: Category = {
+        id,
+        name,
+        ...(parentId ? { parentId } : {}),
+        sortOrder,
+        enabled,
+        version: (current?.version ?? 0) + 1,
+        createdAt: current?.createdAt ?? now,
+        updatedAt: now
+      };
+      await transaction.saveCategory(category);
+      await transaction.saveCatalogRegistry({
+        ...claims,
+        version: registry.version + 1,
+        updatedAt: now
+      });
+      return serializeCategory(category);
+    });
   }
 
   async toggleCategory(payload: unknown) {
     const input = asRecord(payload);
     const id = requiredString(input.id, '缺少分类 ID', 64);
-    const current = await this.repository.getCategory(id);
-    if (!current) throw new DomainError('NOT_FOUND', '分类不存在');
-    assertVersion(current.version, expectedVersion(input.expectedVersion));
-    const enabled = booleanValue(input.enabled, !current.enabled);
-    if (enabled) {
-      if (current.parentId) {
-        const parent = await this.repository.getCategory(current.parentId);
-        if (!parent || !parent.enabled) {
+    const requiredVersion = expectedVersion(input.expectedVersion);
+    const requestedEnabled = typeof input.enabled === 'boolean' ? input.enabled : undefined;
+    const initialCategories = await this.repository.listCategories(true);
+
+    return this.repository.runTransaction(async (transaction) => {
+      const now = new Date();
+      const [registry, current] = await Promise.all([
+        loadCatalogRegistry(transaction, initialCategories, now),
+        transaction.getCategory(id)
+      ]);
+      if (!current) throw new DomainError('NOT_FOUND', '分类不存在');
+      assertVersion(current.version, requiredVersion);
+      const enabled = requestedEnabled ?? !current.enabled;
+      if (enabled && current.parentId) {
+        const parent = await transaction.getCategory(current.parentId);
+        if (!parent?.enabled || parent.parentId) {
           throw new DomainError('STATE_CONFLICT', '父分类未启用，不能恢复二级分类');
         }
       }
-      const duplicate = (await this.repository.listCategories(true)).find(
-        (category) =>
-          category.id !== current.id &&
-          category.enabled &&
-          category.name.toLocaleLowerCase() === current.name.toLocaleLowerCase() &&
-          (category.parentId ?? '') === (current.parentId ?? '')
-      );
-      if (duplicate) throw new DomainError('STATE_CONFLICT', '已有同名的启用分类');
-    }
-    const category = {
-      ...current,
-      enabled,
-      version: current.version + 1,
-      updatedAt: new Date()
-    };
-    await this.repository.saveCategory(category);
-    return serializeCategory(category);
+
+      let claims = categoryClaimState(registry);
+      const claimKey = categoryClaimKey(current.parentId, current.name);
+      if (enabled) {
+        claims = releaseCategoryClaim(claims, claimKey, current.id);
+        if (categoryClaimOwners(claims, claimKey).length > 0) {
+          throw new DomainError('STATE_CONFLICT', '已有同名的启用分类');
+        }
+        claims = reserveCategoryClaim(claims, claimKey, current.id);
+      } else {
+        claims = releaseCategoryClaim(claims, claimKey, current.id);
+      }
+
+      const category = {
+        ...current,
+        enabled,
+        version: current.version + 1,
+        updatedAt: now
+      };
+      await transaction.saveCategory(category);
+      await transaction.saveCatalogRegistry({
+        ...claims,
+        version: registry.version + 1,
+        updatedAt: now
+      });
+      return serializeCategory(category);
+    });
   }
 
   async saveItem(payload: unknown) {
@@ -121,7 +258,7 @@ export class CatalogService {
     if (!category) throw new DomainError('NOT_FOUND', '分类不存在');
     if (!category.parentId) throw new DomainError('STATE_CONFLICT', '物品必须关联到二级分类');
     const parent = await this.repository.getCategory(category.parentId);
-    if (!parent || !parent.enabled) {
+    if (!parent || !parent.enabled || parent.parentId) {
       throw new DomainError('STATE_CONFLICT', '二级分类的父分类未启用');
     }
     if (!category.enabled && current?.categoryId !== categoryId) {
@@ -167,16 +304,33 @@ export class CatalogService {
   async toggleItem(payload: unknown) {
     const input = asRecord(payload);
     const id = requiredString(input.id, '缺少物品 ID', 64);
-    const current = await this.repository.getItem(id);
-    if (!current) throw new DomainError('NOT_FOUND', '物品不存在');
-    assertVersion(current.version, expectedVersion(input.expectedVersion));
-    const item = {
-      ...current,
-      enabled: booleanValue(input.enabled, !current.enabled),
-      version: current.version + 1,
-      updatedAt: new Date()
-    };
-    await this.repository.saveItem(item);
-    return serializeItem(item);
+    const requiredVersion = expectedVersion(input.expectedVersion);
+    const requestedEnabled = typeof input.enabled === 'boolean' ? input.enabled : undefined;
+    return this.repository.runTransaction(async (transaction) => {
+      const current = await transaction.getItem(id);
+      if (!current) throw new DomainError('NOT_FOUND', '物品不存在');
+      assertVersion(current.version, requiredVersion);
+      const enabled = requestedEnabled ?? !current.enabled;
+      if (enabled) {
+        const category = await transaction.getCategory(current.categoryId);
+        if (!category?.enabled) {
+          throw new DomainError('STATE_CONFLICT', '物品所属分类未启用，不能恢复物品');
+        }
+        if (category.parentId) {
+          const parent = await transaction.getCategory(category.parentId);
+          if (!parent?.enabled || parent.parentId) {
+            throw new DomainError('STATE_CONFLICT', '物品所属一级分类未启用，不能恢复物品');
+          }
+        }
+      }
+      const item = {
+        ...current,
+        enabled,
+        version: current.version + 1,
+        updatedAt: new Date()
+      };
+      await transaction.saveItem(item);
+      return serializeItem(item);
+    });
   }
 }

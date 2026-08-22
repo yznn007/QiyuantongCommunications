@@ -1,13 +1,24 @@
 import type { InventoryRepository, InventoryTransaction } from './inventory-repository';
-import type { Category, Item, ItemInstance, StockMovement } from '../domain/types';
+import type { CatalogRegistry, Category, Item, ItemInstance, StockMovement } from '../domain/types';
+import { DomainError } from '../domain/errors';
 
 type DatabaseLike = {
   collection(name: string): CollectionLike;
-  runTransaction<T>(handler: (transaction: DatabaseLike) => Promise<T>): Promise<T>;
+  runTransaction<T>(
+    handler: (transaction: DocumentDatabaseLike) => Promise<T>,
+    retry?: number
+  ): Promise<T>;
 };
 
-type CollectionLike = {
+type DocumentDatabaseLike = {
+  collection(name: string): DocumentCollectionLike;
+};
+
+type DocumentCollectionLike = {
   doc(id: string): DocumentLike;
+};
+
+type CollectionLike = DocumentCollectionLike & {
   where(condition: Record<string, unknown>): QueryLike;
   orderBy(field: string, direction: 'asc' | 'desc'): QueryLike;
   limit(count: number): QueryLike;
@@ -26,8 +37,36 @@ const COLLECTIONS = {
   categories: 'categories',
   items: 'items',
   instances: 'item_instances',
-  movements: 'stock_movements'
+  movements: 'stock_movements',
+  systemState: 'system_state'
 } as const;
+
+const CATALOG_REGISTRY_ID = 'catalog_registry';
+const TRANSACTION_ATTEMPTS = 3;
+const DOCUMENT_NOT_FOUND = /^document\.get:fail document with _id .+ does not exist$/;
+
+function errorText(error: unknown): string[] {
+  if (!error || typeof error !== 'object') return [String(error)];
+  const record = error as Record<string, unknown>;
+  return [record.message, record.errMsg].filter(
+    (value): value is string => typeof value === 'string'
+  );
+}
+
+function isDocumentNotFound(error: unknown): boolean {
+  return errorText(error).some((message) => DOCUMENT_NOT_FOUND.test(message));
+}
+
+function isTransactionConflict(error: unknown): boolean {
+  if (error && typeof error === 'object') {
+    const code = (error as Record<string, unknown>).code;
+    if (code === 'DATABASE_TRANSACTION_CONFLICT') return true;
+  }
+  // wx-server-sdk 4.0.2 会丢掉事务冲突的 code，但保留服务端 message。
+  return errorText(error).some((message) =>
+    /(?:^|[\s.:])database transaction conflict(?:$|[\s.:])/i.test(message)
+  );
+}
 
 function fromDocument<T>(value: unknown): T {
   const record = value as Record<string, unknown>;
@@ -41,7 +80,7 @@ function toDocument(value: object): Record<string, unknown> {
 }
 
 async function getDocument<T>(
-  database: DatabaseLike,
+  database: DocumentDatabaseLike,
   collection: string,
   id: string
 ): Promise<T | null> {
@@ -50,15 +89,13 @@ async function getDocument<T>(
     if (!result.data) return null;
     return fromDocument<T>(result.data);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes('not exist') || message.includes('not found') || message.includes('-1'))
-      return null;
+    if (isDocumentNotFound(error)) return null;
     throw error;
   }
 }
 
 async function saveDocument(
-  database: DatabaseLike,
+  database: DocumentDatabaseLike,
   collection: string,
   id: string,
   value: object
@@ -69,10 +106,11 @@ async function saveDocument(
     .set({ data: toDocument(value) });
 }
 
-async function queryDocuments<T>(query: QueryLike, maxItems = 1000): Promise<T[]> {
+async function queryDocuments<T>(query: QueryLike, maxItems?: number): Promise<T[]> {
   const documents: T[] = [];
-  while (documents.length < maxItems) {
-    const pageSize = Math.min(100, maxItems - documents.length);
+  while (maxItems === undefined || documents.length < maxItems) {
+    const pageSize = maxItems === undefined ? 100 : Math.min(100, maxItems - documents.length);
+    if (pageSize <= 0) break;
     const result = await query.skip(documents.length).limit(pageSize).get();
     documents.push(...result.data.map((value) => fromDocument<T>(value)));
     if (result.data.length < pageSize) break;
@@ -86,7 +124,7 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
   listCategories(includeDisabled = false): Promise<Category[]> {
     const collection = this.database.collection(COLLECTIONS.categories);
     const query = includeDisabled ? collection : collection.where({ enabled: true });
-    return queryDocuments<Category>(query.orderBy('sortOrder', 'asc'));
+    return queryDocuments<Category>(query.orderBy('sortOrder', 'asc').orderBy('id', 'asc'));
   }
 
   getCategory(id: string): Promise<Category | null> {
@@ -100,7 +138,7 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
   listItems(includeDisabled = false): Promise<Item[]> {
     const collection = this.database.collection(COLLECTIONS.items);
     const query = includeDisabled ? collection : collection.where({ enabled: true });
-    return queryDocuments<Item>(query.orderBy('updatedAt', 'desc'));
+    return queryDocuments<Item>(query.orderBy('updatedAt', 'desc').orderBy('id', 'asc'));
   }
 
   getItem(id: string): Promise<Item | null> {
@@ -114,7 +152,7 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
   listInstances(itemId?: string): Promise<ItemInstance[]> {
     const collection = this.database.collection(COLLECTIONS.instances);
     const query = itemId ? collection.where({ itemId }) : collection;
-    return queryDocuments<ItemInstance>(query.orderBy('updatedAt', 'desc'));
+    return queryDocuments<ItemInstance>(query.orderBy('updatedAt', 'desc').orderBy('id', 'asc'));
   }
 
   getInstance(id: string): Promise<ItemInstance | null> {
@@ -155,23 +193,47 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
       this.database
         .collection(COLLECTIONS.movements)
         .where({ itemId })
-        .orderBy('occurredAt', 'desc'),
+        .orderBy('occurredAt', 'desc')
+        .orderBy('id', 'asc'),
       limit
     );
   }
 
-  runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
-    return this.database.runTransaction(async (database) =>
-      handler({
-        getItem: (id) => getDocument<Item>(database, COLLECTIONS.items, id),
-        saveItem: (item) => saveDocument(database, COLLECTIONS.items, item.id, item),
-        getInstance: (id) => getDocument<ItemInstance>(database, COLLECTIONS.instances, id),
-        saveInstance: (instance) =>
-          saveDocument(database, COLLECTIONS.instances, instance.id, instance),
-        getMovement: (id) => getDocument<StockMovement>(database, COLLECTIONS.movements, id),
-        saveMovement: (movement) =>
-          saveDocument(database, COLLECTIONS.movements, movement.id, movement)
-      })
-    );
+  async runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
+    for (let attempt = 1; attempt <= TRANSACTION_ATTEMPTS; attempt += 1) {
+      try {
+        return await this.database.runTransaction(
+          async (database) =>
+            handler({
+              getCategory: (id) => getDocument<Category>(database, COLLECTIONS.categories, id),
+              saveCategory: (category) =>
+                saveDocument(database, COLLECTIONS.categories, category.id, category),
+              getCatalogRegistry: () =>
+                getDocument<CatalogRegistry>(
+                  database,
+                  COLLECTIONS.systemState,
+                  CATALOG_REGISTRY_ID
+                ),
+              saveCatalogRegistry: (registry) =>
+                saveDocument(database, COLLECTIONS.systemState, CATALOG_REGISTRY_ID, registry),
+              getItem: (id) => getDocument<Item>(database, COLLECTIONS.items, id),
+              saveItem: (item) => saveDocument(database, COLLECTIONS.items, item.id, item),
+              getInstance: (id) => getDocument<ItemInstance>(database, COLLECTIONS.instances, id),
+              saveInstance: (instance) =>
+                saveDocument(database, COLLECTIONS.instances, instance.id, instance),
+              getMovement: (id) => getDocument<StockMovement>(database, COLLECTIONS.movements, id),
+              saveMovement: (movement) =>
+                saveDocument(database, COLLECTIONS.movements, movement.id, movement)
+            }),
+          0 // 统一由外层控制整笔事务的三次重放预算。
+        );
+      } catch (error) {
+        if (!isTransactionConflict(error)) throw error;
+        if (attempt === TRANSACTION_ATTEMPTS) {
+          throw new DomainError('STATE_CONFLICT', '数据正在被其他操作更新，请重试');
+        }
+      }
+    }
+    throw new DomainError('STATE_CONFLICT', '数据正在被其他操作更新，请重试');
   }
 }

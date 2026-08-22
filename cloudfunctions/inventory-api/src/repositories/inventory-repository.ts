@@ -1,6 +1,10 @@
-import type { Category, Item, ItemInstance, StockMovement } from '../domain/types';
+import type { CatalogRegistry, Category, Item, ItemInstance, StockMovement } from '../domain/types';
 
 export interface InventoryTransaction {
+  getCategory(id: string): Promise<Category | null>;
+  saveCategory(category: Category): Promise<void>;
+  getCatalogRegistry(): Promise<CatalogRegistry | null>;
+  saveCatalogRegistry(registry: CatalogRegistry): Promise<void>;
   getItem(id: string): Promise<Item | null>;
   saveItem(item: Item): Promise<void>;
   getInstance(id: string): Promise<ItemInstance | null>;

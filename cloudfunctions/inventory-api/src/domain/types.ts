@@ -13,6 +13,13 @@ export interface Category {
   updatedAt: Date;
 }
 
+export interface CatalogRegistry {
+  activeCategoryClaims: Record<string, string>;
+  conflictingCategoryClaims?: Record<string, string[]>;
+  version: number;
+  updatedAt: Date;
+}
+
 export interface Item {
   id: string;
   name: string;

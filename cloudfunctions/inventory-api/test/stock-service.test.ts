@@ -54,6 +54,10 @@ class MemoryRepository implements InventoryRepository {
   }
   runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
     return handler({
+      getCategory: () => this.getCategory(),
+      saveCategory: () => this.saveCategory(),
+      getCatalogRegistry: () => Promise.resolve(null),
+      saveCatalogRegistry: () => Promise.resolve(),
       getItem: (id) => this.getItem(id),
       saveItem: (item) => this.saveItem(item),
       getInstance: (id) => this.getInstance(id),

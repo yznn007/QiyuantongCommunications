@@ -1,16 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import type { Category, Item, ItemInstance, StockMovement } from '../src/domain/types';
+import type {
+  CatalogRegistry,
+  Category,
+  Item,
+  ItemInstance,
+  StockMovement
+} from '../src/domain/types';
 import type {
   InventoryRepository,
   InventoryTransaction
 } from '../src/repositories/inventory-repository';
 import { CatalogService } from '../src/services/catalog-service';
 
+function requiredMapValue<K, V>(map: Map<K, V>, key: K): V {
+  const value = map.get(key);
+  if (value === undefined) throw new Error('测试数据缺失');
+  return value;
+}
+
 class MemoryRepository implements InventoryRepository {
   readonly categories = new Map<string, Category>();
   readonly items = new Map<string, Item>();
   readonly instances = new Map<string, ItemInstance>();
   readonly movements = new Map<string, StockMovement>();
+  transactionRuns = 0;
+  outsideCategoryGets = 0;
+  outsideCategorySaves = 0;
+  transactionCategoryGets = 0;
+  transactionCategorySaves = 0;
+  transactionRegistryGets = 0;
+  transactionRegistrySaves = 0;
+  catalogRegistry: CatalogRegistry | null = null;
+  private transactionQueue: Promise<void> = Promise.resolve();
 
   listCategories(includeDisabled = false): Promise<Category[]> {
     return Promise.resolve(
@@ -19,10 +40,12 @@ class MemoryRepository implements InventoryRepository {
   }
 
   getCategory(id: string): Promise<Category | null> {
+    this.outsideCategoryGets += 1;
     return Promise.resolve(this.categories.get(id) ?? null);
   }
 
   saveCategory(category: Category): Promise<void> {
+    this.outsideCategorySaves += 1;
     this.categories.set(category.id, category);
     return Promise.resolve();
   }
@@ -80,21 +103,318 @@ class MemoryRepository implements InventoryRepository {
   }
 
   runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
-    return handler({
-      getItem: (id) => this.getItem(id),
-      saveItem: (item) => this.saveItem(item),
-      getInstance: (id) => this.getInstance(id),
-      saveInstance: (instance) => this.saveInstance(instance),
-      getMovement: (id) => Promise.resolve(this.movements.get(id) ?? null),
-      saveMovement: (movement) => {
-        this.movements.set(movement.id, movement);
-        return Promise.resolve();
-      }
-    });
+    const execute = async () => {
+      this.transactionRuns += 1;
+      const categories = new Map(this.categories);
+      const items = new Map(this.items);
+      const instances = new Map(this.instances);
+      const movements = new Map(this.movements);
+      let catalogRegistry = this.catalogRegistry
+        ? {
+            ...this.catalogRegistry,
+            activeCategoryClaims: { ...this.catalogRegistry.activeCategoryClaims }
+          }
+        : null;
+      const result = await handler({
+        getCategory: (id) => {
+          this.transactionCategoryGets += 1;
+          return Promise.resolve(categories.get(id) ?? null);
+        },
+        saveCategory: (category) => {
+          this.transactionCategorySaves += 1;
+          categories.set(category.id, category);
+          return Promise.resolve();
+        },
+        getCatalogRegistry: () => {
+          this.transactionRegistryGets += 1;
+          return Promise.resolve(catalogRegistry);
+        },
+        saveCatalogRegistry: (registry) => {
+          this.transactionRegistrySaves += 1;
+          catalogRegistry = registry;
+          return Promise.resolve();
+        },
+        getItem: (id) => Promise.resolve(items.get(id) ?? null),
+        saveItem: (item) => {
+          items.set(item.id, item);
+          return Promise.resolve();
+        },
+        getInstance: (id) => Promise.resolve(instances.get(id) ?? null),
+        saveInstance: (instance) => {
+          instances.set(instance.id, instance);
+          return Promise.resolve();
+        },
+        getMovement: (id) => Promise.resolve(movements.get(id) ?? null),
+        saveMovement: (movement) => {
+          movements.set(movement.id, movement);
+          return Promise.resolve();
+        }
+      });
+      this.categories.clear();
+      categories.forEach((value, key) => this.categories.set(key, value));
+      this.items.clear();
+      items.forEach((value, key) => this.items.set(key, value));
+      this.instances.clear();
+      instances.forEach((value, key) => this.instances.set(key, value));
+      this.movements.clear();
+      movements.forEach((value, key) => this.movements.set(key, value));
+      this.catalogRegistry = catalogRegistry;
+      return result;
+    };
+    const result = this.transactionQueue.then(execute);
+    this.transactionQueue = result.then(
+      () => undefined,
+      () => undefined
+    );
+    return result;
   }
 }
 
 describe('分类层级', () => {
+  it('分类保存通过仓储事务执行', async () => {
+    const repository = new MemoryRepository();
+
+    await new CatalogService(repository).saveCategory({ name: '线材', sortOrder: 0 });
+
+    expect(repository.transactionRuns).toBe(1);
+    expect(repository.outsideCategoryGets).toBe(0);
+    expect(repository.outsideCategorySaves).toBe(0);
+    expect(repository.transactionCategorySaves).toBe(1);
+    expect(repository.transactionRegistryGets).toBe(1);
+    expect(repository.transactionRegistrySaves).toBe(1);
+  });
+
+  it('分类编辑与恢复的版本、父级、重名及保存均走事务句柄', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '线材', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '网线', parentId: root.id, sortOrder: 0 });
+    const disabled = await service.toggleCategory({
+      id: child.id,
+      enabled: false,
+      expectedVersion: child.version
+    });
+    repository.outsideCategoryGets = 0;
+    repository.outsideCategorySaves = 0;
+    const runsBefore = repository.transactionRuns;
+    const edited = await service.saveCategory({
+      id: child.id,
+      name: '六类网线',
+      parentId: root.id,
+      sortOrder: 1,
+      expectedVersion: disabled.version
+    });
+    await service.toggleCategory({
+      id: child.id,
+      enabled: true,
+      expectedVersion: edited.version
+    });
+
+    expect(repository.outsideCategoryGets).toBe(0);
+    expect(repository.outsideCategorySaves).toBe(0);
+    expect(repository.transactionRuns - runsBefore).toBe(2);
+    expect(repository.transactionCategoryGets).toBeGreaterThanOrEqual(4);
+    expect(repository.transactionCategorySaves).toBeGreaterThanOrEqual(5);
+    expect(repository.transactionRegistryGets).toBe(repository.transactionRuns);
+    expect(repository.transactionRegistrySaves).toBe(repository.transactionRuns);
+  });
+
+  it('并发创建同父级同名分类时只允许一个成功', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+
+    const results = await Promise.allSettled([
+      service.saveCategory({ name: '线材', sortOrder: 0 }),
+      service.saveCategory({ name: '线材', sortOrder: 1 })
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+  });
+
+  it('并发编辑同一版本分类时只允许一个提交', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '线材', sortOrder: 0 });
+
+    const results = await Promise.allSettled([
+      service.saveCategory({
+        id: root.id,
+        name: '线材 A',
+        sortOrder: 0,
+        expectedVersion: root.version
+      }),
+      service.saveCategory({
+        id: root.id,
+        name: '线材 B',
+        sortOrder: 0,
+        expectedVersion: root.version
+      })
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(repository.categories.get(root.id)?.version).toBe(2);
+  });
+
+  it('恢复与同名创建并发时最多一个分类启用', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const disabled = await service.saveCategory({ name: '线材', sortOrder: 0 });
+    const disabledResult = await service.toggleCategory({
+      id: disabled.id,
+      enabled: false,
+      expectedVersion: disabled.version
+    });
+
+    const results = await Promise.allSettled([
+      service.toggleCategory({
+        id: disabled.id,
+        enabled: true,
+        expectedVersion: disabledResult.version
+      }),
+      service.saveCategory({ name: '线材', sortOrder: 1 })
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(
+      [...repository.categories.values()].filter(
+        (category) => category.enabled && category.name === '线材'
+      )
+    ).toHaveLength(1);
+  });
+
+  it('首次事务从既有分类初始化注册表并拦截重名', async () => {
+    const repository = new MemoryRepository();
+    const now = new Date('2026-08-23T00:00:00Z');
+    repository.categories.set('existing', {
+      id: 'existing',
+      name: '既有分类',
+      sortOrder: 0,
+      enabled: true,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    const service = new CatalogService(repository);
+
+    await expect(service.saveCategory({ name: '既有分类', sortOrder: 1 })).rejects.toMatchObject({
+      code: 'STATE_CONFLICT'
+    });
+    await expect(service.saveCategory({ name: '新分类', sortOrder: 2 })).resolves.toMatchObject({
+      name: '新分类'
+    });
+    expect(Object.values(repository.catalogRegistry?.activeCategoryClaims ?? {})).toContain(
+      'existing'
+    );
+  });
+
+  it('首次初始化保留既有重复 claim，并允许重命名及停用逐项修复', async () => {
+    const repository = new MemoryRepository();
+    const now = new Date('2026-08-23T00:00:00Z');
+    for (const id of ['duplicate-a', 'duplicate-b', 'duplicate-c']) {
+      repository.categories.set(id, {
+        id,
+        name: '重复分类',
+        sortOrder: 0,
+        enabled: true,
+        version: 1,
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+    const service = new CatalogService(repository);
+
+    await expect(
+      service.saveCategory({
+        id: 'duplicate-a',
+        name: '已修复分类',
+        sortOrder: 0,
+        expectedVersion: 1
+      })
+    ).resolves.toMatchObject({ id: 'duplicate-a', name: '已修复分类' });
+    await expect(
+      service.toggleCategory({ id: 'duplicate-b', enabled: false, expectedVersion: 1 })
+    ).resolves.toMatchObject({ id: 'duplicate-b', enabled: false });
+    await expect(service.saveCategory({ name: '重复分类', sortOrder: 1 })).rejects.toMatchObject({
+      code: 'STATE_CONFLICT'
+    });
+
+    expect(Object.values(repository.catalogRegistry?.activeCategoryClaims ?? {})).toEqual(
+      expect.arrayContaining(['duplicate-a', 'duplicate-c'])
+    );
+  });
+
+  it('默认列表隐藏停用一级分类下仍启用的二级分类', async () => {
+    const repository = new MemoryRepository();
+    const now = new Date('2026-08-23T00:00:00Z');
+    repository.categories.set('root', {
+      id: 'root',
+      name: '线材',
+      sortOrder: 0,
+      enabled: false,
+      version: 2,
+      createdAt: now,
+      updatedAt: now
+    });
+    repository.categories.set('child', {
+      id: 'child',
+      name: '网线',
+      parentId: 'root',
+      sortOrder: 0,
+      enabled: true,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    const service = new CatalogService(repository);
+
+    await expect(service.listCategories({})).resolves.toEqual([]);
+    await expect(service.listCategories({ includeDisabled: true })).resolves.toMatchObject([
+      { id: 'root', enabled: false },
+      { id: 'child', parentId: 'root', enabled: true }
+    ]);
+  });
+
+  it('默认列表不暴露历史异常三级分类', async () => {
+    const repository = new MemoryRepository();
+    const now = new Date('2026-08-23T00:00:00Z');
+    repository.categories.set('root', {
+      id: 'root',
+      name: '线材',
+      sortOrder: 0,
+      enabled: true,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    repository.categories.set('child', {
+      id: 'child',
+      name: '网线',
+      parentId: 'root',
+      sortOrder: 0,
+      enabled: true,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    repository.categories.set('grandchild', {
+      id: 'grandchild',
+      name: '六类线',
+      parentId: 'child',
+      sortOrder: 0,
+      enabled: true,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+
+    const result = await new CatalogService(repository).listCategories({});
+
+    expect(result.map((category) => category.id)).toEqual(['root', 'child']);
+  });
+
   it('不允许将新物品关联到一级分类', async () => {
     const service = new CatalogService(new MemoryRepository());
     const root = await service.saveCategory({ name: '线材', sortOrder: 0 });
@@ -103,6 +423,30 @@ describe('分类层级', () => {
       service.saveItem({
         name: '旧网线',
         categoryId: root.id,
+        trackingMode: 'quantity',
+        unit: '条',
+        imageFileIds: [],
+        note: ''
+      })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+  });
+
+  it('不允许将新物品关联到历史三级分类', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '线材', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '网线', parentId: root.id, sortOrder: 0 });
+    repository.categories.set('legacy-grandchild', {
+      ...requiredMapValue(repository.categories, child.id),
+      id: 'legacy-grandchild',
+      name: '六类线',
+      parentId: child.id
+    });
+
+    await expect(
+      service.saveItem({
+        name: '历史三级物品',
+        categoryId: 'legacy-grandchild',
         trackingMode: 'quantity',
         unit: '条',
         imageFileIds: [],
@@ -127,6 +471,112 @@ describe('分类层级', () => {
     await expect(service.saveItem(payload)).resolves.toMatchObject({ categoryId: child.id });
     await service.toggleCategory({ id: root.id, enabled: false });
     await expect(service.saveItem(payload)).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+  });
+
+  it('恢复旧版一级分类直连物品时要求分类已启用', async () => {
+    const repository = new MemoryRepository();
+    const now = new Date('2026-08-23T00:00:00Z');
+    repository.categories.set('legacy-root', {
+      id: 'legacy-root',
+      name: '旧分类',
+      sortOrder: 0,
+      enabled: false,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    repository.items.set('legacy-item', {
+      id: 'legacy-item',
+      name: '旧物品',
+      categoryId: 'legacy-root',
+      trackingMode: 'quantity',
+      unit: '件',
+      internalCode: 'QYT-LEGACY-ITEM',
+      quantity: 0,
+      imageFileIds: [],
+      note: '',
+      enabled: false,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    const service = new CatalogService(repository);
+
+    await expect(
+      service.toggleItem({ id: 'legacy-item', enabled: true, expectedVersion: 1 })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+
+    repository.categories.set('legacy-root', {
+      ...requiredMapValue(repository.categories, 'legacy-root'),
+      enabled: true
+    });
+    await expect(
+      service.toggleItem({ id: 'legacy-item', enabled: true, expectedVersion: 1 })
+    ).resolves.toMatchObject({ id: 'legacy-item', enabled: true });
+  });
+
+  it('恢复二级分类物品时要求二级及一级分类都已启用', async () => {
+    const repository = new MemoryRepository();
+    const now = new Date('2026-08-23T00:00:00Z');
+    repository.categories.set('root', {
+      id: 'root',
+      name: '线材',
+      sortOrder: 0,
+      enabled: false,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    repository.categories.set('child', {
+      id: 'child',
+      name: '网线',
+      parentId: 'root',
+      sortOrder: 0,
+      enabled: true,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    repository.items.set('item', {
+      id: 'item',
+      name: '六类线',
+      categoryId: 'child',
+      trackingMode: 'quantity',
+      unit: '条',
+      internalCode: 'QYT-ITEM',
+      quantity: 0,
+      imageFileIds: [],
+      note: '',
+      enabled: false,
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    });
+    const service = new CatalogService(repository);
+
+    await expect(
+      service.toggleItem({ id: 'item', enabled: true, expectedVersion: 1 })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+
+    repository.categories.set('root', {
+      ...requiredMapValue(repository.categories, 'root'),
+      enabled: true
+    });
+    repository.categories.set('child', {
+      ...requiredMapValue(repository.categories, 'child'),
+      enabled: false
+    });
+    await expect(
+      service.toggleItem({ id: 'item', enabled: true, expectedVersion: 1 })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+
+    repository.categories.set('child', {
+      ...requiredMapValue(repository.categories, 'child'),
+      enabled: true
+    });
+    await expect(
+      service.toggleItem({ id: 'item', enabled: true, expectedVersion: 1 })
+    ).resolves.toMatchObject({ id: 'item', enabled: true });
   });
 
   it('只允许两级分类且二级分类必须挂到启用的一级分类', async () => {
