@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Item } from '../miniprogram/models/api';
 import {
+  applyCategoryMutation,
+  applyItemMutation,
   buildItemCategorySelection,
   buildQuantityMutation,
   isCurrentLoad,
-  loadUntilCurrent,
   projectCategoryWorkbench,
   setKeyedFlag
 } from '../miniprogram/pages/categories/workbench-state';
@@ -122,18 +123,84 @@ describe('分类工作台状态', () => {
     expect(bothBusy).toEqual({ 'item-a': true, 'item-b': true });
   });
 
+  it('依次合并不同物品的写返回值时保留各自库存和版本', () => {
+    const categories = [
+      category({ id: 'root', name: '设备' }),
+      category({ id: 'child', name: '配件', parentId: 'root' })
+    ];
+    const first = item({
+      id: 'item-a',
+      name: '网线',
+      categoryId: 'child',
+      categoryName: '配件'
+    });
+    const second = item({ id: 'item-b', name: '模块', categoryId: 'child' });
+
+    const afterFirst = applyItemMutation(
+      'root',
+      categories,
+      [first, second],
+      '',
+      item({
+        id: 'item-a',
+        name: '网线',
+        categoryId: 'child',
+        quantity: 2,
+        version: 2
+      })
+    );
+    const afterSecond = applyItemMutation(
+      afterFirst.selectedRootId,
+      afterFirst.allCategories,
+      afterFirst.allItems,
+      '',
+      { ...second, quantity: 4, version: 3 }
+    );
+
+    expect(afterSecond.allItems).toMatchObject([
+      { id: 'item-a', categoryName: '配件', quantity: 2, version: 2 },
+      { id: 'item-b', quantity: 4, version: 3 }
+    ]);
+  });
+
+  it('合并分类停用返回值后立即从投影隐藏 child 或整棵 root 树', () => {
+    const root = category({ id: 'root', name: '设备', sortOrder: 0 });
+    const child = category({ id: 'child', name: '配件', parentId: 'root' });
+    const otherRoot = category({ id: 'other-root', name: '其他', sortOrder: 1 });
+    const otherChild = category({
+      id: 'other-child',
+      name: '其他配件',
+      parentId: 'other-root'
+    });
+    const categories = [root, child, otherRoot, otherChild];
+    const items = [
+      item({ id: 'item-a', name: '网线', categoryId: 'child' }),
+      item({ id: 'item-b', name: '模块', categoryId: 'other-child' })
+    ];
+
+    const childDisabled = applyCategoryMutation('root', categories, items, '', {
+      ...child,
+      enabled: false,
+      version: 2
+    });
+    expect(childDisabled.groups).toEqual([]);
+    expect(childDisabled.allCategories.find((value) => value.id === 'child')).toMatchObject({
+      enabled: false,
+      version: 2
+    });
+
+    const rootDisabled = applyCategoryMutation('root', categories, items, '', {
+      ...root,
+      enabled: false,
+      version: 2
+    });
+    expect(rootDisabled.roots.map((value) => value.id)).toEqual(['other-root']);
+    expect(rootDisabled.selectedRootId).toBe('other-root');
+    expect(rootDisabled.groups[0]?.items[0]?.id).toBe('item-b');
+  });
+
   it('重叠加载只允许最新 token 写入页面状态', () => {
     expect(isCurrentLoad(2, 2)).toBe(true);
     expect(isCurrentLoad(1, 2)).toBe(false);
-  });
-
-  it('操作刷新被更新 token 淘汰时会等待下一次有效快照', async () => {
-    const outcomes = ['stale', 'applied'] as const;
-    let calls = 0;
-
-    const result = await loadUntilCurrent(() => Promise.resolve(outcomes[calls++] ?? 'failed'));
-
-    expect(result).toBe('applied');
-    expect(calls).toBe(2);
   });
 });

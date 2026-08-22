@@ -2,15 +2,17 @@ import type { Category, Item } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { createRequestId } from '../../utils/request-id';
 import {
+  applyCategoryMutation,
+  applyItemMutation,
   buildQuantityMutation,
+  buildWorkbenchSnapshot,
   isCurrentLoad,
-  loadUntilCurrent,
-  projectCategoryWorkbench,
   setKeyedFlag
 } from './workbench-state';
 import type { CategoryGroup } from '../../utils/category-tree';
 
 type EditorLevel = 'root' | 'child';
+type QuantityChangeResult = { item: Item };
 
 Page({
   loadEpoch: 0,
@@ -55,18 +57,18 @@ Page({
       }),
       callApi<{ includeDisabled: boolean }, Item[]>('items.list', { includeDisabled: false })
     ]);
-    if (!isCurrentLoad(requestEpoch, this.loadEpoch)) return 'stale' as const;
+    if (!isCurrentLoad(requestEpoch, this.loadEpoch)) return;
     if (!categoryResult.ok) {
       this.setData({ loading: false, loadFailed: true });
       showApiError(categoryResult.error);
-      return 'failed' as const;
+      return;
     }
     if (!itemResult.ok) {
       this.setData({ loading: false, loadFailed: true });
       showApiError(itemResult.error);
-      return 'failed' as const;
+      return;
     }
-    const projection = projectCategoryWorkbench(
+    const snapshot = buildWorkbenchSnapshot(
       this.data.selectedRootId,
       categoryResult.data,
       itemResult.data,
@@ -75,32 +77,46 @@ Page({
     this.setData({
       loading: false,
       loadFailed: false,
-      allCategories: categoryResult.data,
-      allItems: itemResult.data,
-      ...projection,
-      selectedRootName:
-        projection.roots.find((category) => category.id === projection.selectedRootId)?.name ?? '',
-      visibleItemCount: projection.groups.reduce((total, group) => total + group.items.length, 0)
+      ...snapshot
     });
-    return 'applied' as const;
   },
 
   applyProjection(selectedRootId?: string, keyword?: string) {
     const nextRootId = selectedRootId ?? this.data.selectedRootId;
     const nextKeyword = keyword ?? this.data.keyword;
-    const projection = projectCategoryWorkbench(
+    const snapshot = buildWorkbenchSnapshot(
       nextRootId,
       this.data.allCategories,
       this.data.allItems,
       nextKeyword
     );
     this.setData({
-      ...projection,
-      keyword: nextKeyword,
-      selectedRootName:
-        projection.roots.find((category) => category.id === projection.selectedRootId)?.name ?? '',
-      visibleItemCount: projection.groups.reduce((total, group) => total + group.items.length, 0)
+      ...snapshot,
+      keyword: nextKeyword
     });
+  },
+
+  applyItemResult(item: Item) {
+    this.loadEpoch += 1;
+    const snapshot = applyItemMutation(
+      this.data.selectedRootId,
+      this.data.allCategories,
+      this.data.allItems,
+      this.data.keyword,
+      item
+    );
+    this.setData({ loading: false, loadFailed: false, ...snapshot });
+  },
+  applyCategoryResult(category: Category) {
+    this.loadEpoch += 1;
+    const snapshot = applyCategoryMutation(
+      this.data.selectedRootId,
+      this.data.allCategories,
+      this.data.allItems,
+      this.data.keyword,
+      category
+    );
+    this.setData({ loading: false, loadFailed: false, ...snapshot });
   },
 
   selectRoot(event: WechatMiniprogram.BaseEvent) {
@@ -201,8 +217,8 @@ Page({
       showApiError(result.error);
       return;
     }
+    this.applyCategoryResult(result.data);
     this.closeEditor();
-    await loadUntilCurrent(() => this.load(false));
   },
 
   async removeCategory(event: WechatMiniprogram.BaseEvent) {
@@ -232,7 +248,7 @@ Page({
           showApiError(result.error);
           return;
         }
-        await loadUntilCurrent(() => this.load(false));
+        this.applyCategoryResult(result.data);
       } finally {
         this.setCategoryBusy(id, false);
       }
@@ -281,7 +297,7 @@ Page({
           showApiError(result.error);
           return;
         }
-        await loadUntilCurrent(() => this.load(false));
+        this.applyItemResult(result.data);
       } finally {
         this.setItemBusy(id, false);
       }
@@ -300,7 +316,7 @@ Page({
     if (!mutation) return;
     this.setItemBusy(itemId, true);
     try {
-      const result = await callApi<typeof mutation.payload, unknown>(
+      const result = await callApi<typeof mutation.payload, QuantityChangeResult>(
         mutation.action,
         mutation.payload,
         createRequestId()
@@ -309,7 +325,7 @@ Page({
         showApiError(result.error);
         return;
       }
-      await loadUntilCurrent(() => this.load(false));
+      this.applyItemResult(result.data.item);
     } finally {
       this.setItemBusy(itemId, false);
     }

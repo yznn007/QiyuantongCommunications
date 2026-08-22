@@ -7,6 +7,13 @@ export interface CategoryWorkbenchProjection {
   groups: CategoryGroup[];
 }
 
+export interface CategoryWorkbenchSnapshot extends CategoryWorkbenchProjection {
+  allCategories: Category[];
+  allItems: Item[];
+  selectedRootName: string;
+  visibleItemCount: number;
+}
+
 export interface ItemCategorySelection {
   categories: Category[];
   categoryId: string;
@@ -36,16 +43,6 @@ export function isCurrentLoad(requestEpoch: number, latestEpoch: number): boolea
   return requestEpoch === latestEpoch;
 }
 
-export type LoadOutcome = 'applied' | 'stale' | 'failed';
-
-export async function loadUntilCurrent(
-  load: () => Promise<LoadOutcome>
-): Promise<Exclude<LoadOutcome, 'stale'>> {
-  let outcome = await load();
-  while (outcome === 'stale') outcome = await load();
-  return outcome;
-}
-
 export function projectCategoryWorkbench(
   previousRootId: string,
   categories: Category[],
@@ -61,6 +58,58 @@ export function projectCategoryWorkbench(
     selectedRootId,
     groups: buildCategoryGroups(selectedRootId, categories, items, keyword)
   };
+}
+
+export function mergeEntityById<T extends { id: string }>(entities: T[], next: T): T[] {
+  if (!entities.some((entity) => entity.id === next.id)) return [...entities, next];
+  return entities.map((entity) => (entity.id === next.id ? { ...entity, ...next } : entity));
+}
+
+export function buildWorkbenchSnapshot(
+  previousRootId: string,
+  categories: Category[],
+  items: Item[],
+  keyword: string
+): CategoryWorkbenchSnapshot {
+  const projection = projectCategoryWorkbench(previousRootId, categories, items, keyword);
+  return {
+    allCategories: categories,
+    allItems: items,
+    ...projection,
+    selectedRootName:
+      projection.roots.find((category) => category.id === projection.selectedRootId)?.name ?? '',
+    visibleItemCount: projection.groups.reduce((total, group) => total + group.items.length, 0)
+  };
+}
+
+export function applyItemMutation(
+  previousRootId: string,
+  categories: Category[],
+  items: Item[],
+  keyword: string,
+  nextItem: Item
+): CategoryWorkbenchSnapshot {
+  return buildWorkbenchSnapshot(
+    previousRootId,
+    categories,
+    mergeEntityById(items, nextItem),
+    keyword
+  );
+}
+
+export function applyCategoryMutation(
+  previousRootId: string,
+  categories: Category[],
+  items: Item[],
+  keyword: string,
+  nextCategory: Category
+): CategoryWorkbenchSnapshot {
+  return buildWorkbenchSnapshot(
+    previousRootId,
+    mergeEntityById(categories, nextCategory),
+    items,
+    keyword
+  );
 }
 
 export function buildItemCategorySelection(
