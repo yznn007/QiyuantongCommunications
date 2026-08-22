@@ -14,8 +14,12 @@ export interface CategoryWorkbenchSnapshot extends CategoryWorkbenchProjection {
   visibleItemCount: number;
 }
 
+export interface ItemCategoryOption extends Category {
+  pathName: string;
+}
+
 export interface ItemCategorySelection {
-  categories: Category[];
+  categories: ItemCategoryOption[];
   categoryId: string;
   categoryIndex: number;
 }
@@ -123,29 +127,36 @@ export function buildItemCategorySelection(
       .filter((category) => !category.parentId && category.enabled)
       .map((category) => category.id)
   );
+  const rootNames = new Map(
+    allCategories
+      .filter((category) => !category.parentId)
+      .map((category) => [category.id, category.name])
+  );
   const categories = allCategories
     .filter(
       (category) =>
         Boolean(category.parentId) &&
         enabledRootIds.has(category.parentId ?? '') &&
-        (category.enabled || category.id === current?.id)
+        category.enabled
     )
+    .map((category) => ({
+      ...category,
+      pathName: `${rootNames.get(category.parentId ?? '') ?? ''} / ${category.name}`
+    }))
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
-  if (current && !current.parentId) {
-    const ownChildIndex = categories.findIndex(
-      (category) => category.parentId === current.id && category.enabled
-    );
+  if (currentCategoryId) {
+    const currentIndex = categories.findIndex((category) => category.id === current?.id);
+    if (!current?.parentId || currentIndex < 0) {
+      return { categories, categoryId: '', categoryIndex: -1 };
+    }
     return {
       categories,
-      categoryId: categories[ownChildIndex]?.id ?? '',
-      categoryIndex: ownChildIndex
+      categoryId: current.id,
+      categoryIndex: currentIndex
     };
   }
-  const requestedId = current?.parentId ? current.id : preferredCategoryId;
-  const categoryIndex = Math.max(
-    0,
-    categories.findIndex((category) => category.id === requestedId)
-  );
+  const preferredIndex = categories.findIndex((category) => category.id === preferredCategoryId);
+  const categoryIndex = preferredCategoryId ? preferredIndex : categories.length ? 0 : -1;
   return {
     categories,
     categoryId: categories[categoryIndex]?.id ?? '',

@@ -199,6 +199,7 @@ Page({
     });
   },
   async saveCategory() {
+    if (this.data.saving) return;
     if (!this.data.name.trim()) {
       void wx.showToast({ title: '请输入分类名称', icon: 'none' });
       return;

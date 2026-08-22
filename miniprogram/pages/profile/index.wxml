@@ -1,7 +1,7 @@
 <view class="page profile-page">
   <view class="profile-intro">
     <view class="profile-kicker">QYT ADMIN</view>
-    <view class="profile-title">启元通通讯</view>
+    <view class="profile-title">{{appInfo.name}}</view>
     <view class="profile-desc">查看授权状态，并恢复逻辑停用的分类和物品。</view>
   </view>
 
@@ -14,8 +14,8 @@
   <view class="section-heading"><view><view class="section-title">已停用内容</view><view class="section-desc">恢复后会重新出现在可用范围内。</view></view><t-button size="small" variant="outline" loading="{{refreshing}}" disabled="{{refreshing}}" bind:tap="refresh">刷新数据</t-button></view>
 
   <view wx:if="{{loading}}" class="empty-copy"><t-loading text="读取停用内容" /></view>
-  <view wx:elif="{{loadFailed}}" class="card retry-card" bind:tap="load"><view class="retry-title">数据加载失败</view><view class="retry-desc">请点击重试</view></view>
   <block wx:else>
+    <view wx:if="{{loadFailed}}" class="card retry-card" bind:tap="load"><view class="retry-title">部分数据加载失败</view><view class="retry-desc">以下显示已成功读取或上次保留的数据，点击重试</view></view>
     <view wx:if="{{disabledRoots.length}}" class="restore-section">
       <view class="restore-label">停用一级分类 · {{disabledRoots.length}}</view>
       <block wx:for="{{disabledRoots}}" wx:key="id"><view class="restore-row"><view class="grow"><view class="restore-name">{{item.name}}</view><view class="restore-meta">恢复后，仍启用的二级分类和物品会重新出现。</view></view><t-button size="small" theme="primary" loading="{{restoringKey === 'category:' + item.id}}" disabled="{{restoringKey !== ''}}" data-id="{{item.id}}" bind:tap="restoreCategory">恢复</t-button></view></block>
@@ -33,6 +33,6 @@
 
     <view wx:if="{{!loadFailed && !disabledRoots.length && !disabledChildren.length && !disabledItems.length}}" class="card empty-copy">暂时没有需要恢复的内容。</view>
   </block>
-  <view class="version-copy">启元通通讯 · 库存管理</view>
+  <view class="version-copy">{{appInfo.name}} · v{{appInfo.version}}</view>
   <view class="safe-bottom" />
 </view>

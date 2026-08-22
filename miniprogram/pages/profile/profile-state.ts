@@ -11,29 +11,33 @@ export interface ProfileLoadResult extends ProfileLoadState {
   loadFailed: boolean;
 }
 
+export function isCurrentProfileLoad(requestEpoch: number, latestEpoch: number): boolean {
+  return requestEpoch === latestEpoch;
+}
+
 export function buildProfileLoadState(
   previous: ProfileLoadState,
   accessResult: ApiResult<BootstrapData>,
   categoryResult: ApiResult<Category[]>,
   itemResult: ApiResult<Item[]>
 ): ProfileLoadResult {
-  if (!accessResult.ok || !categoryResult.ok || !itemResult.ok) {
-    return { ...previous, loadFailed: true };
-  }
-
-  const categoryById = new Map(categoryResult.data.map((category) => [category.id, category]));
+  const categories = categoryResult.ok ? categoryResult.data : null;
+  const categoryById = new Map(categories?.map((category) => [category.id, category]) ?? []);
   return {
-    loadFailed: false,
-    access: accessResult.data,
-    disabledRoots: categoryResult.data.filter(
-      (category) => !category.parentId && !category.enabled
-    ),
-    disabledChildren: categoryResult.data.filter(
-      (category) =>
-        Boolean(category.parentId) &&
-        !category.enabled &&
-        categoryById.get(category.parentId ?? '')?.enabled === true
-    ),
-    disabledItems: itemResult.data.filter((item) => !item.enabled)
+    loadFailed: !accessResult.ok || !categoryResult.ok || !itemResult.ok,
+    access: accessResult.ok ? accessResult.data : previous.access,
+    disabledRoots:
+      categories?.filter((category) => !category.parentId && !category.enabled) ??
+      previous.disabledRoots,
+    disabledChildren:
+      categories?.filter(
+        (category) =>
+          Boolean(category.parentId) &&
+          !category.enabled &&
+          categoryById.get(category.parentId ?? '')?.enabled === true
+      ) ?? previous.disabledChildren,
+    disabledItems: itemResult.ok
+      ? itemResult.data.filter((item) => !item.enabled)
+      : previous.disabledItems
   };
 }

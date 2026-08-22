@@ -59,6 +59,7 @@ describe('分类工作台状态', () => {
     const categories = [
       category({ id: 'root', name: '设备' }),
       category({ id: 'other-root', name: '其他' }),
+      category({ id: 'disabled-root', name: '停用根分类', enabled: false }),
       category({
         id: 'other-first',
         name: '其他分类',
@@ -67,7 +68,8 @@ describe('分类工作台状态', () => {
       }),
       category({ id: 'switch', name: '交换机', parentId: 'root', sortOrder: 2 }),
       category({ id: 'router', name: '路由器', parentId: 'root', sortOrder: 1 }),
-      category({ id: 'disabled', name: '停用子类', parentId: 'root', enabled: false })
+      category({ id: 'disabled', name: '停用子类', parentId: 'root', enabled: false }),
+      category({ id: 'orphan', name: '父链停用', parentId: 'disabled-root' })
     ];
 
     const selection = buildItemCategorySelection(categories, 'router');
@@ -81,11 +83,13 @@ describe('分类工作台状态', () => {
     expect(selection.categoryIndex).toBe(1);
 
     const legacySelection = buildItemCategorySelection(categories, '', 'root');
-    expect(legacySelection.categoryId).toBe('router');
+    expect(legacySelection.categoryId).toBe('');
+    expect(legacySelection.categoryIndex).toBe(-1);
     expect(legacySelection.categories.some((value) => value.id === 'root')).toBe(false);
 
     const rootWithoutChild = buildItemCategorySelection(categories, '', 'other-root');
-    expect(rootWithoutChild.categoryId).toBe('other-first');
+    expect(rootWithoutChild.categoryId).toBe('');
+    expect(rootWithoutChild.categoryIndex).toBe(-1);
 
     const categoriesWithoutOwnChild = categories.filter((value) => value.id !== 'other-first');
     const missingOwnChild = buildItemCategorySelection(categoriesWithoutOwnChild, '', 'other-root');
@@ -93,8 +97,34 @@ describe('分类工作台状态', () => {
     expect(missingOwnChild.categoryIndex).toBe(-1);
 
     const disabledCurrent = buildItemCategorySelection(categories, '', 'disabled');
-    expect(disabledCurrent.categoryId).toBe('disabled');
-    expect(disabledCurrent.categories.some((value) => value.id === 'disabled')).toBe(true);
+    expect(disabledCurrent.categoryId).toBe('');
+    expect(disabledCurrent.categoryIndex).toBe(-1);
+    expect(disabledCurrent.categories.some((value) => value.id === 'disabled')).toBe(false);
+
+    const unavailableCurrent = buildItemCategorySelection(categories, '', 'orphan');
+    expect(unavailableCurrent.categoryId).toBe('');
+    expect(unavailableCurrent.categoryIndex).toBe(-1);
+
+    const missingCurrent = buildItemCategorySelection(categories, '', 'missing');
+    expect(missingCurrent.categoryId).toBe('');
+    expect(missingCurrent.categoryIndex).toBe(-1);
+  });
+
+  it('物品分类选项用完整路径区分跨一级的同名二级分类', () => {
+    const categories = [
+      category({ id: 'network', name: '网络设备' }),
+      category({ id: 'office', name: '办公设备' }),
+      category({ id: 'network-parts', name: '配件', parentId: 'network' }),
+      category({ id: 'office-parts', name: '配件', parentId: 'office' })
+    ];
+
+    const selection = buildItemCategorySelection(categories, 'network-parts');
+
+    expect(selection.categories).toMatchObject([
+      { id: 'network-parts', pathName: '网络设备 / 配件' },
+      { id: 'office-parts', pathName: '办公设备 / 配件' }
+    ]);
+    expect(selection.categoryId).toBe('network-parts');
   });
 
   it('把快捷加减库存映射为单件入库或出库请求', () => {

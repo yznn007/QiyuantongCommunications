@@ -1,9 +1,12 @@
 import type { BootstrapData, Category, Item } from '../../models/api';
+import { APP_INFO } from '../../config/app-info';
 import { callApi, showApiError } from '../../services/cloud-api';
-import { buildProfileLoadState } from './profile-state';
+import { buildProfileLoadState, isCurrentProfileLoad } from './profile-state';
 
 Page({
+  loadEpoch: 0,
   data: {
+    appInfo: APP_INFO,
     loading: true,
     refreshing: false,
     loadFailed: false,
@@ -23,6 +26,7 @@ Page({
   },
 
   async loadData(refreshing = false) {
+    const requestEpoch = ++this.loadEpoch;
     this.setData(
       refreshing ? { refreshing: true, loadFailed: false } : { loading: true, loadFailed: false }
     );
@@ -40,6 +44,7 @@ Page({
         }
       )
     ]);
+    if (!isCurrentProfileLoad(requestEpoch, this.loadEpoch)) return;
 
     if (!accessResult.ok) showApiError(accessResult.error);
     if (!categoryResult.ok) showApiError(categoryResult.error);

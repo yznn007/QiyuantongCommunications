@@ -2,7 +2,7 @@ import type { Category, ItemDetail, TrackingMode } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-service';
 import { scanInventoryCode } from '../../utils/scan';
-import { buildItemCategorySelection } from '../categories/workbench-state';
+import { buildItemCategorySelection, type ItemCategoryOption } from '../categories/workbench-state';
 
 Page({
   data: {
@@ -10,7 +10,7 @@ Page({
     name: '',
     categoryId: '',
     categoryIndex: 0,
-    categories: [] as Category[],
+    categories: [] as ItemCategoryOption[],
     allCategories: [] as Category[],
     requestedCategoryId: '',
     trackingMode: 'quantity' as TrackingMode,

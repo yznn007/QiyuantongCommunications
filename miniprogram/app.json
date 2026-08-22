@@ -1,7 +1,6 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/items/index",
     "pages/item-form/index",
     "pages/item-detail/index",
     "pages/stock/index",

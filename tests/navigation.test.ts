@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -27,6 +27,22 @@ const homePageAst = ts.createSourceFile(
   true,
   ts.ScriptKind.TS
 );
+const pageSources = readdirSync(resolve(workspaceRoot, 'miniprogram/pages'), {
+  withFileTypes: true
+})
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => resolve(workspaceRoot, 'miniprogram/pages', entry.name, 'index.ts'))
+  .filter(existsSync)
+  .map((path) => ({
+    path,
+    ast: ts.createSourceFile(
+      path,
+      readFileSync(path, 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TS
+    )
+  }));
 
 function namedProperty(property: ts.ObjectLiteralElementLike, name: string): boolean {
   return 'name' in property && ts.isIdentifier(property.name) && property.name.text === name;
@@ -90,24 +106,60 @@ function getWxCalls(root: ts.Node, method: string): ts.CallExpression[] {
   return calls;
 }
 
-function getStaticString(node: ts.Expression): string | undefined {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+function hasStaticQueryOrHash(value: string): boolean {
+  return value.includes('?') || value.includes('#');
+}
+
+function getStaticPrefixes(node: ts.Expression): string[] | undefined {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return [node.text];
+  if (ts.isTemplateExpression(node)) {
+    return hasStaticQueryOrHash(node.head.text) ? [node.head.text] : undefined;
+  }
+  if (ts.isParenthesizedExpression(node)) return getStaticPrefixes(node.expression);
+  if (ts.isConditionalExpression(node)) {
+    const whenTrue = getStaticPrefixes(node.whenTrue);
+    const whenFalse = getStaticPrefixes(node.whenFalse);
+    return whenTrue === undefined || whenFalse === undefined
+      ? undefined
+      : [...whenTrue, ...whenFalse];
+  }
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-    const left = getStaticString(node.left);
-    const right = getStaticString(node.right);
-    return left === undefined || right === undefined ? undefined : left + right;
+    const left = getStaticPrefixes(node.left);
+    const right = getStaticPrefixes(node.right);
+    if (left === undefined) return undefined;
+    if (right === undefined) {
+      return left.every(hasStaticQueryOrHash) ? left : undefined;
+    }
+    return left.flatMap((leftValue) => right.map((rightValue) => leftValue + rightValue));
   }
   return undefined;
 }
 
-function getNavigationUrl(call: ts.CallExpression): string | undefined {
+function getNavigationUrls(call: ts.CallExpression): string[] {
   const options = call.arguments[0];
-  if (options === undefined || !ts.isObjectLiteralExpression(options)) return undefined;
+  if (options === undefined || !ts.isObjectLiteralExpression(options)) return [];
   const url = options.properties.find(
     (property): property is ts.PropertyAssignment =>
       ts.isPropertyAssignment(property) && namedProperty(property, 'url')
   );
-  return url === undefined ? undefined : getStaticString(url.initializer);
+  return url === undefined ? [] : (getStaticPrefixes(url.initializer) ?? []);
+}
+
+function normalizePagePath(url: string): string {
+  return url.split(/[?#]/, 1)[0]?.replace(/^\/+/, '') ?? '';
+}
+
+function getSnippetNavigationUrls(urlExpression: string): string[] {
+  const source = ts.createSourceFile(
+    'navigation-snippet.ts',
+    `wx.navigateTo({ url: ${urlExpression} });`,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS
+  );
+  const call = getWxCalls(source, 'navigateTo')[0];
+  if (call === undefined) throw new Error('未找到测试跳转调用');
+  return getNavigationUrls(call);
 }
 
 describe('原生底部导航', () => {
@@ -133,22 +185,51 @@ describe('原生底部导航', () => {
 
   it('主页以启元通通讯为授权后的唯一应用标题，并通过 Tab 进入分类工作台', () => {
     expect(homeConfig.navigationBarTitleText).toBe('启元通通讯');
-    expect(homeTemplateSource).toContain('<view class="masthead-title">启元通通讯</view>');
+    expect(homeTemplateSource).toContain('<view class="masthead-title">{{appInfo.name}}</view>');
     expect(homeTemplateSource).not.toContain('物品管理');
 
     for (const methodName of ['goItems', 'goCategories']) {
       const method = getPageMethod(homePageAst, methodName);
-      expect(getWxCalls(method.body, 'switchTab').map(getNavigationUrl)).toEqual([
+      expect(getWxCalls(method.body, 'switchTab').flatMap(getNavigationUrls)).toEqual([
         '/pages/categories/index'
       ]);
       expect(getWxCalls(method.body, 'navigateTo')).toHaveLength(0);
     }
   });
 
-  it('不通过 navigateTo 打开任何 tabBar 页面', () => {
-    const tabBarPagePaths = config.tabBar?.list.map((item) => item.pagePath) ?? [];
-    const navigateToUrls = getWxCalls(homePageAst, 'navigateTo').map(getNavigationUrl);
+  it('遍历所有页面 TS，统一路径格式后校验注册与 Tab 跳转', () => {
+    const registeredPages = new Set(config.pages);
+    const tabBarPagePaths = new Set(
+      (config.tabBar?.list ?? []).map((item) => normalizePagePath(item.pagePath))
+    );
 
-    for (const url of navigateToUrls) expect(tabBarPagePaths).not.toContain(url);
+    for (const { path, ast } of pageSources) {
+      for (const method of ['switchTab', 'navigateTo', 'redirectTo', 'reLaunch']) {
+        for (const call of getWxCalls(ast, method)) {
+          const urls = getNavigationUrls(call);
+          expect(urls, `${path} 中 ${method} 的 url 必须可静态解析`).not.toHaveLength(0);
+          for (const url of urls) {
+            const pagePath = normalizePagePath(url);
+            expect(registeredPages, `${path} 跳转到未注册页面 ${pagePath}`).toContain(pagePath);
+            if (method === 'switchTab') expect(tabBarPagePaths).toContain(pagePath);
+            if (method === 'navigateTo' || method === 'redirectTo') {
+              expect(tabBarPagePaths).not.toContain(pagePath);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('静态路径解析拒绝动态路径后缀和不可解析的条件分支', () => {
+    expect(getSnippetNavigationUrls("ok ? '/pages/index/index' : dynamicUrl")).toHaveLength(0);
+    expect(getSnippetNavigationUrls('`/pages/index/index${suffix}`')).toHaveLength(0);
+    expect(getSnippetNavigationUrls('`/pages/item-detail/index?id=${id}`')).toEqual([
+      '/pages/item-detail/index?id='
+    ]);
+  });
+
+  it('不再注册已无入口的旧平铺库存页', () => {
+    expect(config.pages).not.toContain('pages/items/index');
   });
 });

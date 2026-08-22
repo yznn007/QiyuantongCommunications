@@ -1,9 +1,11 @@
 import type { BootstrapData, DashboardSummary, ScanTarget } from '../../models/api';
+import { APP_INFO } from '../../config/app-info';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { scanInventoryCode } from '../../utils/scan';
 
 Page({
   data: {
+    appInfo: APP_INFO,
     loading: true,
     access: null as BootstrapData | null,
     summary: { itemTypes: 0, quantityTotal: 0, devicesInStock: 0 }
