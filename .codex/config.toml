@@ -1,0 +1,3 @@
+[mcp_servers.tdesign]
+command = "npx"
+args = ["-y", "tdesign-mcp-server@0.2.4"]

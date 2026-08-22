@@ -1,0 +1,8 @@
+node_modules/
+miniprogram/miniprogram_npm/
+miniprogram/config/env.local.ts
+cloudfunctions/*/node_modules/
+cloudfunctions/*/dist/
+coverage/
+package-lock.json
+docs/superpowers/
