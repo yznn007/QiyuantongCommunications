@@ -39,7 +39,7 @@ npm run build:cloud
 npm run verify
 ```
 
-云函数源码位于 `cloudfunctions/inventory-api/src`，构建产物位于被 Git 忽略的 `dist`。部署前必须先执行 `npm run build:cloud`。
+云函数源码位于 `cloudfunctions/inventory-api/src`，构建产物位于被 Git 忽略的 `dist`。部署前必须先执行 `npm run build:cloud`；本次后端数据模型变更后，也必须重新执行该命令，并在微信开发者工具中重新上传、部署 `inventory-api`。
 
 ## TDesign MCP
 
@@ -51,7 +51,7 @@ npm run verify
 - 页面只调用 `inventory-api`，不直接访问数据库。
 - 除 `bootstrap` 外，所有云函数动作都会从微信云函数上下文读取 OpenID 并与 `ADMIN_OPENID` 比较。
 - 库存变更和流水写入在同一个服务端事务中完成。
-- 物品和分类使用停用代替物理删除，库存流水不提供修改或删除接口。
+- 物品和分类使用停用代替物理删除；已停用内容可在“我的”中恢复，库存流水不提供修改或删除接口。
 
 ## 依赖审计说明
 

@@ -38,13 +38,13 @@ Page({
     if (openid) void wx.setClipboardData({ data: openid });
   },
   goItems() {
-    void wx.navigateTo({ url: '/pages/items/index' });
+    void wx.switchTab({ url: '/pages/categories/index' });
   },
   goCreate() {
     void wx.navigateTo({ url: '/pages/item-form/index' });
   },
   goCategories() {
-    void wx.navigateTo({ url: '/pages/categories/index' });
+    void wx.switchTab({ url: '/pages/categories/index' });
   },
 
   async scan() {
