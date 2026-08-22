@@ -38,31 +38,32 @@ class MemoryRepository implements InventoryRepository {
     return Promise.resolve();
   }
 
-  listInstances(_itemId?: string): Promise<ItemInstance[]> {
+  listInstances(): Promise<ItemInstance[]> {
     return Promise.resolve([]);
   }
 
-  getInstance(_id: string): Promise<ItemInstance | null> {
+  getInstance(): Promise<ItemInstance | null> {
     return Promise.resolve(null);
   }
 
-  saveInstance(_instance: ItemInstance): Promise<void> {
+  saveInstance(): Promise<void> {
     return Promise.resolve();
   }
 
-  findItemByCode(_code: string): Promise<Item | null> {
+  findItemByCode(): Promise<Item | null> {
     return Promise.resolve(null);
   }
 
-  findInstanceByCode(_code: string): Promise<ItemInstance | null> {
+  findInstanceByCode(): Promise<ItemInstance | null> {
     return Promise.resolve(null);
   }
 
-  listMovements(_itemId: string, _limit?: number): Promise<StockMovement[]> {
+  listMovements(): Promise<StockMovement[]> {
     return Promise.resolve([]);
   }
 
-  runTransaction<T>(_handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
+  runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
+    void handler;
     throw new Error('QueryService 不使用事务');
   }
 }
