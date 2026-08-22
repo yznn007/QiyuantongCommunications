@@ -1,0 +1,19 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/items/index",
+    "pages/item-form/index",
+    "pages/item-detail/index",
+    "pages/stock/index",
+    "pages/categories/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "启元通物品管理",
+    "navigationBarBackgroundColor": "#0052d9",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f4f7fb",
+    "backgroundTextStyle": "dark"
+  },
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

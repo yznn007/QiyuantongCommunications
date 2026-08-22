@@ -1,0 +1,4 @@
+{
+  "desc": "启元通店内物品管理小程序",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

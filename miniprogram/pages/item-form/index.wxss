@@ -1,0 +1,18 @@
+.form-page { padding-top: 22rpx; }
+.form-intro { padding: 24rpx 8rpx 32rpx; }
+.form-kicker { color: var(--qyt-accent); font-size: 20rpx; font-weight: 700; letter-spacing: 4rpx; }
+.form-title { margin-top: 10rpx; font-size: 42rpx; font-weight: 720; }
+.form-desc { margin-top: 10rpx; color: var(--qyt-muted); font-size: 25rpx; }
+.form-card { padding-top: 8rpx; }
+.text-field, .select-field, .textarea-field { width: 100%; min-height: 82rpx; padding: 20rpx 22rpx; border: 1rpx solid var(--qyt-border); border-radius: 16rpx; background: #f9fbfd; box-sizing: border-box; font-size: 28rpx; }
+.select-field { display: flex; align-items: center; justify-content: space-between; }
+.textarea-field { min-height: 150rpx; line-height: 1.55; }
+.mode-choice { margin-bottom: 14rpx; padding: 22rpx; border: 1rpx solid var(--qyt-border); border-radius: 16rpx; }
+.mode-choice > text { display: block; margin: 8rpx 0 0 56rpx; color: var(--qyt-muted); font-size: 22rpx; }
+.scan-field { display: flex; gap: 12rpx; }
+.scan-mini { display: flex; width: 82rpx; flex: 0 0 82rpx; align-items: center; justify-content: center; border: 1rpx solid #b8cce8; border-radius: 16rpx; background: var(--qyt-brand-soft); }
+.image-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14rpx; }
+.image-box, .image-add { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 16rpx; }
+.image-box image { width: 100%; height: 100%; }
+.remove-image { position: absolute; top: 8rpx; right: 8rpx; width: 40rpx; height: 40rpx; border-radius: 50%; background: rgb(0 0 0 / 55%); color: #fff; font-size: 32rpx; line-height: 37rpx; text-align: center; }
+.image-add { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6rpx; border: 2rpx dashed #b8c4d3; color: var(--qyt-muted); font-size: 22rpx; }

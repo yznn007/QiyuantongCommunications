@@ -1,0 +1,42 @@
+.detail-page { padding-top: 20rpx; }
+.identity-card { padding: 34rpx; border-radius: 28rpx; background: var(--qyt-brand-deep); color: #fff; }
+.identity-card.disabled { filter: grayscale(.6); }
+.identity-top { display: flex; align-items: flex-start; gap: 20rpx; }
+.identity-kicker { color: #9dd9ff; font-size: 22rpx; }
+.identity-name { margin-top: 12rpx; font-size: 40rpx; font-weight: 720; }
+.identity-code { margin-top: 12rpx; color: rgb(255 255 255 / 66%); font-family: Menlo, monospace; font-size: 20rpx; }
+.inventory-number { display: flex; min-width: 120rpx; flex-direction: column; align-items: flex-end; }
+.inventory-number text { font-family: DIN Alternate, sans-serif; font-size: 64rpx; font-weight: 700; }
+.inventory-number small { color: #9dd9ff; font-size: 22rpx; }
+.status-line { display: flex; margin-top: 30rpx; align-items: center; gap: 16rpx; color: rgb(255 255 255 / 72%); font-size: 22rpx; }
+.photo-strip { margin-top: 20rpx; white-space: nowrap; }
+.photo-strip image { width: 190rpx; height: 146rpx; margin-right: 14rpx; border-radius: 18rpx; }
+.action-row { display: flex; margin-top: 22rpx; gap: 12rpx; }
+.action-row t-button { flex: 1; }
+.qr-ticket { display: flex; padding: 24rpx; align-items: center; gap: 24rpx; border: 2rpx dashed #9eb7d8; border-radius: 22rpx; background: #fff; }
+.qr-copy { min-width: 0; flex: 1; }
+.qr-copy > view { font-size: 29rpx; font-weight: 650; }
+.qr-copy text { display: block; margin-top: 10rpx; overflow-wrap: anywhere; color: var(--qyt-brand); font-family: Menlo, monospace; font-size: 20rpx; }
+.qr-copy small { display: block; margin-top: 12rpx; color: var(--qyt-muted); font-size: 20rpx; }
+.empty-inline { color: var(--qyt-muted); font-size: 25rpx; text-align: center; }
+.device-card { padding: 24rpx; border: 1rpx solid var(--qyt-border); border-radius: 20rpx; background: #fff; }
+.device-head { display: flex; align-items: center; gap: 15rpx; }
+.device-dot { width: 16rpx; height: 16rpx; border-radius: 50%; background: #a5afbd; }
+.device-dot.in-stock { background: var(--qyt-accent); box-shadow: 0 0 0 8rpx var(--qyt-accent-soft); }
+.device-code { font-family: Menlo, monospace; font-size: 23rpx; font-weight: 600; }
+.device-meta { margin-top: 7rpx; color: var(--qyt-muted); font-size: 22rpx; }
+.device-actions { display: flex; margin-top: 18rpx; justify-content: flex-end; gap: 10rpx; }
+.timeline { padding-left: 12rpx; }
+.movement { position: relative; display: flex; min-height: 94rpx; gap: 20rpx; }
+.movement::before { position: absolute; top: 24rpx; bottom: -8rpx; left: 9rpx; width: 2rpx; background: var(--qyt-border); content: ""; }
+.movement:last-child::before { display: none; }
+.movement-mark { z-index: 1; width: 20rpx; height: 20rpx; margin-top: 5rpx; border: 5rpx solid var(--qyt-bg); border-radius: 50%; background: var(--qyt-brand); }
+.movement-mark.outbound { background: var(--qyt-warning); }
+.movement-mark.adjustment { background: var(--qyt-accent); }
+.movement-head { display: flex; justify-content: space-between; font-size: 26rpx; font-weight: 650; }
+.movement-head small { color: var(--qyt-muted); font-size: 20rpx; font-weight: 400; }
+.movement-copy { margin-top: 7rpx; color: var(--qyt-muted); font-size: 23rpx; }
+.info-card > view { display: flex; padding: 14rpx 0; gap: 30rpx; }
+.info-card text { width: 140rpx; color: var(--qyt-muted); font-size: 24rpx; }
+.info-card strong { flex: 1; font-size: 25rpx; font-weight: 500; }
+.manage-row { display: flex; margin-top: 28rpx; justify-content: space-between; gap: 16rpx; }

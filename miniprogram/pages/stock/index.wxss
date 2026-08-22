@@ -1,0 +1,27 @@
+.stock-page { padding-top: 20rpx; }
+.stock-hero { display: flex; padding: 32rpx; align-items: center; gap: 22rpx; border-radius: 28rpx; background: var(--qyt-brand-deep); color: #fff; }
+.stock-hero.outbound { background: #6e371e; }
+.stock-hero.adjustment { background: #176966; }
+.stock-symbol { display: flex; width: 80rpx; height: 80rpx; align-items: center; justify-content: center; border-radius: 22rpx; background: rgb(255 255 255 / 13%); }
+.stock-kicker { color: rgb(255 255 255 / 58%); font-size: 18rpx; font-weight: 700; letter-spacing: 3rpx; }
+.stock-title { margin-top: 7rpx; font-size: 34rpx; font-weight: 700; }
+.stock-current { margin-top: 6rpx; color: rgb(255 255 255 / 72%); font-size: 23rpx; }
+.instance-ticket { display: flex; margin-top: 18rpx; justify-content: space-between; }
+.instance-ticket > view { display: flex; flex-direction: column; gap: 8rpx; }
+.instance-ticket text { color: var(--qyt-muted); font-size: 22rpx; }
+.instance-ticket strong { font-family: Menlo, monospace; font-size: 22rpx; }
+.operation-card { margin-top: 20rpx; }
+.operation-title { font-size: 31rpx; font-weight: 680; }
+.operation-tip { margin-top: 12rpx; color: var(--qyt-muted); font-size: 24rpx; line-height: 1.55; }
+.quantity-field { display: flex; margin-top: 26rpx; align-items: flex-end; border-bottom: 2rpx solid var(--qyt-brand); }
+.quantity-field input { min-width: 0; height: 112rpx; flex: 1; font-family: DIN Alternate, sans-serif; font-size: 76rpx; font-weight: 700; }
+.quantity-field text { padding-bottom: 20rpx; color: var(--qyt-muted); font-size: 28rpx; }
+.text-field, .textarea-field { width: 100%; min-height: 82rpx; padding: 20rpx 22rpx; border: 1rpx solid var(--qyt-border); border-radius: 16rpx; background: #f9fbfd; box-sizing: border-box; font-size: 28rpx; }
+.textarea-field { min-height: 140rpx; }
+.scan-field { display: flex; gap: 12rpx; }
+.scan-mini { display: flex; width: 82rpx; align-items: center; justify-content: center; border: 1rpx solid #b8cce8; border-radius: 16rpx; background: var(--qyt-brand-soft); }
+.image-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14rpx; }
+.image-box, .image-add { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 16rpx; }
+.image-box image { width: 100%; height: 100%; }
+.remove-image { position: absolute; top: 8rpx; right: 8rpx; width: 40rpx; height: 40rpx; border-radius: 50%; background: rgb(0 0 0 / 55%); color: #fff; font-size: 32rpx; line-height: 37rpx; text-align: center; }
+.image-add { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6rpx; border: 2rpx dashed #b8c4d3; color: var(--qyt-muted); font-size: 22rpx; }

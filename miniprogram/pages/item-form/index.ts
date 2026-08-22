@@ -1,0 +1,161 @@
+import type { Category, ItemDetail, TrackingMode } from '../../models/api';
+import { callApi, showApiError } from '../../services/cloud-api';
+import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-service';
+import { scanInventoryCode } from '../../utils/scan';
+
+Page({
+  data: {
+    id: '',
+    name: '',
+    categoryId: '',
+    categoryIndex: 0,
+    categories: [] as Category[],
+    trackingMode: 'quantity' as TrackingMode,
+    unit: '件',
+    barcode: '',
+    note: '',
+    imageFileIds: [] as string[],
+    originalFileIds: [] as string[],
+    pendingFileIds: [] as string[],
+    expectedVersion: undefined as number | undefined,
+    saving: false,
+    saved: false,
+    needsCategoryRefresh: false
+  },
+
+  async onLoad(options: Record<string, string | undefined>) {
+    if (options.barcode) this.setData({ barcode: decodeURIComponent(options.barcode) });
+    await this.loadCategories(Boolean(options.id));
+    if (options.id) await this.loadItem(options.id);
+  },
+
+  onShow() {
+    if (this.data.needsCategoryRefresh) {
+      this.setData({ needsCategoryRefresh: false });
+      void this.loadCategories(Boolean(this.data.id));
+    }
+  },
+
+  async onUnload() {
+    if (!this.data.saved) await removeCloudFiles(this.data.pendingFileIds);
+  },
+
+  async loadItem(id: string) {
+    const result = await callApi<{ id: string }, ItemDetail>('items.get', { id });
+    if (!result.ok) {
+      showApiError(result.error);
+      return;
+    }
+    const item = result.data.item;
+    const categoryIndex = Math.max(
+      0,
+      this.data.categories.findIndex((category) => category.id === item.categoryId)
+    );
+    this.setData({
+      id: item.id,
+      name: item.name,
+      categoryId: item.categoryId,
+      categoryIndex,
+      trackingMode: item.trackingMode,
+      unit: item.unit,
+      barcode: item.barcode ?? '',
+      note: item.note,
+      imageFileIds: item.imageFileIds,
+      originalFileIds: item.imageFileIds,
+      expectedVersion: item.version
+    });
+  },
+
+  async loadCategories(includeDisabled = false) {
+    const result = await callApi<{ includeDisabled: boolean }, Category[]>('categories.list', {
+      includeDisabled
+    });
+    if (!result.ok) {
+      showApiError(result.error);
+      return;
+    }
+    const selected = result.data.find((category) => category.id === this.data.categoryId);
+    this.setData({
+      categories: result.data,
+      categoryId: selected?.id ?? result.data[0]?.id ?? '',
+      categoryIndex: selected ? result.data.indexOf(selected) : 0
+    });
+  },
+
+  goCategories() {
+    this.setData({ needsCategoryRefresh: true });
+    void wx.navigateTo({ url: '/pages/categories/index' });
+  },
+
+  setField(event: WechatMiniprogram.Input) {
+    this.setData({ [String(event.currentTarget.dataset.field)]: event.detail.value });
+  },
+  onModeChange(event: WechatMiniprogram.CustomEvent<{ value: TrackingMode }>) {
+    this.setData({
+      trackingMode: event.detail.value,
+      unit: event.detail.value === 'serialized' ? '台' : this.data.unit
+    });
+  },
+  onCategoryChange(event: WechatMiniprogram.PickerChange) {
+    const categoryIndex = Number(event.detail.value);
+    this.setData({ categoryIndex, categoryId: this.data.categories[categoryIndex]?.id ?? '' });
+  },
+
+  async scanBarcode() {
+    const barcode = await scanInventoryCode();
+    if (barcode) this.setData({ barcode });
+  },
+  async addImages() {
+    try {
+      const uploaded = await chooseAndUploadImages(this.data.imageFileIds.length);
+      this.setData({
+        imageFileIds: [...this.data.imageFileIds, ...uploaded],
+        pendingFileIds: [...this.data.pendingFileIds, ...uploaded]
+      });
+    } catch {
+      void wx.showToast({ title: '图片上传失败', icon: 'none' });
+    }
+  },
+  removeImage(event: WechatMiniprogram.BaseEvent) {
+    const index = Number(event.currentTarget.dataset.index);
+    const id = this.data.imageFileIds[index];
+    const imageFileIds = this.data.imageFileIds.filter((_, current) => current !== index);
+    this.setData({ imageFileIds });
+    if (id && this.data.pendingFileIds.includes(id)) {
+      void removeCloudFiles([id]);
+      this.setData({ pendingFileIds: this.data.pendingFileIds.filter((fileId) => fileId !== id) });
+    }
+  },
+
+  async save() {
+    if (!this.data.name.trim() || !this.data.categoryId || !this.data.unit.trim()) {
+      void wx.showToast({ title: '请填写名称、分类和单位', icon: 'none' });
+      return;
+    }
+    this.setData({ saving: true });
+    const result = await callApi<Record<string, unknown>, { id: string }>('items.save', {
+      id: this.data.id || undefined,
+      name: this.data.name,
+      categoryId: this.data.categoryId,
+      trackingMode: this.data.trackingMode,
+      unit: this.data.unit,
+      barcode: this.data.barcode,
+      note: this.data.note,
+      imageFileIds: this.data.imageFileIds,
+      expectedVersion: this.data.expectedVersion
+    });
+    this.setData({ saving: false });
+    if (!result.ok) {
+      showApiError(result.error);
+      return;
+    }
+    this.setData({ saved: true, pendingFileIds: [] });
+    void removeCloudFiles(
+      this.data.originalFileIds.filter((fileId) => !this.data.imageFileIds.includes(fileId))
+    );
+    void wx.showToast({ title: '物品档案已保存', icon: 'success' });
+    setTimeout(() => {
+      void wx.redirectTo({ url: `/pages/item-detail/index?id=${result.data.id}` });
+    }, 500);
+  }
+});

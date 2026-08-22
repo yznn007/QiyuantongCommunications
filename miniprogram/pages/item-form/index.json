@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "物品档案",
+  "usingComponents": {
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-radio-group": "tdesign-miniprogram/radio-group/radio-group",
+    "t-radio": "tdesign-miniprogram/radio/radio",
+    "t-icon": "tdesign-miniprogram/icon/icon"
+  }
+}

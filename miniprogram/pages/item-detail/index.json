@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "物品详情",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-tag": "tdesign-miniprogram/tag/tag",
+    "t-icon": "tdesign-miniprogram/icon/icon",
+    "t-loading": "tdesign-miniprogram/loading/loading",
+    "t-qrcode": "tdesign-miniprogram/qrcode/qrcode"
+  }
+}

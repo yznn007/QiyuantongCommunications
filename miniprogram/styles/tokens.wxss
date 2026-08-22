@@ -1,0 +1,13 @@
+page {
+  --qyt-brand: #0756c7;
+  --qyt-brand-deep: #063f96;
+  --qyt-brand-soft: #eaf2ff;
+  --qyt-accent: #08a7a1;
+  --qyt-accent-soft: #e4f8f6;
+  --qyt-bg: #f3f6fa;
+  --qyt-text: #16233a;
+  --qyt-muted: #6d7b91;
+  --qyt-border: #dce4ee;
+  --qyt-danger: #c9353e;
+  --qyt-warning: #c47a00;
+}

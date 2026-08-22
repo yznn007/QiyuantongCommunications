@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "启元通物品管理",
+  "usingComponents": {
+    "t-loading": "tdesign-miniprogram/loading/loading",
+    "t-icon": "tdesign-miniprogram/icon/icon"
+  }
+}

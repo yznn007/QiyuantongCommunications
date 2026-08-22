@@ -1,0 +1,50 @@
+@import "./styles/tokens.wxss";
+
+page {
+  min-height: 100%;
+  background: var(--qyt-bg);
+  color: var(--qyt-text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 28rpx;
+}
+
+.card {
+  box-sizing: border-box;
+  padding: 28rpx;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: 24rpx;
+  background: #fff;
+}
+
+.section-title {
+  margin: 32rpx 0 18rpx;
+  font-size: 30rpx;
+  font-weight: 650;
+}
+
+.muted {
+  color: var(--qyt-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 28rpx;
+}
+
+.stack { display: flex; flex-direction: column; gap: 20rpx; }
+.row { display: flex; align-items: center; }
+.grow { min-width: 0; flex: 1; }
+.empty-copy { padding: 80rpx 32rpx; color: var(--qyt-muted); text-align: center; }
+.fixed-actions { position: sticky; z-index: 5; bottom: 0; padding: 20rpx 0 calc(env(safe-area-inset-bottom) + 16rpx); background: linear-gradient(180deg, rgb(243 246 250 / 0%), var(--qyt-bg) 28%); }
+.field-label { display: block; margin: 28rpx 0 12rpx; color: var(--qyt-muted); font-size: 26rpx; }
+.required::after { margin-left: 4rpx; color: var(--qyt-danger); content: "*"; }
+
+.safe-bottom {
+  height: calc(env(safe-area-inset-bottom) + 24rpx);
+}
