@@ -1,10 +1,12 @@
 import type { BootstrapData, Category, Item } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
+import { buildProfileLoadState } from './profile-state';
 
 Page({
   data: {
     loading: true,
     refreshing: false,
+    loadFailed: false,
     restoringKey: '',
     access: null as BootstrapData | null,
     disabledRoots: [] as Category[],
@@ -16,8 +18,14 @@ Page({
     void this.load();
   },
 
-  async load(refreshing = false) {
-    this.setData(refreshing ? { refreshing: true } : { loading: true });
+  async load() {
+    await this.loadData();
+  },
+
+  async loadData(refreshing = false) {
+    this.setData(
+      refreshing ? { refreshing: true, loadFailed: false } : { loading: true, loadFailed: false }
+    );
     const [accessResult, categoryResult, itemResult] = await Promise.all([
       callApi<Record<string, never>, BootstrapData>('bootstrap', {}),
       callApi<{ includeDisabled: boolean }, Category[]>('categories.list', {
@@ -37,25 +45,25 @@ Page({
     if (!categoryResult.ok) showApiError(categoryResult.error);
     if (!itemResult.ok) showApiError(itemResult.error);
 
-    const categories = categoryResult.ok ? categoryResult.data : [];
-    const categoryById = new Map(categories.map((category) => [category.id, category]));
     this.setData({
       loading: false,
       refreshing: false,
-      access: accessResult.ok ? accessResult.data : null,
-      disabledRoots: categories.filter((category) => !category.parentId && !category.enabled),
-      disabledChildren: categories.filter(
-        (category) =>
-          Boolean(category.parentId) &&
-          !category.enabled &&
-          categoryById.get(category.parentId ?? '')?.enabled === true
-      ),
-      disabledItems: (itemResult.ok ? itemResult.data : []).filter((item) => !item.enabled)
+      ...buildProfileLoadState(
+        {
+          access: this.data.access,
+          disabledRoots: this.data.disabledRoots,
+          disabledChildren: this.data.disabledChildren,
+          disabledItems: this.data.disabledItems
+        },
+        accessResult,
+        categoryResult,
+        itemResult
+      )
     });
   },
 
   refresh() {
-    void this.load(true);
+    void this.loadData(true);
   },
 
   async restoreCategory(event: WechatMiniprogram.BaseEvent) {
