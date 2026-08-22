@@ -16,3 +16,4 @@
 .image-box image { width: 100%; height: 100%; }
 .remove-image { position: absolute; top: 8rpx; right: 8rpx; width: 40rpx; height: 40rpx; border-radius: 50%; background: rgb(0 0 0 / 55%); color: #fff; font-size: 32rpx; line-height: 37rpx; text-align: center; }
 .image-add { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6rpx; border: 2rpx dashed #b8c4d3; color: var(--qyt-muted); font-size: 22rpx; }
+.category-leave-tip { margin-top: 6rpx; color: var(--qyt-muted); font-size: 21rpx; line-height: 1.5; }

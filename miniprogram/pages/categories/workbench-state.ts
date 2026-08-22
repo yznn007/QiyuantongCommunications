@@ -23,6 +23,29 @@ export interface QuantityMutation {
   };
 }
 
+export function setKeyedFlag(
+  flags: Readonly<Record<string, boolean>>,
+  key: string,
+  active: boolean
+): Record<string, boolean> {
+  if (active) return { ...flags, [key]: true };
+  return Object.fromEntries(Object.entries(flags).filter(([entryKey]) => entryKey !== key));
+}
+
+export function isCurrentLoad(requestEpoch: number, latestEpoch: number): boolean {
+  return requestEpoch === latestEpoch;
+}
+
+export type LoadOutcome = 'applied' | 'stale' | 'failed';
+
+export async function loadUntilCurrent(
+  load: () => Promise<LoadOutcome>
+): Promise<Exclude<LoadOutcome, 'stale'>> {
+  let outcome = await load();
+  while (outcome === 'stale') outcome = await load();
+  return outcome;
+}
+
 export function projectCategoryWorkbench(
   previousRootId: string,
   categories: Category[],
@@ -59,6 +82,16 @@ export function buildItemCategorySelection(
         (category.enabled || category.id === current?.id)
     )
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
+  if (current && !current.parentId) {
+    const ownChildIndex = categories.findIndex(
+      (category) => category.parentId === current.id && category.enabled
+    );
+    return {
+      categories,
+      categoryId: categories[ownChildIndex]?.id ?? '',
+      categoryIndex: ownChildIndex
+    };
+  }
   const requestedId = current?.parentId ? current.id : preferredCategoryId;
   const categoryIndex = Math.max(
     0,

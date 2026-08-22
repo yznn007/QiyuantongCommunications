@@ -48,7 +48,7 @@
               <t-icon name="edit" size="28rpx" color="{{selectedRootId === root.id ? '#0756c7' : '#6d7b91'}}" />
             </view>
             <view class="root-action danger" data-id="{{root.id}}" catch:tap="removeCategory">
-              <t-loading wx:if="{{busyCategoryId === root.id}}" size="32rpx" />
+              <t-loading wx:if="{{busyCategories[root.id] || confirmingCategories[root.id]}}" size="32rpx" />
               <t-icon wx:else name="delete" size="28rpx" color="#c9353e" />
             </view>
           </view>
@@ -104,7 +104,7 @@
                 <t-icon name="edit" size="27rpx" color="#6d7b91" />
               </view>
               <view class="group-action danger" data-id="{{group.id}}" bind:tap="removeCategory">
-                <t-loading wx:if="{{busyCategoryId === group.id}}" size="30rpx" />
+                <t-loading wx:if="{{busyCategories[group.id] || confirmingCategories[group.id]}}" size="30rpx" />
                 <t-icon wx:else name="delete" size="27rpx" color="#c9353e" />
               </view>
             </view>
@@ -141,18 +141,18 @@
                   <view class="stock-caption">当前库存</view>
                   <view class="quantity-controls">
                     <view
-                      class="quantity-action {{stockItem.quantity === 0 || busyItemId === stockItem.id ? 'disabled' : ''}}"
+                      class="quantity-action {{stockItem.quantity === 0 || busyItems[stockItem.id] || confirmingItems[stockItem.id] ? 'disabled' : ''}}"
                       data-id="{{stockItem.id}}"
                       data-delta="-1"
                       catch:tap="changeQuantity"
                     >−</view>
                     <view class="quantity-value">
-                      <t-loading wx:if="{{busyItemId === stockItem.id}}" size="34rpx" />
+                      <t-loading wx:if="{{busyItems[stockItem.id]}}" size="34rpx" />
                       <text wx:else>{{stockItem.quantity}}</text>
                       <small>{{stockItem.unit}}</small>
                     </view>
                     <view
-                      class="quantity-action {{busyItemId === stockItem.id ? 'disabled' : ''}}"
+                      class="quantity-action {{busyItems[stockItem.id] || confirmingItems[stockItem.id] ? 'disabled' : ''}}"
                       data-id="{{stockItem.id}}"
                       data-delta="1"
                       catch:tap="changeQuantity"
@@ -186,7 +186,7 @@
                     <text>{{group.id === '__legacy__' ? '编辑并迁移' : '编辑'}}</text>
                   </view>
                   <view class="item-manage-action danger" data-id="{{stockItem.id}}" catch:tap="removeItem">
-                    <t-loading wx:if="{{busyItemId === stockItem.id}}" size="28rpx" />
+                    <t-loading wx:if="{{busyItems[stockItem.id] || confirmingItems[stockItem.id]}}" size="28rpx" />
                     <t-icon wx:else name="delete" size="25rpx" color="#c9353e" />
                     <text>停用</text>
                   </view>

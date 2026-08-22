@@ -22,8 +22,7 @@ Page({
     pendingFileIds: [] as string[],
     expectedVersion: undefined as number | undefined,
     saving: false,
-    saved: false,
-    needsCategoryRefresh: false
+    saved: false
   },
 
   async onLoad(options: Record<string, string | undefined>) {
@@ -33,13 +32,6 @@ Page({
     });
     await this.loadCategories(Boolean(options.id));
     if (options.id) await this.loadItem(options.id);
-  },
-
-  onShow() {
-    if (this.data.needsCategoryRefresh) {
-      this.setData({ needsCategoryRefresh: false });
-      void this.loadCategories(Boolean(this.data.id));
-    }
   },
 
   async onUnload() {
@@ -96,8 +88,7 @@ Page({
   },
 
   goCategories() {
-    this.setData({ needsCategoryRefresh: true });
-    void wx.navigateTo({ url: '/pages/categories/index' });
+    void wx.switchTab({ url: '/pages/categories/index' });
   },
 
   setField(event: WechatMiniprogram.Input) {
