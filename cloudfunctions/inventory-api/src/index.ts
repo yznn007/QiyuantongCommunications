@@ -5,6 +5,7 @@ import { CloudbaseInventoryRepository } from './repositories/cloudbase-inventory
 import { CatalogService } from './services/catalog-service';
 import { QueryService } from './services/query-service';
 import { StockService } from './services/stock-service';
+import { cleanupCloudFiles } from './services/cloud-file-cleanup';
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV as unknown as string });
 
@@ -29,11 +30,11 @@ const router = createRouter(
     'items.delete': async (payload) => {
       const { fileIds, ...result } = await catalog.deleteItem(payload);
       if (fileIds.length > 0) {
-        try {
-          await cloud.deleteFile({ fileList: fileIds });
-        } catch (error) {
-          console.error('物品已删除，但云存储图片清理失败', { itemId: result.id, error });
-        }
+        await cleanupCloudFiles(fileIds, async (fileList) => {
+          const request = cloud.deleteFile({ fileList });
+          if (!request) throw new Error('云存储删除接口未返回 Promise');
+          return request;
+        });
       }
       return result;
     },

@@ -20,6 +20,8 @@ import type {
 } from '../repositories/inventory-repository';
 import { serializeCategory, serializeItem } from './serializers';
 
+export const MAX_ASSOCIATED_DELETE_DOCUMENTS = 98;
+
 function categoryClaimKey(parentId: string | undefined, name: string): string {
   return createHash('sha256')
     .update(parentId ? `child:${parentId}` : 'root:')
@@ -481,15 +483,25 @@ export class CatalogService {
     const input = asRecord(payload);
     const id = requiredString(input.id, '缺少物品 ID', 64);
     const requiredVersion = expectedVersion(input.expectedVersion);
+    const initial = await this.repository.getItem(id);
+    if (!initial) throw new DomainError('NOT_FOUND', '物品不存在');
+    assertVersion(initial.version, requiredVersion);
+    if (initial.enabled) throw new DomainError('STATE_CONFLICT', '请先停用物品');
+    const [instances, movements] = await Promise.all([
+      this.repository.listInstances(id),
+      this.repository.listAllMovements(id)
+    ]);
+    if (instances.length + movements.length > MAX_ASSOCIATED_DELETE_DOCUMENTS) {
+      throw new DomainError(
+        'STATE_CONFLICT',
+        `关联设备与库存流水超过单次安全删除上限（${String(MAX_ASSOCIATED_DELETE_DOCUMENTS)} 条），请联系管理员归档后重试`
+      );
+    }
     return this.repository.runTransaction(async (transaction) => {
       const current = await transaction.getItem(id);
       if (!current) throw new DomainError('NOT_FOUND', '物品不存在');
       assertVersion(current.version, requiredVersion);
       if (current.enabled) throw new DomainError('STATE_CONFLICT', '请先停用物品');
-      const [instances, movements] = await Promise.all([
-        transaction.listInstances(id),
-        transaction.listMovements(id)
-      ]);
       const fileIds = [
         ...new Set(
           [

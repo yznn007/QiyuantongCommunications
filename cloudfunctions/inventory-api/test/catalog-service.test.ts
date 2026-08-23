@@ -10,7 +10,7 @@ import type {
   InventoryRepository,
   InventoryTransaction
 } from '../src/repositories/inventory-repository';
-import { CatalogService } from '../src/services/catalog-service';
+import { CatalogService, MAX_ASSOCIATED_DELETE_DOCUMENTS } from '../src/services/catalog-service';
 
 function requiredMapValue<K, V>(map: Map<K, V>, key: K): V {
   const value = map.get(key);
@@ -100,6 +100,10 @@ class MemoryRepository implements InventoryRepository {
     return Promise.resolve(
       [...this.movements.values()].filter((movement) => movement.itemId === itemId)
     );
+  }
+
+  listAllMovements(itemId: string): Promise<StockMovement[]> {
+    return this.listMovements(itemId);
   }
 
   runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
@@ -814,6 +818,51 @@ describe('停用物品永久删除', () => {
       service.deleteItem({ id: item.id, expectedVersion: item.version })
     ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
     expect(repository.items.get(item.id)?.version).toBe(disabled.version);
+  });
+
+  it('关联文档超过事务安全上限时不执行任何删除', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '器材', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '手机', parentId: root.id, sortOrder: 0 });
+    const created = await service.saveItem({
+      name: '历史记录很多的物品',
+      categoryId: child.id,
+      trackingMode: 'quantity',
+      unit: '台',
+      imageFileIds: [],
+      note: ''
+    });
+    const item = await service.toggleItem({
+      id: created.id,
+      enabled: false,
+      expectedVersion: created.version
+    });
+    const now = new Date('2026-08-23T00:00:00Z');
+    for (let index = 0; index <= MAX_ASSOCIATED_DELETE_DOCUMENTS; index += 1) {
+      repository.movements.set(`movement-${String(index)}`, {
+        id: `movement-${String(index)}`,
+        requestId: `request-${String(index)}`,
+        itemId: item.id,
+        type: 'inbound',
+        quantity: 1,
+        beforeQuantity: index,
+        afterQuantity: index + 1,
+        note: '',
+        occurredAt: now
+      });
+    }
+    const transactionRunsBeforeDelete = repository.transactionRuns;
+
+    await expect(
+      service.deleteItem({ id: item.id, expectedVersion: item.version })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+    await expect(
+      service.deleteItem({ id: item.id, expectedVersion: item.version })
+    ).rejects.toThrow(String(MAX_ASSOCIATED_DELETE_DOCUMENTS));
+    expect(repository.transactionRuns).toBe(transactionRunsBeforeDelete);
+    expect(repository.items.has(item.id)).toBe(true);
+    expect(repository.movements.size).toBe(MAX_ASSOCIATED_DELETE_DOCUMENTS + 1);
   });
 });
 

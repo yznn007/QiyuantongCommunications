@@ -52,6 +52,9 @@ class MemoryRepository implements InventoryRepository {
   listMovements(itemId: string): Promise<StockMovement[]> {
     return Promise.resolve([...this.movements.values()].filter((value) => value.itemId === itemId));
   }
+  listAllMovements(itemId: string): Promise<StockMovement[]> {
+    return this.listMovements(itemId);
+  }
   runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
     return handler({
       listCategories: () => Promise.resolve([]),

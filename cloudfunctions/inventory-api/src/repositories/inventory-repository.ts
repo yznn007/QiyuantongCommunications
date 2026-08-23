@@ -37,5 +37,6 @@ export interface InventoryRepository {
   findItemByCode(code: string): Promise<Item | null>;
   findInstanceByCode(code: string): Promise<ItemInstance | null>;
   listMovements(itemId: string, limit?: number): Promise<StockMovement[]>;
+  listAllMovements(itemId: string): Promise<StockMovement[]>;
   runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T>;
 }

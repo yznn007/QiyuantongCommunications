@@ -219,6 +219,16 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
     );
   }
 
+  listAllMovements(itemId: string): Promise<StockMovement[]> {
+    return queryDocuments<StockMovement>(
+      this.database
+        .collection(COLLECTIONS.movements)
+        .where({ itemId })
+        .orderBy('occurredAt', 'desc')
+        .orderBy('id', 'asc')
+    );
+  }
+
   async runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
     for (let attempt = 1; attempt <= TRANSACTION_ATTEMPTS; attempt += 1) {
       try {

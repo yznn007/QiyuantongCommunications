@@ -490,7 +490,7 @@ describe('CloudBase 仓储事务适配', () => {
     ).toHaveLength(2);
   });
 
-  it('物品关联数据查询与删除全部使用事务句柄', async () => {
+  it('物品关联数据在事务外分页读取，并按文档 ID 在事务内删除', async () => {
     const database = new AtomicRootDatabase({
       items: [{ id: 'item-1', enabled: false }],
       item_instances: [
@@ -503,10 +503,10 @@ describe('CloudBase 仓储事务适配', () => {
       ]
     });
     const repository = new CloudbaseInventoryRepository(database);
+    const instances = await repository.listInstances('item-1');
+    const movements = await repository.listAllMovements('item-1');
 
     await repository.runTransaction(async (handle) => {
-      const instances = await handle.listInstances('item-1');
-      const movements = await handle.listMovements('item-1');
       for (const movement of movements) await handle.deleteMovement(movement.id);
       for (const instance of instances) await handle.deleteInstance(instance.id);
       await handle.deleteItem('item-1');

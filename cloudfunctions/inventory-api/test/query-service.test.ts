@@ -64,6 +64,10 @@ class MemoryRepository implements InventoryRepository {
     return Promise.resolve([]);
   }
 
+  listAllMovements(): Promise<StockMovement[]> {
+    return Promise.resolve([]);
+  }
+
   runTransaction<T>(handler: (transaction: InventoryTransaction) => Promise<T>): Promise<T> {
     void handler;
     throw new Error('QueryService 不使用事务');
