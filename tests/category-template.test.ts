@@ -40,18 +40,27 @@ describe('分类工作台模板', () => {
   it('使用可折叠一级侧栏、二级选项卡和滚动锚点', () => {
     expect(template).toContain('<t-side-bar');
     expect(template).toContain('bind:change="onRootCategoryClick"');
-    const toggleRow = template.match(/<view class="sidebar-toggle-row">([\s\S]*?)<\/view>\s*<t-side-bar/);
+    const toggleRow = template.match(
+      /<view class="sidebar-toggle-row">([\s\S]*?)<\/view>\s*<t-side-bar/
+    );
     expect(toggleRow).not.toBeNull();
-    const toggleButtons = [...(toggleRow?.[1].matchAll(/<t-button\b[\s\S]*?\/>/g) ?? [])].map(
+    const toggleRowContent = toggleRow?.[1];
+    expect(toggleRowContent).toBeDefined();
+    if (!toggleRowContent) return;
+    const toggleButtons = [...toggleRowContent.matchAll(/<t-button\b[\s\S]*?\/>/g)].map(
       ([button]) => button
     );
     expect(toggleButtons).toHaveLength(2);
-    expect(toggleButtons[0]).toContain('wx:if="{{!sidebarCollapsed}}"');
-    expect(toggleButtons[0]).toContain('icon="add"');
-    expect(toggleButtons[0]).toContain('aria-label="新增一级分类"');
-    expect(toggleButtons[0]).toContain('bind:tap="openRootEditor"');
-    expect(toggleButtons[1]).toContain('bind:tap="toggleRootSidebar"');
-    expect(toggleButtons.indexOf(toggleButtons[0])).toBeLessThan(toggleButtons.indexOf(toggleButtons[1]));
+    const [addButton, collapseButton] = toggleButtons;
+    expect(addButton).toBeDefined();
+    expect(collapseButton).toBeDefined();
+    if (!addButton || !collapseButton) return;
+    expect(addButton).toContain('wx:if="{{!sidebarCollapsed}}"');
+    expect(addButton).toContain('icon="add"');
+    expect(addButton).toContain('aria-label="新增一级分类"');
+    expect(addButton).toContain('bind:tap="openRootEditor"');
+    expect(collapseButton).toContain('bind:tap="toggleRootSidebar"');
+    expect(toggleButtons.indexOf(addButton)).toBeLessThan(toggleButtons.indexOf(collapseButton));
     const sidebar = template.match(/<t-side-bar\b[\s\S]*?<\/t-side-bar>/)?.[0] ?? '';
     expect(sidebar).not.toMatch(/\bvalue\s*=\s*"__add_root__"/);
     expect(template).not.toContain('<text wx:if="{{!sidebarCollapsed}}">一级分类</text>');
