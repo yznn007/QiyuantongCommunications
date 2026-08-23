@@ -186,8 +186,8 @@ describe('分类工作台 mutation 契约', () => {
   });
 
   it('物品视图默认列表并可切换宫格且保留分类状态', async () => {
-    expect(pageSource).toContain("{ value: 'list', icon: 'view-list' }");
-    expect(pageSource).toContain("{ value: 'grid', icon: 'grid-view' }");
+    expect(pageSource).toContain("{ value: 'list', icon: 'view-list', label: '' }");
+    expect(pageSource).toContain("{ value: 'grid', icon: 'grid-view', label: '' }");
     expect(pageSource).not.toContain("{ label: '列表', value: 'list' }");
     expect(pageSource).not.toContain("{ label: '宫格', value: 'grid' }");
     const page = await createCategoryPage();

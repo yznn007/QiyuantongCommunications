@@ -26,9 +26,9 @@ import {
 type EditorLevel = 'root' | 'child';
 type ItemViewMode = 'list' | 'grid';
 
-const ITEM_VIEW_OPTIONS: Array<{ value: ItemViewMode; icon: string }> = [
-  { value: 'list', icon: 'view-list' },
-  { value: 'grid', icon: 'grid-view' }
+const ITEM_VIEW_OPTIONS: Array<{ value: ItemViewMode; icon: string; label: string }> = [
+  { value: 'list', icon: 'view-list', label: '' },
+  { value: 'grid', icon: 'grid-view', label: '' }
 ];
 const initialAppearance = currentAppearancePresentation();
 
