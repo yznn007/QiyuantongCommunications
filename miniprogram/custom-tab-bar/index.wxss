@@ -1,0 +1,17 @@
+.floating-tab-shell {
+  --td-tab-bar-bg-color: #fff;
+  --td-tab-bar-active-bg: #e8f1ff;
+  --td-tab-bar-active-color: #0756c7;
+  --td-tab-bar-color: #697b93;
+  --td-tab-bar-height: 104rpx;
+  position: fixed;
+  z-index: 1000;
+  right: 24rpx;
+  bottom: calc(env(safe-area-inset-bottom) + 16rpx);
+  left: 24rpx;
+  overflow: hidden;
+  border: 1rpx solid rgb(7 86 199 / 8%);
+  border-radius: 999rpx;
+  background: #fff;
+  box-shadow: 0 18rpx 48rpx rgb(26 48 82 / 18%);
+}
