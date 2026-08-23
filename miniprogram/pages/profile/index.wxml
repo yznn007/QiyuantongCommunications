@@ -47,6 +47,8 @@
       left-icon="secured"
     />
     <t-cell title="关于" description="店内物品与库存管理" note="v{{appInfo.version}}" left-icon="info-circle" />
+    <t-cell title="开源许可证" description="Apache License 2.0" note="{{appInfo.license}}" left-icon="info-circle" />
+    <t-cell title="源码仓库" description="点击复制仓库地址" note="GitHub" left-icon="link" arrow hover bind:click="copyRepositoryUrl" />
   </t-cell-group>
 
   <view wx:if="{{loadFailed}}" class="load-note" bind:tap="refresh">

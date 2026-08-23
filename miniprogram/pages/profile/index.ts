@@ -88,5 +88,9 @@ Page({
 
   openAppearance() {
     void wx.navigateTo({ url: '/pages/appearance/index' });
+  },
+
+  copyRepositoryUrl() {
+    void wx.setClipboardData({ data: APP_INFO.repositoryUrl });
   }
 });
