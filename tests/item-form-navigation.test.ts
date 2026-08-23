@@ -91,6 +91,9 @@ describe('物品表单分类页导航', () => {
     expect(pageSource).toContain('itemIconGroups: ITEM_ICON_GROUPS');
     expect(pageTemplate).toContain('仅在物品详情展示');
     expect(pageSource).toContain('iconName: item.iconName || DEFAULT_ITEM_ICON_NAME');
+    expect(pageSource).toContain('itemIconWasPersisted(this.data.iconName, result.data)');
+    expect(pageSource).toContain('云端 inventory-api 版本过旧');
+    expect(pageSource).toMatch(/callApi<Record<string, unknown>, Item>/);
 
     const iconName = findItemSavePayload().properties.find(
       (property): property is ts.PropertyAssignment =>

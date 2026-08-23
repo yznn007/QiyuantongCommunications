@@ -1,4 +1,4 @@
-import type { Category, ItemDetail, TrackingMode } from '../../models/api';
+import type { Category, Item, ItemDetail, TrackingMode } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-service';
 import { scanInventoryCode } from '../../utils/scan';
@@ -10,6 +10,7 @@ import {
   ITEM_ICON_GROUPS,
   ITEM_ICON_OPTIONS
 } from '../../config/item-icons';
+import { itemIconWasPersisted } from './save-result';
 
 const initialAppearance = currentAppearancePresentation();
 
@@ -179,7 +180,7 @@ Page({
       return;
     }
     this.setData({ saving: true });
-    const result = await callApi<Record<string, unknown>, { id: string }>('items.save', {
+    const result = await callApi<Record<string, unknown>, Item>('items.save', {
       id: this.data.id || undefined,
       name: this.data.name,
       iconName: this.data.iconName,
@@ -196,10 +197,32 @@ Page({
       showApiError(result.error);
       return;
     }
-    this.setData({ saved: true, pendingFileIds: [] });
-    void removeCloudFiles(
-      this.data.originalFileIds.filter((fileId) => !this.data.imageFileIds.includes(fileId))
+    const obsoleteFileIds = this.data.originalFileIds.filter(
+      (fileId) => !this.data.imageFileIds.includes(fileId)
     );
+    if (!itemIconWasPersisted(this.data.iconName, result.data)) {
+      this.setData({
+        id: result.data.id,
+        expectedVersion: result.data.version,
+        originalFileIds: this.data.imageFileIds,
+        pendingFileIds: []
+      });
+      void removeCloudFiles(obsoleteFileIds);
+      await wx.showModal({
+        title: '图标未保存',
+        content:
+          '云端 inventory-api 版本过旧，其他档案内容已经保存，但所选图标没有保存。请重新构建并部署云函数后再次保存。',
+        showCancel: false,
+        confirmText: '知道了'
+      });
+      return;
+    }
+    this.setData({
+      saved: true,
+      originalFileIds: this.data.imageFileIds,
+      pendingFileIds: []
+    });
+    void removeCloudFiles(obsoleteFileIds);
     void wx.showToast({ title: '物品档案已保存', icon: 'success' });
     setTimeout(() => {
       void wx.redirectTo({ url: `/pages/item-detail/index?id=${result.data.id}` });
