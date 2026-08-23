@@ -40,10 +40,20 @@ describe('分类工作台模板', () => {
   it('使用可折叠一级侧栏、二级选项卡和滚动锚点', () => {
     expect(template).toContain('<t-side-bar');
     expect(template).toContain('bind:change="onRootCategoryClick"');
-    expect(template).not.toContain('value="__add_root__" label="＋"');
-    expect(template).toMatch(
-      /class="sidebar-toggle-row"[\s\S]*?aria-label="新增一级分类"[\s\S]*?bind:tap="openRootEditor"/
+    const toggleRow = template.match(/<view class="sidebar-toggle-row">([\s\S]*?)<\/view>\s*<t-side-bar/);
+    expect(toggleRow).not.toBeNull();
+    const toggleButtons = [...(toggleRow?.[1].matchAll(/<t-button\b[\s\S]*?\/>/g) ?? [])].map(
+      ([button]) => button
     );
+    expect(toggleButtons).toHaveLength(2);
+    expect(toggleButtons[0]).toContain('wx:if="{{!sidebarCollapsed}}"');
+    expect(toggleButtons[0]).toContain('icon="add"');
+    expect(toggleButtons[0]).toContain('aria-label="新增一级分类"');
+    expect(toggleButtons[0]).toContain('bind:tap="openRootEditor"');
+    expect(toggleButtons[1]).toContain('bind:tap="toggleRootSidebar"');
+    expect(toggleButtons.indexOf(toggleButtons[0])).toBeLessThan(toggleButtons.indexOf(toggleButtons[1]));
+    const sidebar = template.match(/<t-side-bar\b[\s\S]*?<\/t-side-bar>/)?.[0] ?? '';
+    expect(sidebar).not.toMatch(/\bvalue\s*=\s*"__add_root__"/);
     expect(template).not.toContain('<text wx:if="{{!sidebarCollapsed}}">一级分类</text>');
     expect(template).toContain('<t-tabs');
     expect(template).toContain('wx:if="{{tabsVisible}}"');
