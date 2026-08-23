@@ -11,6 +11,7 @@ page {
   --qyt-muted: #6d7b91;
   --qyt-border: #dce4ee;
   --qyt-danger: #c9353e;
+  --qyt-danger-soft: #fff2f2;
   --qyt-warning: #c47a00;
   --qyt-page-padding: 28rpx;
   --qyt-card-padding: 28rpx;

@@ -34,13 +34,6 @@ Page({
       colorMode: presentation.settings.colorMode,
       density: presentation.settings.density
     });
-    if (typeof wx.setNavigationBarColor === 'function') {
-      void wx.setNavigationBarColor({
-        frontColor: presentation.settings.colorMode === 'dark' ? '#ffffff' : '#000000',
-        backgroundColor: presentation.settings.colorMode === 'dark' ? '#1b2028' : '#ffffff',
-        animation: { duration: 180, timingFunc: 'easeIn' }
-      });
-    }
   },
 
   updateAppearance(partial: Partial<AppearanceSettings>) {

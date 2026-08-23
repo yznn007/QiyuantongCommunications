@@ -11,9 +11,9 @@
 
 .brand-card {
   margin-top: 56rpx;
-  padding: 64rpx 44rpx;
-  border-radius: 36rpx;
-  background: #fff;
+  padding: var(--qyt-card-padding);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
   text-align: center;
 }
 
@@ -29,7 +29,7 @@
 
 .brand-kicker {
   color: var(--qyt-accent);
-  font-size: 20rpx;
+  font-size: var(--qyt-small-size);
   font-weight: 700;
   letter-spacing: 5rpx;
 }
@@ -40,36 +40,36 @@
 
 .brand-title {
   margin-top: 16rpx;
-  font-size: 42rpx;
+  font-size: var(--qyt-title-size);
   font-weight: 750;
 }
 
 .brand-desc {
   margin-top: 20rpx;
   color: var(--qyt-muted);
-  font-size: 27rpx;
+  font-size: var(--qyt-body-size);
   line-height: 1.7;
 }
 
 .access-ticket {
   margin-top: 28rpx;
-  padding: 28rpx;
+  padding: var(--qyt-card-padding);
   overflow: hidden;
   border: 2rpx dashed #8fb3e7;
-  border-radius: 20rpx;
+  border-radius: var(--qyt-card-radius);
   background: var(--qyt-brand-soft);
 }
 
 .ticket-label {
   color: var(--qyt-brand);
-  font-size: 23rpx;
+  font-size: var(--qyt-small-size);
 }
 
 .ticket-value {
   margin-top: 10rpx;
   overflow-wrap: anywhere;
   font-family: Menlo, Monaco, monospace;
-  font-size: 25rpx;
+  font-size: var(--qyt-body-size);
 }
 
 .masthead {
@@ -123,7 +123,7 @@
   overflow: hidden;
   border: 1rpx solid var(--qyt-border);
   border-radius: 0 0 26rpx 26rpx;
-  background: #fff;
+  background: var(--qyt-surface);
 }
 
 .board-cell {
@@ -146,14 +146,14 @@
     DIN Alternate,
     Avenir Next,
     sans-serif;
-  font-size: 52rpx;
+  font-size: var(--qyt-number-lg);
   font-weight: 700;
 }
 
 .board-label {
   margin-top: 4rpx;
   color: var(--qyt-muted);
-  font-size: 23rpx;
+  font-size: var(--qyt-small-size);
 }
 
 .action-grid {
@@ -164,16 +164,16 @@
 
 .action-card {
   min-height: 194rpx;
-  padding: 24rpx;
+  padding: var(--qyt-card-padding);
   border: 1rpx solid var(--qyt-border);
-  border-radius: 22rpx;
-  background: #fff;
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
   box-sizing: border-box;
 }
 
 .action-card.feature {
   grid-column: 1 / 3;
-  background: linear-gradient(110deg, #fff 55%, var(--qyt-brand-soft));
+  background: linear-gradient(110deg, var(--qyt-surface) 55%, var(--qyt-brand-soft));
 }
 
 .action-icon {
@@ -196,12 +196,12 @@
 
 .action-title {
   margin-top: 18rpx;
-  font-size: 29rpx;
+  font-size: var(--qyt-section-size);
   font-weight: 650;
 }
 
 .action-desc {
   margin-top: 6rpx;
   color: var(--qyt-muted);
-  font-size: 23rpx;
+  font-size: var(--qyt-small-size);
 }

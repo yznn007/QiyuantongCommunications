@@ -39,6 +39,8 @@ interface DensityTokens {
   bodySize: number;
   smallSize: number;
   controlHeight: number;
+  numberLg: number;
+  numberXl: number;
 }
 
 export const APPEARANCE_STORAGE_KEY = 'qyt:appearance:v1';
@@ -61,7 +63,9 @@ const DENSITY_TOKENS: Record<InterfaceDensity, DensityTokens> = {
     sectionSize: 28,
     bodySize: 24,
     smallSize: 20,
-    controlHeight: 72
+    controlHeight: 72,
+    numberLg: 44,
+    numberXl: 56
   },
   standard: {
     pagePadding: 28,
@@ -71,7 +75,9 @@ const DENSITY_TOKENS: Record<InterfaceDensity, DensityTokens> = {
     sectionSize: 30,
     bodySize: 26,
     smallSize: 22,
-    controlHeight: 80
+    controlHeight: 80,
+    numberLg: 52,
+    numberXl: 64
   },
   large: {
     pagePadding: 34,
@@ -81,7 +87,9 @@ const DENSITY_TOKENS: Record<InterfaceDensity, DensityTokens> = {
     sectionSize: 34,
     bodySize: 30,
     smallSize: 24,
-    controlHeight: 92
+    controlHeight: 92,
+    numberLg: 60,
+    numberXl: 72
   }
 };
 
@@ -188,7 +196,10 @@ export function buildAppearancePresentation(
         surfaceMuted: '#242b35',
         text: '#f3f6fa',
         muted: '#a6b0bf',
-        border: '#343d49'
+        border: '#343d49',
+        danger: '#ff747c',
+        dangerSoft: '#3a2025',
+        warning: '#f3ad45'
       }
     : {
         bg: '#f3f6fa',
@@ -196,7 +207,10 @@ export function buildAppearancePresentation(
         surfaceMuted: '#f7f9fc',
         text: '#16233a',
         muted: '#6d7b91',
-        border: '#dce4ee'
+        border: '#dce4ee',
+        danger: '#c9353e',
+        dangerSoft: '#fff2f2',
+        warning: '#c47a00'
       };
   const variables = [
     declaration('--qyt-brand', settings.brandColor),
@@ -210,6 +224,9 @@ export function buildAppearancePresentation(
     declaration('--qyt-text', palette.text),
     declaration('--qyt-muted', palette.muted),
     declaration('--qyt-border', palette.border),
+    declaration('--qyt-danger', palette.danger),
+    declaration('--qyt-danger-soft', palette.dangerSoft),
+    declaration('--qyt-warning', palette.warning),
     declaration('--qyt-page-padding', rpx(density.pagePadding)),
     declaration('--qyt-card-padding', rpx(density.cardPadding)),
     declaration('--qyt-card-radius', rpx(density.cardRadius)),
@@ -218,6 +235,8 @@ export function buildAppearancePresentation(
     declaration('--qyt-body-size', rpx(density.bodySize)),
     declaration('--qyt-small-size', rpx(density.smallSize)),
     declaration('--qyt-control-height', rpx(density.controlHeight)),
+    declaration('--qyt-number-lg', rpx(density.numberLg)),
+    declaration('--qyt-number-xl', rpx(density.numberXl)),
     declaration('--qyt-space-sm', rpx(Math.round(density.pagePadding * 0.5))),
     declaration('--qyt-space-md', rpx(density.pagePadding)),
     declaration('--qyt-space-lg', rpx(Math.round(density.pagePadding * 1.5))),
@@ -306,5 +325,12 @@ export function syncAppearance(
     appearanceDensityLabel: presentation.densityLabel,
     ...(includeTopInset ? { topInsetPx: presentation.topInsetPx } : {})
   });
+  if (typeof wx !== 'undefined' && typeof wx.setNavigationBarColor === 'function') {
+    void wx.setNavigationBarColor({
+      frontColor: presentation.settings.colorMode === 'dark' ? '#ffffff' : '#000000',
+      backgroundColor: presentation.settings.colorMode === 'dark' ? '#1b2028' : '#ffffff',
+      animation: { duration: 180, timingFunc: 'easeIn' }
+    });
+  }
   return presentation;
 }

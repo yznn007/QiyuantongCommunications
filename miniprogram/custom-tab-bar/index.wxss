@@ -1,8 +1,8 @@
 .floating-tab-shell {
-  --td-tab-bar-bg-color: #fff;
-  --td-tab-bar-active-bg: #e8f1ff;
-  --td-tab-bar-active-color: #0756c7;
-  --td-tab-bar-color: #697b93;
+  --td-tab-bar-bg-color: var(--qyt-surface);
+  --td-tab-bar-active-bg: var(--qyt-brand-soft);
+  --td-tab-bar-active-color: var(--qyt-brand);
+  --td-tab-bar-color: var(--qyt-muted);
   --td-tab-bar-height: 104rpx;
   --td-tab-bar-round-shadow: 0 18rpx 48rpx rgb(26 48 82 / 18%);
   position: fixed;
