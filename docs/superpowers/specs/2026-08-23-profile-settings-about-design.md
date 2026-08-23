@@ -34,7 +34,7 @@
 ## 路由与组件
 
 - 新增 `/pages/settings/index` 和 `/pages/about/index`，注册到 `miniprogram/app.json`。
-- 页面保持 `navigationStyle: "custom"`，不增加顶部自制标题栏。
+- 设置与关于是二级页面，使用微信原生导航栏提供返回按钮，标题分别为“设置”和“关于”；三个 Tab 根页继续隐藏原生标题栏。
 - 优先复用 TDesign Miniprogram 的 `Avatar`、`Cell`、`CellGroup` 和 `Tag`，不引入新的自绘卡片组件。
 - 外观主题继续使用现有 `currentAppearancePresentation` 与 `syncAppearance`。
 

@@ -82,7 +82,7 @@ openAbout() {
 
 - [ ] **Step 3: 注册组件**
 
-`index.json` 注册 `t-cell`、`t-cell-group`，并使用自定义导航样式。
+`index.json` 注册 `t-cell`、`t-cell-group`，并使用原生“设置”标题栏提供返回按钮。
 
 ### Task 4: 新增关于页并迁移开源信息
 
@@ -105,6 +105,8 @@ copyRepositoryUrl() {
 - [ ] **Step 2: 使用 TDesign 展示关于内容**
 
 复用 `t-avatar`、`t-cell`、`t-cell-group`，展示应用名称、版本、许可证和源码仓库。
+
+`index.json` 使用原生“关于”标题栏提供返回按钮。
 
 ### Task 5: 注册路由并验证
 
