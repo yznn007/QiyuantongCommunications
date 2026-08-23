@@ -1,6 +1,18 @@
 export const DEFAULT_ITEM_ICON_NAME = 'layers';
+export const DEFAULT_ITEM_ICON_GROUP_VALUE = 'common';
 
-export const ITEM_ICON_GROUPS = [
+export interface ItemIconOption {
+  name: string;
+  label: string;
+}
+
+export interface ItemIconGroup {
+  value: string;
+  label: string;
+  icons: readonly ItemIconOption[];
+}
+
+export const ITEM_ICON_GROUPS: readonly ItemIconGroup[] = [
   {
     value: 'common',
     label: '常用',
@@ -93,6 +105,6 @@ export const ITEM_ICON_GROUPS = [
   }
 ] as const;
 
-export const ITEM_ICON_OPTIONS = ITEM_ICON_GROUPS.flatMap((group) => group.icons);
-
-export type ItemIconName = (typeof ITEM_ICON_OPTIONS)[number]['name'];
+export const ITEM_ICON_OPTIONS: readonly ItemIconOption[] = ITEM_ICON_GROUPS.flatMap(
+  (group) => group.icons
+);

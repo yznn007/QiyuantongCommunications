@@ -109,6 +109,11 @@
   font-size: var(--qyt-small-size);
 }
 
+.icon-group-panel {
+  min-height: 500rpx;
+  padding-top: 12rpx;
+}
+
 .icon-option.active {
   border-color: var(--qyt-brand);
   background: var(--qyt-brand-soft);

@@ -4,7 +4,12 @@ import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-se
 import { scanInventoryCode } from '../../utils/scan';
 import { buildItemCategorySelection, type ItemCategoryOption } from '../categories/workbench-state';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
-import { DEFAULT_ITEM_ICON_NAME, ITEM_ICON_OPTIONS } from '../../config/item-icons';
+import {
+  DEFAULT_ITEM_ICON_GROUP_VALUE,
+  DEFAULT_ITEM_ICON_NAME,
+  ITEM_ICON_GROUPS,
+  ITEM_ICON_OPTIONS
+} from '../../config/item-icons';
 
 const initialAppearance = currentAppearancePresentation();
 
@@ -14,7 +19,8 @@ Page({
     id: '',
     name: '',
     iconName: DEFAULT_ITEM_ICON_NAME,
-    itemIconOptions: ITEM_ICON_OPTIONS,
+    itemIconGroups: ITEM_ICON_GROUPS,
+    activeIconGroup: DEFAULT_ITEM_ICON_GROUP_VALUE,
     iconPickerVisible: false,
     categoryId: '',
     categoryIndex: 0,
@@ -108,10 +114,19 @@ Page({
     this.setData({ [String(event.currentTarget.dataset.field)]: event.detail.value });
   },
   openIconPicker() {
-    this.setData({ iconPickerVisible: true });
+    const selectedGroup = ITEM_ICON_GROUPS.find((group) =>
+      group.icons.some((icon) => icon.name === this.data.iconName)
+    );
+    this.setData({
+      activeIconGroup: selectedGroup?.value ?? DEFAULT_ITEM_ICON_GROUP_VALUE,
+      iconPickerVisible: true
+    });
   },
   onIconPickerVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
     this.setData({ iconPickerVisible: event.detail.visible });
+  },
+  onIconGroupChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
+    this.setData({ activeIconGroup: String(event.detail.value) });
   },
   selectItemIcon(event: WechatMiniprogram.BaseEvent) {
     const iconName = String(event.currentTarget.dataset.name);

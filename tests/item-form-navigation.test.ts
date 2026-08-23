@@ -77,13 +77,18 @@ describe('物品表单分类页导航', () => {
   it('使用 TDesign 官方组件选择图标并随物品保存', () => {
     expect(pageConfig.usingComponents).toMatchObject({
       't-popup': 'tdesign-miniprogram/popup/popup',
+      't-tabs': 'tdesign-miniprogram/tabs/tabs',
+      't-tab-panel': 'tdesign-miniprogram/tab-panel/tab-panel',
       't-grid': 'tdesign-miniprogram/grid/grid',
       't-grid-item': 'tdesign-miniprogram/grid-item/grid-item',
       't-icon': 'tdesign-miniprogram/icon/icon'
     });
     expect(pageTemplate).toContain('visible="{{iconPickerVisible}}"');
-    expect(pageTemplate).toContain('wx:for="{{itemIconOptions}}"');
-    expect(pageTemplate).toContain('bind:tap="selectItemIcon"');
+    expect(pageTemplate).toContain('<t-tabs');
+    expect(pageTemplate).toContain('wx:for="{{itemIconGroups}}"');
+    expect(pageTemplate).toContain('wx:for="{{item.icons}}"');
+    expect(pageTemplate.match(/selectItemIcon/g)).toHaveLength(1);
+    expect(pageSource).toContain('itemIconGroups: ITEM_ICON_GROUPS');
     expect(pageTemplate).toContain('仅在物品详情展示');
     expect(pageSource).toContain('iconName: item.iconName || DEFAULT_ITEM_ICON_NAME');
 
