@@ -1,4 +1,4 @@
-<view class="page detail-page">
+<view class="page detail-page" style="{{appearanceStyle}}">
   <view wx:if="{{loading}}" class="empty-copy"><t-loading text="读取物品档案" /></view>
   <block wx:elif="{{detail}}">
     <view class="identity-card {{!detail.item.enabled ? 'disabled' : ''}}"><view class="identity-top"><view class="grow"><view class="identity-kicker">{{detail.item.categoryName || '未分类'}} · {{detail.item.trackingMode === 'quantity' ? '合并计数' : '独立设备'}}</view><view class="identity-name">{{detail.item.name}}</view><view class="identity-code">{{detail.item.internalCode}}</view></view><view class="inventory-number"><text>{{detail.item.trackingMode === 'quantity' ? detail.item.quantity : detail.item.inStockCount}}</text><small>{{detail.item.trackingMode === 'quantity' ? detail.item.unit : '台在库'}}</small></view></view><view class="status-line"><t-tag theme="{{detail.item.enabled ? 'success' : 'danger'}}" variant="light">{{detail.item.enabled ? '使用中' : '已停用'}}</t-tag><text wx:if="{{detail.item.barcode}}">商品条码 {{detail.item.barcode}}</text></view></view>

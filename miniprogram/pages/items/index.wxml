@@ -1,4 +1,4 @@
-<view class="page items-page">
+<view class="page items-page" style="{{appearanceStyle}}">
   <view class="toolbar"><t-search value="{{keyword}}" placeholder="名称、条码或内部编号" bind:change="onSearchChange" bind:submit="onSearch" /><view class="add-button" bind:tap="goCreate"><t-icon name="add" size="42rpx" color="#fff" /></view></view>
   <view class="filter-row"><picker class="category-picker" mode="selector" range="{{categoryOptions}}" range-key="name" value="{{categoryIndex}}" bindchange="onCategoryChange"><view class="filter-chip">{{categoryOptions[categoryIndex].name}} <t-icon name="chevron-down" size="26rpx" /></view></picker><view class="disabled-filter"><text>含停用</text><t-switch size="small" value="{{includeDisabled}}" bind:change="onDisabledChange" /></view></view>
   <view class="mode-tabs"><view class="mode-tab {{mode === 'all' ? 'active' : ''}}" data-mode="all" bind:tap="setMode">全部</view><view class="mode-tab {{mode === 'quantity' ? 'active' : ''}}" data-mode="quantity" bind:tap="setMode">合并计数</view><view class="mode-tab {{mode === 'serialized' ? 'active' : ''}}" data-mode="serialized" bind:tap="setMode">独立设备</view></view>

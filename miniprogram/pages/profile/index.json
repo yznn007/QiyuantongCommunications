@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "启源通通讯",
+  "navigationStyle": "custom",
   "usingComponents": {
     "t-button": "tdesign-miniprogram/button/button",
     "t-loading": "tdesign-miniprogram/loading/loading"

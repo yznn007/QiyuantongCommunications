@@ -3,10 +3,15 @@ import { APP_INFO } from '../../config/app-info';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { buildProfileLoadState, isCurrentProfileLoad } from './profile-state';
 import { syncCustomTabBar } from '../../utils/tab-bar';
+import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
+
+const initialAppearance = currentAppearancePresentation();
 
 Page({
   loadEpoch: 0,
   data: {
+    appearanceStyle: initialAppearance.style,
+    topInsetPx: initialAppearance.topInsetPx,
     appInfo: APP_INFO,
     loading: true,
     refreshing: false,
@@ -21,7 +26,7 @@ Page({
   onShow() {
     syncCustomTabBar(this, '/pages/profile/index');
     void this.load();
-    void wx.setNavigationBarTitle({ title: APP_INFO.name });
+    syncAppearance(this, true);
   },
 
   async load() {

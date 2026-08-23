@@ -3,9 +3,13 @@ import { callApi, showApiError } from '../../services/cloud-api';
 import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-service';
 import { createRequestId } from '../../utils/request-id';
 import { scanInventoryCode } from '../../utils/scan';
+import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
+
+const initialAppearance = currentAppearancePresentation();
 
 Page({
   data: {
+    appearanceStyle: initialAppearance.style,
     loading: true,
     itemId: '',
     instanceId: '',
@@ -33,6 +37,9 @@ Page({
       type: options.type ? (options.type as MovementType) : 'inbound'
     });
     await this.load();
+  },
+  onShow() {
+    syncAppearance(this);
   },
   async onUnload() {
     if (!this.data.saved) await removeCloudFiles(this.data.pendingFileIds);

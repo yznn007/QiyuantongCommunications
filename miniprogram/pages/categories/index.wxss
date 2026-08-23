@@ -132,7 +132,9 @@
   overflow: hidden;
   border-right: 1rpx solid var(--qyt-border);
   background: var(--td-side-bar-bg-color, #f3f5f8);
-  transition: width 180ms ease, flex-basis 180ms ease;
+  transition:
+    width 180ms ease,
+    flex-basis 180ms ease;
 }
 
 .root-sidebar-shell.collapsed {
@@ -197,47 +199,45 @@
 
 .group-toolbar {
   display: flex;
-  min-height: 106rpx;
-  padding: 18rpx 20rpx;
+  min-height: 92rpx;
+  padding: 12rpx 16rpx;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12rpx;
+  gap: 10rpx;
   border-bottom: 1rpx solid var(--qyt-border);
-  background: #fff;
+  background: var(--qyt-surface);
   box-sizing: border-box;
 }
 
 .group-toolbar-copy {
   min-width: 0;
+  flex: 1;
 }
 
-.group-toolbar-controls {
+.selected-root-line {
   display: flex;
-  width: 100%;
+  min-width: 0;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10rpx;
+  gap: 2rpx;
 }
 
 .item-view-switch {
   flex: none;
 }
 
-.root-manage-actions {
+.root-menu-actions {
   display: flex;
-  margin-left: auto;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4rpx;
+  min-width: 220rpx;
+  padding: 8rpx;
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: 12rpx;
+  background: var(--qyt-surface);
 }
 
 .selected-root-name {
   overflow: hidden;
-  font-size: 29rpx;
+  font-size: var(--qyt-section-size);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -394,7 +394,7 @@
 }
 
 .compact-stock-value text {
-  font-family: "DIN Alternate", sans-serif;
+  font-family: 'DIN Alternate', sans-serif;
   font-size: 30rpx;
   font-weight: 700;
 }

@@ -1,12 +1,16 @@
 import type { ItemDetail, ItemInstance, StockMovement } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { formatDateTime } from '../../utils/format';
+import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
+
+const initialAppearance = currentAppearancePresentation();
 
 type DisplayInstance = ItemInstance & { statusLabel: string };
 type DisplayMovement = StockMovement & { typeLabel: string; timeLabel: string };
 
 Page({
   data: {
+    appearanceStyle: initialAppearance.style,
     id: '',
     loading: true,
     detail: null as ItemDetail | null,
@@ -24,6 +28,7 @@ Page({
     }
   },
   onShow() {
+    syncAppearance(this);
     if (this.data.id) void this.load();
   },
   onPullDownRefresh() {

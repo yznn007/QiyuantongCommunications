@@ -1,4 +1,4 @@
-<view class="page form-page">
+<view class="page form-page" style="{{appearanceStyle}}">
   <view class="form-intro"><view class="form-kicker">ITEM MASTER</view><view class="form-title">{{id ? '编辑物品档案' : '建立新物品'}}</view><view class="form-desc">档案负责描述物品；库存数量请在保存后通过入库记录。</view></view>
   <view class="card form-card">
     <label class="field-label required">物品名称</label><input class="text-field" value="{{name}}" placeholder="例如：超五类网线" data-field="name" bindinput="setField" maxlength="80" />

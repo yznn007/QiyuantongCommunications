@@ -12,6 +12,7 @@ import {
 import type { CategoryWorkbenchSnapshot } from './workbench-state';
 import type { CategoryGroup } from '../../utils/category-tree';
 import { setCustomTabBarHidden, syncCustomTabBar } from '../../utils/tab-bar';
+import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
 import {
   ADD_CHILD_CATEGORY_VALUE,
   ADD_ROOT_CATEGORY_VALUE,
@@ -32,6 +33,7 @@ const ITEM_VIEW_OPTIONS: Array<{ label: string; value: ItemViewMode }> = [
   { label: '宫格', value: 'grid' }
 ];
 const GRID_IMAGE_PROPS = { mode: 'aspectFill', shape: 'round' } as const;
+const initialAppearance = currentAppearancePresentation();
 
 Page({
   loadEpoch: 0,
@@ -40,6 +42,8 @@ Page({
   scrollSyncLocked: false,
   scrollUnlockTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   data: {
+    appearanceStyle: initialAppearance.style,
+    topInsetPx: initialAppearance.topInsetPx,
     loading: true,
     loadFailed: false,
     roots: [] as Category[],
@@ -59,6 +63,7 @@ Page({
     itemViewMode: 'list' as ItemViewMode,
     itemViewOptions: ITEM_VIEW_OPTIONS,
     gridImageProps: GRID_IMAGE_PROPS,
+    rootMenuVisible: false,
     busyItems: {} as Record<string, boolean>,
     busyCategories: {} as Record<string, boolean>,
     confirmingCategories: {} as Record<string, boolean>,
@@ -87,6 +92,7 @@ Page({
   onShow() {
     syncCustomTabBar(this, '/pages/categories/index', this.data.editorVisible);
     void this.load();
+    syncAppearance(this, true);
   },
   onPullDownRefresh() {
     void this.load(false).finally(() => wx.stopPullDownRefresh());
@@ -191,6 +197,12 @@ Page({
   toggleRootSidebar() {
     this.setData({ sidebarCollapsed: !this.data.sidebarCollapsed });
   },
+  openRootMenu() {
+    this.setData({ rootMenuVisible: true });
+  },
+  onRootMenuVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ rootMenuVisible: event.detail.visible });
+  },
   onItemViewChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
     const value = String(event.detail.value);
     if ((value !== 'list' && value !== 'grid') || value === this.data.itemViewMode) return;
@@ -277,6 +289,7 @@ Page({
   noop() {},
 
   enterBatchMode() {
+    this.setData({ rootMenuVisible: false });
     if (this.data.selectableChildCount === 0) return;
     this.setData({ batchMode: true, selectedChildIds: [], targetPickerValue: [] });
   },
@@ -419,6 +432,7 @@ Page({
     });
   },
   editCategory(event: WechatMiniprogram.BaseEvent) {
+    this.setData({ rootMenuVisible: false });
     const category = this.data.allCategories.find(
       (value) => value.id === String(event.currentTarget.dataset.id)
     );
@@ -472,6 +486,7 @@ Page({
   },
 
   async disableCategory(event: WechatMiniprogram.BaseEvent) {
+    this.setData({ rootMenuVisible: false });
     const id = String(event.currentTarget.dataset.id);
     const category = this.data.allCategories.find((value) => value.id === id);
     if (!category || this.data.busyCategories[id] || this.data.confirmingCategories[id]) {
@@ -508,6 +523,7 @@ Page({
   },
 
   openDeleteDialog(event: WechatMiniprogram.BaseEvent) {
+    this.setData({ rootMenuVisible: false });
     const id = String(event.currentTarget.dataset.id);
     const category = this.data.allCategories.find((entry) => entry.id === id);
     if (!category || this.data.busyCategories[id] || this.data.confirmingCategories[id]) return;

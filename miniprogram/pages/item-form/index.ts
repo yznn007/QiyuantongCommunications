@@ -3,9 +3,13 @@ import { callApi, showApiError } from '../../services/cloud-api';
 import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-service';
 import { scanInventoryCode } from '../../utils/scan';
 import { buildItemCategorySelection, type ItemCategoryOption } from '../categories/workbench-state';
+import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
+
+const initialAppearance = currentAppearancePresentation();
 
 Page({
   data: {
+    appearanceStyle: initialAppearance.style,
     id: '',
     name: '',
     categoryId: '',
@@ -32,6 +36,10 @@ Page({
     });
     await this.loadCategories(Boolean(options.id));
     if (options.id) await this.loadItem(options.id);
+  },
+
+  onShow() {
+    syncAppearance(this);
   },
 
   async onUnload() {

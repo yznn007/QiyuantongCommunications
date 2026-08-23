@@ -3,9 +3,14 @@ import { APP_INFO } from '../../config/app-info';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { scanInventoryCode } from '../../utils/scan';
 import { syncCustomTabBar } from '../../utils/tab-bar';
+import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
+
+const initialAppearance = currentAppearancePresentation();
 
 Page({
   data: {
+    appearanceStyle: initialAppearance.style,
+    topInsetPx: initialAppearance.topInsetPx,
     appInfo: APP_INFO,
     loading: true,
     access: null as BootstrapData | null,
@@ -15,7 +20,7 @@ Page({
   onShow() {
     syncCustomTabBar(this, '/pages/index/index');
     void this.load();
-    void wx.setNavigationBarTitle({ title: APP_INFO.name });
+    syncAppearance(this, true);
   },
 
   async load() {

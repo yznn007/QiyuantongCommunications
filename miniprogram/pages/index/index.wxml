@@ -1,4 +1,5 @@
-<view class="page home-page">
+<view class="page home-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading || !access || !access.authorized}}" class="main-top-safe" style="height: {{topInsetPx}}px" />
   <view wx:if="{{loading}}" class="loading-wrap"><t-loading theme="circular" size="52rpx" text="正在连接云端" /></view>
   <block wx:elif="{{!access.configured}}">
     <view class="brand-card"><image class="brand-logo" src="/assets/QiyuantongCommunications.png" mode="aspectFit" /><view class="brand-kicker">INVENTORY CONSOLE</view><view class="brand-title">先绑定管理员</view><view class="brand-desc">复制下面的 OpenID，在云函数 inventory-api 的环境变量中新增 ADMIN_OPENID，重新部署后即可开始管理。</view></view>
@@ -8,7 +9,7 @@
     <view class="brand-card denied"><t-icon name="secured" size="72rpx" color="#0756c7" /><view class="brand-title">此账号没有管理权限</view><view class="brand-desc">请使用云端 ADMIN_OPENID 对应的微信账号打开小程序。</view></view>
   </block>
   <block wx:else>
-    <view class="masthead"><image class="masthead-logo" src="/assets/QiyuantongCommunications.png" mode="aspectFit" /><view><view class="brand-kicker light">STORE INVENTORY</view><view class="masthead-title">{{appInfo.name}}</view></view><view class="scan-button" bind:tap="scan"><t-icon name="scan" size="46rpx" color="#ffffff" /></view></view>
+    <view class="masthead compact-masthead" style="padding-top: {{topInsetPx}}px"><image class="masthead-logo" src="/assets/QiyuantongCommunications.png" mode="aspectFit" /><view><view class="brand-kicker light">STORE INVENTORY</view><view class="masthead-title">{{appInfo.name}}</view></view><view class="scan-button" bind:tap="scan"><t-icon name="scan" size="40rpx" color="#ffffff" /></view></view>
     <view class="stock-board"><view class="board-cell primary"><text class="board-number">{{summary.quantityTotal}}</text><text class="board-label">计数库存</text></view><view class="board-cell"><text class="board-number">{{summary.devicesInStock}}</text><text class="board-label">在库设备</text></view><view class="board-cell"><text class="board-number">{{summary.itemTypes}}</text><text class="board-label">物品种类</text></view></view>
     <view class="section-title">常用操作</view>
     <view class="action-grid"><view class="action-card feature" bind:tap="scan"><view class="action-icon"><t-icon name="scan" size="44rpx" color="#0756c7" /></view><view class="action-title">扫码找物品</view><view class="action-desc">识别商品条码或内部二维码</view></view><view class="action-card" bind:tap="goCreate"><view class="action-icon accent"><t-icon name="add" size="42rpx" color="#087f7b" /></view><view class="action-title">新增物品</view><view class="action-desc">建立库存主档</view></view><view class="action-card" bind:tap="goItems"><view class="action-icon"><t-icon name="view-list" size="42rpx" color="#0756c7" /></view><view class="action-title">查看库存</view><view class="action-desc">搜索、出入库与调整</view></view><view class="action-card" bind:tap="goCategories"><view class="action-icon neutral"><t-icon name="folder" size="42rpx" color="#52657f" /></view><view class="action-title">分类管理</view><view class="action-desc">整理店内物品结构</view></view></view>

@@ -1,8 +1,12 @@
 import type { Category, Item } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
+import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
+
+const initialAppearance = currentAppearancePresentation();
 
 Page({
   data: {
+    appearanceStyle: initialAppearance.style,
     loading: true,
     keyword: '',
     categoryIndex: 0,
@@ -14,6 +18,7 @@ Page({
   },
 
   onShow() {
+    syncAppearance(this);
     void this.load();
   },
   onPullDownRefresh() {

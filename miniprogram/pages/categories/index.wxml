@@ -1,10 +1,4 @@
-<view class="page category-page">
-  <view class="workbench-header">
-    <view class="header-copy">
-      <view class="header-title">分类</view>
-      <view class="header-desc">按二级分类管理物品，常用库存可直接加减。</view>
-    </view>
-  </view>
+<view class="page category-page" style="{{appearanceStyle}}; padding-top: {{topInsetPx}}px">
   <view class="search-shell">
     <t-search
       value="{{keyword}}"
@@ -60,25 +54,34 @@
     </view>
 
     <view class="group-pane">
-      <view class="group-toolbar">
+      <view class="group-toolbar group-toolbar-main">
         <view class="group-toolbar-copy">
-          <view class="selected-root-name">{{selectedRootName}}</view>
+          <view class="selected-root-line">
+            <view class="selected-root-name">{{selectedRootName}}</view>
+            <t-popover
+              visible="{{rootMenuVisible}}"
+              placement="bottom-right"
+              theme="light"
+              show-arrow="{{false}}"
+              bind:visible-change="onRootMenuVisibleChange"
+            >
+              <t-button size="small" shape="circle" variant="text" icon="more" aria-label="管理一级分类" bind:tap="openRootMenu" />
+              <view slot="content" class="root-menu-actions">
+                <t-button size="small" variant="text" icon="edit" data-id="{{selectedRootId}}" bind:tap="editCategory">编辑</t-button>
+                <t-button size="small" variant="text" icon="poweroff" data-id="{{selectedRootId}}" bind:tap="disableCategory">停用</t-button>
+                <t-button size="small" variant="text" icon="view-list" disabled="{{selectableChildCount === 0}}" bind:tap="enterBatchMode">批量管理</t-button>
+                <t-button size="small" theme="danger" variant="text" icon="delete" data-id="{{selectedRootId}}" bind:tap="openDeleteDialog">永久删除</t-button>
+              </view>
+            </t-popover>
+          </view>
           <view class="selected-root-meta">{{visibleItemCount}} 件匹配物品</view>
         </view>
-        <view class="group-toolbar-controls">
-          <t-segmented
-            class="item-view-switch"
-            value="{{itemViewMode}}"
-            options="{{itemViewOptions}}"
-            bind:change="onItemViewChange"
-          />
-          <view class="root-manage-actions">
-            <t-button size="small" shape="circle" variant="text" icon="edit" aria-label="编辑一级分类" data-id="{{selectedRootId}}" bind:tap="editCategory" />
-            <t-button size="small" shape="circle" variant="text" icon="poweroff" aria-label="停用一级分类" data-id="{{selectedRootId}}" bind:tap="disableCategory" />
-            <t-button size="small" shape="circle" theme="danger" variant="text" icon="delete" aria-label="删除一级分类" data-id="{{selectedRootId}}" bind:tap="openDeleteDialog" />
-            <t-button size="small" shape="circle" variant="text" icon="view-list" aria-label="批量管理二级分类" disabled="{{selectableChildCount === 0}}" bind:tap="enterBatchMode" />
-          </view>
-        </view>
+        <t-segmented
+          class="item-view-switch"
+          value="{{itemViewMode}}"
+          options="{{itemViewOptions}}"
+          bind:change="onItemViewChange"
+        />
       </view>
 
       <t-tabs

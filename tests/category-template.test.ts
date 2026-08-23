@@ -7,6 +7,7 @@ const template = readFileSync(resolve(pageDirectory, 'index.wxml'), 'utf8');
 const style = readFileSync(resolve(pageDirectory, 'index.wxss'), 'utf8');
 const config = JSON.parse(readFileSync(resolve(pageDirectory, 'index.json'), 'utf8')) as {
   navigationBarTitleText: string;
+  navigationStyle?: string;
   usingComponents: Record<string, string>;
 };
 
@@ -27,6 +28,7 @@ describe('分类工作台模板', () => {
       't-tabs': 'tdesign-miniprogram/tabs/tabs',
       't-tab-panel': 'tdesign-miniprogram/tab-panel/tab-panel',
       't-segmented': 'tdesign-miniprogram/segmented/segmented',
+      't-popover': 'tdesign-miniprogram/popover/popover',
       't-checkbox': 'tdesign-miniprogram/checkbox/checkbox',
       't-checkbox-group': 'tdesign-miniprogram/checkbox-group/checkbox-group',
       't-picker': 'tdesign-miniprogram/picker/picker',
@@ -72,6 +74,16 @@ describe('分类工作台模板', () => {
     expect(template.match(/wx:for="{{group\.items}}"/g)).toHaveLength(2);
   });
 
+  it('一级分类摘要与视图切换位于同一行，管理操作收进 Popover', () => {
+    expect(template).toContain('group-toolbar-main');
+    expect(template).toContain('<t-popover');
+    expect(template).toContain('bind:tap="openRootMenu"');
+    expect(template).not.toContain('class="group-toolbar-controls"');
+    expect(template).not.toContain('class="root-manage-actions"');
+    expect(style).not.toContain('.group-toolbar-controls');
+    expect(style).not.toContain('.root-manage-actions');
+  });
+
   it('分类页只显示物品身份与库存，完整档案进入详情查看', () => {
     expect(template).not.toContain('{{stockItem.internalCode}}');
     expect(template).not.toContain('{{stockItem.barcode}}');
@@ -90,8 +102,10 @@ describe('分类工作台模板', () => {
     expect(style).not.toContain('.sidebar-add');
   });
 
-  it('统一使用“分类”作为页面标题', () => {
-    expect(config.navigationBarTitleText).toBe('分类');
-    expect(template).toContain('<view class="header-title">分类</view>');
+  it('隐藏原生标题栏并移除重复的页面标题块', () => {
+    expect(config.navigationStyle).toBe('custom');
+    expect(template).not.toContain('class="workbench-header"');
+    expect(template).not.toContain('<view class="header-title">分类</view>');
+    expect(template).toContain('{{appearanceStyle}}');
   });
 });

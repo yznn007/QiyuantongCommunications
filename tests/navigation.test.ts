@@ -7,6 +7,9 @@ const workspaceRoot = resolve(import.meta.dirname, '..');
 const appConfigPath = resolve(workspaceRoot, 'miniprogram/app.json');
 const homePagePath = resolve(workspaceRoot, 'miniprogram/pages/index/index.ts');
 const profilePagePath = resolve(workspaceRoot, 'miniprogram/pages/profile/index.ts');
+const categoryConfigPath = resolve(workspaceRoot, 'miniprogram/pages/categories/index.json');
+const profileConfigPath = resolve(workspaceRoot, 'miniprogram/pages/profile/index.json');
+const itemDetailConfigPath = resolve(workspaceRoot, 'miniprogram/pages/item-detail/index.json');
 const homeTemplatePath = resolve(workspaceRoot, 'miniprogram/pages/index/index.wxml');
 const homeConfigPath = resolve(workspaceRoot, 'miniprogram/pages/index/index.json');
 const config = JSON.parse(readFileSync(appConfigPath, 'utf8')) as {
@@ -21,6 +24,16 @@ const homePageSource = readFileSync(homePagePath, 'utf8');
 const homeTemplateSource = readFileSync(homeTemplatePath, 'utf8');
 const homeConfig = JSON.parse(readFileSync(homeConfigPath, 'utf8')) as {
   navigationBarTitleText: string;
+  navigationStyle?: string;
+};
+const categoryConfig = JSON.parse(readFileSync(categoryConfigPath, 'utf8')) as {
+  navigationStyle?: string;
+};
+const profileConfig = JSON.parse(readFileSync(profileConfigPath, 'utf8')) as {
+  navigationStyle?: string;
+};
+const itemDetailConfig = JSON.parse(readFileSync(itemDetailConfigPath, 'utf8')) as {
+  navigationStyle?: string;
 };
 const homePageAst = ts.createSourceFile(
   homePagePath,
@@ -193,9 +206,17 @@ describe('自定义底部导航', () => {
     expect(config.window.navigationBarTitleText).toBe('启源通通讯');
   });
 
-  it('主页以启源通通讯为授权后的唯一应用标题，并通过 Tab 进入分类工作台', () => {
-    expect(homeConfig.navigationBarTitleText).toBe('启源通通讯');
+  it('三个 Tab 根页面隐藏原生标题栏，详情页保留原生导航', () => {
+    expect(homeConfig.navigationStyle).toBe('custom');
+    expect(categoryConfig.navigationStyle).toBe('custom');
+    expect(profileConfig.navigationStyle).toBe('custom');
+    expect(itemDetailConfig.navigationStyle).not.toBe('custom');
+  });
+
+  it('主页以页面内品牌作为唯一应用标题，并通过 Tab 进入分类工作台', () => {
     expect(homeTemplateSource).toContain('<view class="masthead-title">{{appInfo.name}}</view>');
+    expect(homeTemplateSource).toContain('style="{{appearanceStyle}}"');
+    expect(homeTemplateSource).toContain('padding-top: {{topInsetPx}}px');
     expect(homeTemplateSource).not.toContain('物品管理');
 
     for (const methodName of ['goItems', 'goCategories']) {
@@ -207,11 +228,10 @@ describe('自定义底部导航', () => {
     }
   });
 
-  it('主页和我的页显示时主动刷新统一品牌标题', () => {
+  it('主页和我的页不再运行时设置原生品牌标题', () => {
     for (const pageAst of [homePageAst, profilePageAst]) {
       const calls = getWxCalls(getPageMethod(pageAst, 'onShow').body, 'setNavigationBarTitle');
-      expect(calls).toHaveLength(1);
-      expect(calls[0]?.getText(pageAst)).toContain('title: APP_INFO.name');
+      expect(calls).toHaveLength(0);
     }
   });
 

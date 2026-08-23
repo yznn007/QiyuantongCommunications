@@ -1,4 +1,4 @@
-<view class="page stock-page">
+<view class="page stock-page" style="{{appearanceStyle}}">
   <view wx:if="{{loading}}" class="empty-copy"><t-loading text="读取库存" /></view>
   <block wx:elif="{{detail}}">
     <view class="stock-hero {{type}}"><view class="stock-symbol"><t-icon name="{{type === 'outbound' ? 'arrow-up' : type === 'adjustment' ? 'swap' : 'arrow-down'}}" size="48rpx" color="#fff" /></view><view><view class="stock-kicker">{{detail.item.trackingMode === 'serialized' ? 'SERIALIZED DEVICE' : 'QUANTITY STOCK'}}</view><view class="stock-title">{{detail.item.name}}</view><view class="stock-current">当前库存 {{detail.item.trackingMode === 'quantity' ? detail.item.quantity + detail.item.unit : detail.item.inStockCount + ' 台'}}</view></view></view>

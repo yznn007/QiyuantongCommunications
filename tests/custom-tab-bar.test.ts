@@ -211,6 +211,7 @@ describe('TDesign 悬浮胶囊底部导航', () => {
     expect(tabBarTag).toContain('theme="tag"');
     expect(tabBarTag).toContain('bindchange="onChange"');
     expect(template).toContain('wx:if="{{!hidden}}"');
+    expect(template).toContain('style="{{appearanceStyle}}"');
     expect(tabBarItemTag).toContain('wx:for="{{items}}"');
     expect(tabBarItemTag).toContain('value="{{item.value}}"');
     expect(tabBarItemTag).toContain('icon="{{item.icon}}"');
