@@ -39,8 +39,12 @@
 - 底部导航：`t-tab-bar`、`t-tab-bar-item`，外层只负责悬浮胶囊位置和安全区。
 - 分类一级导航：`t-side-bar`、`t-side-bar-item`。
 - 分类二级导航：`t-tabs`、`t-tab-panel`。
+- 一级分类紧凑管理菜单：`t-popover` 内组合 `t-button`，不额外占用工具栏行。
 - 物品列表/宫格切换：`t-segmented`；列表使用 `t-cell-group`、`t-cell`，双列宫格使用 `t-grid`、`t-grid-item`，图片通过这些组件的官方 `image` 属性交给内部 `t-image` 渲染。
 - 分类批量选择与归属：`t-checkbox-group`、`t-checkbox`、`t-picker`、`t-picker-item`。
+- 个人中心：`t-avatar`、`t-tag`、`t-cell-group`、`t-cell`。
+- 外观设置：`t-color-picker`、`t-radio-group`、`t-radio`、`t-button`、`t-dialog`；设置只写入本地存储。
+- 已停用内容：`t-cell-group`、`t-cell`、`t-button`、`t-dialog`、`t-empty`，恢复与永久删除必须分开。
 - 危险操作确认：`t-dialog`；普通停用确认使用微信原生模态框仅为兼容现有流程，后续改造时优先统一到 `t-dialog`。
 - 搜索、按钮、加载和空状态：`t-search`、`t-button`、`t-loading`、`t-empty` 或 `t-result`。
 
@@ -48,4 +52,5 @@
 
 - 新增组件前确认 `miniprogram/pages/**/index.json` 使用官方包路径。
 - 事件以当前安装版本实现和 TDesign MCP 文档为准，受控组件必须回写 `value`。
+- 页面业务容器只使用 `--qyt-*` 语义颜色、字号、间距和圆角令牌；不得写死白色容器破坏深色模式。
 - 修改后执行 `npm run verify`，并在微信开发者工具执行“工具 → 构建 npm”后重新编译。

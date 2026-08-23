@@ -1,5 +1,5 @@
 {
-  "description": "启元通店内物品管理小程序",
+  "description": "启源通通讯店内物品管理小程序",
   "miniprogramRoot": "miniprogram/",
   "cloudfunctionRoot": "cloudfunctions/",
   "setting": {
