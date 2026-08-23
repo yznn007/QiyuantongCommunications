@@ -84,8 +84,13 @@
         <text>新增二级分类后，可在对应分组中建立物品。</text>
         <view class="empty-action" bind:tap="openChildEditor">新增二级分类</view>
       </view>
-      <block wx:else wx:for="{{groups}}" wx:key="id" wx:for-item="group">
-        <view class="category-group {{group.id === '__legacy__' ? 'legacy' : ''}}">
+      <block wx:else>
+        <view
+          wx:for="{{groups}}"
+          wx:key="id"
+          wx:for-item="group"
+          class="category-group {{group.id === '__legacy__' ? 'legacy' : ''}}"
+        >
           <view class="group-heading">
             <view class="group-title-copy">
               <view class="group-title">{{group.name}}</view>
