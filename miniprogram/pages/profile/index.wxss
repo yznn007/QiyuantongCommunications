@@ -147,3 +147,7 @@
   font-size: 21rpx;
   text-align: center;
 }
+
+.profile-tab-safe {
+  height: calc(env(safe-area-inset-bottom) + 160rpx);
+}

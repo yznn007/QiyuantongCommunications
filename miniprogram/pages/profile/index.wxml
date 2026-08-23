@@ -34,5 +34,5 @@
     <view wx:if="{{!loadFailed && !disabledRoots.length && !disabledChildren.length && !disabledItems.length}}" class="card empty-copy">暂时没有需要恢复的内容。</view>
   </block>
   <view class="version-copy">{{appInfo.name}} · v{{appInfo.version}}</view>
-  <view class="safe-bottom" />
+  <view class="profile-tab-safe" />
 </view>

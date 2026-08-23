@@ -163,7 +163,7 @@ function getSnippetNavigationUrls(urlExpression: string): string[] {
   return getNavigationUrls(call);
 }
 
-describe('原生底部导航', () => {
+describe('自定义底部导航', () => {
   it('注册主页、分类和我的三个自定义 Tab', () => {
     expect(config.tabBar?.custom).toBe(true);
     expect(config.pages).toContain('pages/profile/index');
