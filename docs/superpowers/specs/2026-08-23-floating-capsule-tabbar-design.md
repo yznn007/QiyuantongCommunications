@@ -32,7 +32,7 @@
 - `index.ts` 保存当前值，并在 `change` 事件中串行调用 `wx.switchTab`；成功后提交目标值，失败时保留原值并解除切换锁。
 - `index.wxss` 负责悬浮定位、胶囊外观和 TDesign CSS 变量覆盖。
 
-每个 Tab 页面在 `onShow` 中通过 `getTabBar()` 调用统一的 `syncTabBar(pagePath)` 工具同步选中项。同步逻辑只负责路径映射，不承载业务页面状态。
+每个 Tab 页面在 `onShow` 中调用统一的 `syncCustomTabBar(host, value)` 工具，通过 `host.getTabBar()` 同步选中项。同步逻辑只负责路径映射，不承载业务页面状态。
 
 ## 交互与异常边界
 

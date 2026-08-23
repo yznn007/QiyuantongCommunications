@@ -23,9 +23,11 @@
 - Modify: `miniprogram/pages/profile/index.ts` — 我的页显示时同步导航。
 - Modify: `miniprogram/pages/index/index.wxss` — 给主页内容预留胶囊高度。
 - Modify: `miniprogram/pages/categories/index.wxss` — 给双栏滚动内容预留胶囊高度。
-- Modify: `miniprogram/app.wxss` — 扩大通用安全底部留白。
+- Modify: `miniprogram/pages/profile/index.wxml` — 改用 Profile 专用 Tab 留白。
+- Modify: `miniprogram/pages/profile/index.wxss` — 给 Profile 内容预留胶囊高度。
+- Modify: `miniprogram/app.wxss` — 保持非 Tab 页面使用通用小留白。
 - Modify: `tests/navigation.test.ts` — 更新自定义导航配置契约。
-- Create: `tests/custom-tab-bar.test.ts` — 覆盖组件结构、路由与同步行为。
+- Create: `tests/custom-tab-bar.test.ts` — 覆盖组件结构、路由、页面同步、层级与留白契约。
 
 ### Task 1: 建立自定义导航契约
 
@@ -224,26 +226,28 @@ git commit -m "feat(miniprogram): 添加TDesign悬浮胶囊导航"
 - Modify: `miniprogram/pages/profile/index.ts`
 - Modify: `miniprogram/pages/index/index.wxss`
 - Modify: `miniprogram/pages/categories/index.wxss`
+- Modify: `miniprogram/pages/profile/index.wxml`
+- Modify: `miniprogram/pages/profile/index.wxss`
 - Modify: `miniprogram/app.wxss`
 - Modify: `tests/custom-tab-bar.test.ts`
 
 - [ ] **Step 1: 写页面同步失败测试**
 
-测试三个页面均导入 `syncCustomTabBar`，且 `onShow` 分别传入固定路径：
+使用 TypeScript AST 定位三个页面的 `Page({...}).onShow`，断言第一条语句调用 `syncCustomTabBar` 并传入各自固定路径，第二条语句再调用业务加载：
 
 ```ts
-expect(homeSource).toContain("syncCustomTabBar(this, '/pages/index/index')");
-expect(categorySource).toContain("syncCustomTabBar(this, '/pages/categories/index')");
-expect(profileSource).toContain("syncCustomTabBar(this, '/pages/profile/index')");
+expectOnShowContract(homePagePath, '/pages/index/index');
+expectOnShowContract(categoryPagePath, '/pages/categories/index');
+expectOnShowContract(profilePagePath, '/pages/profile/index');
 ```
 
-并验证安全留白至少包含 `104rpx` 导航高度和安全区。
+同时验证通用 `.safe-bottom` 保持 `24rpx + safe-area`，主页保持 `176rpx + safe-area`，分类双栏和 Profile 专用留白均至少为 `160rpx + safe-area`；Profile 不再使用通用类，非 Tab 详情页继续使用通用类。
 
 - [ ] **Step 2: 运行测试并确认失败**
 
 Run: `npx vitest run tests/custom-tab-bar.test.ts`
 
-Expected: FAIL，提示页面尚未同步导航。
+Expected: FAIL，提示页面尚未按顺序同步导航，或 Tab 页面留白契约未满足。
 
 - [ ] **Step 3: 在三个页面同步选中态**
 
@@ -260,9 +264,11 @@ onShow() {
 
 - [ ] **Step 4: 调整页面底部留白**
 
-- `app.wxss`：把 `.safe-bottom` 高度改为 `calc(env(safe-area-inset-bottom) + 148rpx)`。
-- `pages/index/index.wxss`：主页底部 padding 改为 `calc(env(safe-area-inset-bottom) + 176rpx)`。
-- `pages/categories/index.wxss`：`.sidebar-safe, .content-safe` 高度改为 `calc(env(safe-area-inset-bottom) + 148rpx)`。
+- `app.wxss`：通用 `.safe-bottom` 保持 `calc(env(safe-area-inset-bottom) + 24rpx)`，避免非 Tab 详情页出现额外空白。
+- `pages/index/index.wxss`：主页底部 padding 使用 `calc(env(safe-area-inset-bottom) + 176rpx)`。
+- `pages/categories/index.wxss`：`.sidebar-safe, .content-safe` 高度使用 `calc(env(safe-area-inset-bottom) + 160rpx)`。
+- `pages/profile/index.wxml`：把通用 `.safe-bottom` 替换为 Profile 专用 `.profile-tab-safe`。
+- `pages/profile/index.wxss`：`.profile-tab-safe` 高度使用 `calc(env(safe-area-inset-bottom) + 160rpx)`。
 
 - [ ] **Step 5: 运行聚焦测试和完整验证**
 
