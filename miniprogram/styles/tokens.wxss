@@ -5,9 +5,24 @@ page {
   --qyt-accent: #08a7a1;
   --qyt-accent-soft: #e4f8f6;
   --qyt-bg: #f3f6fa;
+  --qyt-surface: #fff;
+  --qyt-surface-muted: #f7f9fc;
   --qyt-text: #16233a;
   --qyt-muted: #6d7b91;
   --qyt-border: #dce4ee;
   --qyt-danger: #c9353e;
   --qyt-warning: #c47a00;
+  --qyt-page-padding: 28rpx;
+  --qyt-card-padding: 28rpx;
+  --qyt-card-radius: 24rpx;
+  --qyt-title-size: 36rpx;
+  --qyt-section-size: 30rpx;
+  --qyt-body-size: 26rpx;
+  --qyt-small-size: 22rpx;
+  --qyt-control-height: 80rpx;
+  --qyt-space-sm: 14rpx;
+  --qyt-space-md: 28rpx;
+  --qyt-space-lg: 42rpx;
+  --qyt-number-lg: 52rpx;
+  --qyt-number-xl: 64rpx;
 }
