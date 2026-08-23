@@ -2,7 +2,12 @@ import { TAB_ITEMS } from '../utils/tab-bar';
 import type { TabPath } from '../utils/tab-bar';
 
 Component({
-  data: { value: '/pages/index/index' as TabPath, items: TAB_ITEMS, switching: false },
+  data: {
+    value: '/pages/index/index' as TabPath,
+    items: TAB_ITEMS,
+    switching: false,
+    hidden: false
+  },
   methods: {
     onChange(event: WechatMiniprogram.CustomEvent<{ value: TabPath }>) {
       const value = event.detail.value;

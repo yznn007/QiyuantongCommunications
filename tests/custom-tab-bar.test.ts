@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import { TAB_ITEMS, syncCustomTabBar, type TabPath } from '../miniprogram/utils/tab-bar';
+import {
+  setCustomTabBarHidden,
+  TAB_ITEMS,
+  syncCustomTabBar,
+  type TabPath
+} from '../miniprogram/utils/tab-bar';
 
 const workspaceRoot = resolve(import.meta.dirname, '..');
 const componentConfigPath = resolve(workspaceRoot, 'miniprogram/custom-tab-bar/index.json');
@@ -144,6 +149,17 @@ type RegisteredComponent = {
 
 type SwitchTabOptions = WechatMiniprogram.SwitchTabOption;
 
+type CategoryPageDefinition = {
+  data: { editorVisible: boolean; saving: boolean };
+  openRootEditor(): void;
+  closeEditor(): void;
+};
+
+type CategoryPageInstance = CategoryPageDefinition & {
+  getTabBar(): { setData(data: { hidden: boolean }): void };
+  setData(data: Partial<CategoryPageDefinition['data']>): void;
+};
+
 function createComponentHarness(value: TabPath) {
   const data = { value, switching: false };
   const setData = vi.fn((patch: Partial<{ value: TabPath; switching: boolean }>) => {
@@ -161,6 +177,17 @@ async function loadComponent(): Promise<RegisteredComponent> {
   });
   await import('../miniprogram/custom-tab-bar/index');
   if (definition === undefined) throw new Error('未注册 custom-tab-bar 组件');
+  return definition;
+}
+
+async function loadCategoryPage(): Promise<CategoryPageDefinition> {
+  vi.resetModules();
+  let definition: CategoryPageDefinition | undefined;
+  vi.stubGlobal('Page', (options: CategoryPageDefinition) => {
+    definition = options;
+  });
+  await import('../miniprogram/pages/categories/index');
+  if (definition === undefined) throw new Error('未注册分类页');
   return definition;
 }
 
@@ -183,6 +210,7 @@ describe('TDesign 悬浮胶囊底部导航', () => {
     expect(tabBarTag).toContain('shape="round"');
     expect(tabBarTag).toContain('theme="tag"');
     expect(tabBarTag).toContain('bindchange="onChange"');
+    expect(template).toContain('wx:if="{{!hidden}}"');
     expect(tabBarItemTag).toContain('wx:for="{{items}}"');
     expect(tabBarItemTag).toContain('value="{{item.value}}"');
     expect(tabBarItemTag).toContain('icon="{{item.icon}}"');
@@ -202,10 +230,38 @@ describe('TDesign 悬浮胶囊底部导航', () => {
   it('同步选中路径，且 getTabBar 不可用或为空时安全跳过', () => {
     const setData = vi.fn();
     syncCustomTabBar({ getTabBar: () => ({ setData }) }, '/pages/categories/index');
-    expect(setData).toHaveBeenCalledWith({ value: '/pages/categories/index' });
+    expect(setData).toHaveBeenCalledWith({
+      value: '/pages/categories/index',
+      hidden: false
+    });
 
     expect(() => syncCustomTabBar({}, '/pages/index/index')).not.toThrow();
     expect(() => syncCustomTabBar({ getTabBar: () => null }, '/pages/profile/index')).not.toThrow();
+  });
+
+  it('分类编辑器打开时隐藏底部导航，关闭后恢复', async () => {
+    const tabBarSetData = vi.fn();
+    const definition = await loadCategoryPage();
+    const data = structuredClone(definition.data);
+    const page: CategoryPageInstance = {
+      ...definition,
+      data,
+      getTabBar: () => ({ setData: tabBarSetData }),
+      setData(update) {
+        Object.assign(data, update);
+      }
+    };
+
+    definition.openRootEditor.call(page);
+    expect(page.data.editorVisible).toBe(true);
+    expect(tabBarSetData).toHaveBeenLastCalledWith({ hidden: true });
+
+    definition.closeEditor.call(page);
+    expect(page.data.editorVisible).toBe(false);
+    expect(tabBarSetData).toHaveBeenLastCalledWith({ hidden: false });
+
+    expect(() => setCustomTabBarHidden({}, true)).not.toThrow();
+    expect(() => setCustomTabBarHidden({ getTabBar: () => null }, false)).not.toThrow();
   });
 
   it('三个 Tab 页面的 onShow 先同步自身选中路径，再调用业务加载', () => {

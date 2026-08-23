@@ -10,7 +10,7 @@ import {
   setKeyedFlag
 } from './workbench-state';
 import type { CategoryGroup } from '../../utils/category-tree';
-import { syncCustomTabBar } from '../../utils/tab-bar';
+import { setCustomTabBarHidden, syncCustomTabBar } from '../../utils/tab-bar';
 
 type EditorLevel = 'root' | 'child';
 type QuantityChangeResult = { item: Item };
@@ -43,7 +43,7 @@ Page({
   },
 
   onShow() {
-    syncCustomTabBar(this, '/pages/categories/index');
+    syncCustomTabBar(this, '/pages/categories/index', this.data.editorVisible);
     void this.load();
   },
   onPullDownRefresh() {
@@ -152,6 +152,7 @@ Page({
   },
 
   openRootEditor() {
+    setCustomTabBarHidden(this, true);
     this.setData({
       editorVisible: true,
       editorLevel: 'root',
@@ -164,6 +165,7 @@ Page({
   },
   openChildEditor() {
     if (!this.data.selectedRootId) return;
+    setCustomTabBarHidden(this, true);
     this.setData({
       editorVisible: true,
       editorLevel: 'child',
@@ -178,7 +180,8 @@ Page({
     const category = this.data.allCategories.find(
       (value) => value.id === String(event.currentTarget.dataset.id)
     );
-    if (category)
+    if (category) {
+      setCustomTabBarHidden(this, true);
       this.setData({
         editorVisible: true,
         editorLevel: category.parentId ? 'child' : 'root',
@@ -188,6 +191,7 @@ Page({
         sortOrder: String(category.sortOrder),
         expectedVersion: category.version
       });
+    }
   },
   closeEditor() {
     if (this.data.saving) return;
@@ -199,6 +203,7 @@ Page({
       sortOrder: '0',
       expectedVersion: undefined
     });
+    setCustomTabBarHidden(this, false);
   },
   async saveCategory() {
     if (this.data.saving) return;
