@@ -1,4 +1,4 @@
-# 启元通店内物品管理小程序 Implementation Plan
+# 启源通店内物品管理小程序 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (- [ ]) syntax for tracking.
 
@@ -325,7 +325,7 @@ app.json：
     {
       "pages": ["pages/index/index"],
       "window": {
-        "navigationBarTitleText": "启元通物品管理",
+        "navigationBarTitleText": "启源通物品管理",
         "navigationBarBackgroundColor": "#0052d9",
         "navigationBarTextStyle": "white",
         "backgroundColor": "#f5f7fa",
@@ -338,7 +338,7 @@ app.json：
 sitemap.json：
 
     {
-      "desc": "启元通物品管理小程序",
+      "desc": "启源通物品管理小程序",
       "rules": [{ "action": "disallow", "page": "*" }]
     }
 
@@ -365,7 +365,7 @@ app.wxss 只导入主题：
 index.json：
 
     {
-      "navigationBarTitleText": "启元通物品管理"
+      "navigationBarTitleText": "启源通物品管理"
     }
 
 index.wxml：

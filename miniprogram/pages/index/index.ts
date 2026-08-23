@@ -15,6 +15,7 @@ Page({
   onShow() {
     syncCustomTabBar(this, '/pages/index/index');
     void this.load();
+    void wx.setNavigationBarTitle({ title: APP_INFO.name });
   },
 
   async load() {

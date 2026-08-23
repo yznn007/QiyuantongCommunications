@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 const workspaceRoot = resolve(import.meta.dirname, '..');
 const appConfigPath = resolve(workspaceRoot, 'miniprogram/app.json');
 const homePagePath = resolve(workspaceRoot, 'miniprogram/pages/index/index.ts');
+const profilePagePath = resolve(workspaceRoot, 'miniprogram/pages/profile/index.ts');
 const homeTemplatePath = resolve(workspaceRoot, 'miniprogram/pages/index/index.wxml');
 const homeConfigPath = resolve(workspaceRoot, 'miniprogram/pages/index/index.json');
 const config = JSON.parse(readFileSync(appConfigPath, 'utf8')) as {
@@ -24,6 +25,13 @@ const homeConfig = JSON.parse(readFileSync(homeConfigPath, 'utf8')) as {
 const homePageAst = ts.createSourceFile(
   homePagePath,
   homePageSource,
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.TS
+);
+const profilePageAst = ts.createSourceFile(
+  profilePagePath,
+  readFileSync(profilePagePath, 'utf8'),
   ts.ScriptTarget.Latest,
   true,
   ts.ScriptKind.TS
@@ -181,12 +189,12 @@ describe('自定义底部导航', () => {
     }
   });
 
-  it('使用启元通通讯作为全局顶部标题', () => {
-    expect(config.window.navigationBarTitleText).toBe('启元通通讯');
+  it('使用启源通通讯作为全局顶部标题', () => {
+    expect(config.window.navigationBarTitleText).toBe('启源通通讯');
   });
 
-  it('主页以启元通通讯为授权后的唯一应用标题，并通过 Tab 进入分类工作台', () => {
-    expect(homeConfig.navigationBarTitleText).toBe('启元通通讯');
+  it('主页以启源通通讯为授权后的唯一应用标题，并通过 Tab 进入分类工作台', () => {
+    expect(homeConfig.navigationBarTitleText).toBe('启源通通讯');
     expect(homeTemplateSource).toContain('<view class="masthead-title">{{appInfo.name}}</view>');
     expect(homeTemplateSource).not.toContain('物品管理');
 
@@ -196,6 +204,14 @@ describe('自定义底部导航', () => {
         '/pages/categories/index'
       ]);
       expect(getWxCalls(method.body, 'navigateTo')).toHaveLength(0);
+    }
+  });
+
+  it('主页和我的页显示时主动刷新统一品牌标题', () => {
+    for (const pageAst of [homePageAst, profilePageAst]) {
+      const calls = getWxCalls(getPageMethod(pageAst, 'onShow').body, 'setNavigationBarTitle');
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.getText(pageAst)).toContain('title: APP_INFO.name');
     }
   });
 

@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "启元通通讯",
+  "navigationBarTitleText": "启源通通讯",
   "usingComponents": {
     "t-loading": "tdesign-miniprogram/loading/loading",
     "t-icon": "tdesign-miniprogram/icon/icon"

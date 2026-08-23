@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 为启元通通讯小程序增加“主页、分类、我的”底部导航、两级分类工作台、快捷停用/恢复和列表内库存增减。
+**Goal:** 为启源通通讯小程序增加“主页、分类、我的”底部导航、两级分类工作台、快捷停用/恢复和列表内库存增减。
 
 **Architecture:** 保留单一 `inventory-api` 云函数和现有库存事务，在分类模型中加入可选 `parentId` 表达两级树。客户端使用原生 `tabBar`，分类页通过纯函数把分类和物品投影为侧栏与分组内容，“我的”负责恢复逻辑删除的数据。
 
@@ -230,7 +230,7 @@ Expected: FAIL，当前没有 `tabBar` 和 profile 页面。
 
 - [ ] **Step 3: 注册导航和页面**
 
-`tabBar.color` 使用 `#697386`，`selectedColor` 使用 `#0756c7`，背景为 `#ffffff`，顶部标题统一为“启元通通讯”。生成 81×81 的线性 PNG 图标，单文件小于 40KB。
+`tabBar.color` 使用 `#697386`，`selectedColor` 使用 `#0756c7`，背景为 `#ffffff`，顶部标题统一为“启源通通讯”。生成 81×81 的线性 PNG 图标，单文件小于 40KB。
 
 - [ ] **Step 4: 实现停用内容恢复页**
 
@@ -321,7 +321,7 @@ git commit -m "feat(miniprogram): 实现分级库存工作台"
 
 - [ ] **Step 1: 调整主页名称与导航**
 
-主页授权后的主标题只显示“启元通通讯”；分类入口使用 `wx.switchTab({ url: '/pages/categories/index' })`。不改变未配置管理员和无权限状态。
+主页授权后的主标题只显示“启源通通讯”；分类入口使用 `wx.switchTab({ url: '/pages/categories/index' })`。不改变未配置管理员和无权限状态。
 
 - [ ] **Step 2: 更新部署说明**
 
@@ -338,7 +338,7 @@ Expected: TypeScript、ESLint、Stylelint、Prettier、前端测试、云函数�
 执行“工具 → 构建 npm”和“编译”，检查：
 
 - 底部显示“主页、分类、我的”。
-- 首页标题仅为“启元通通讯”。
+- 首页标题仅为“启源通通讯”。
 - 分类页为左侧一级分类、右侧二级分类与物品。
 - 普通物品 `−/+` 调用后数量刷新。
 - 停用内容可在“我的”恢复。
