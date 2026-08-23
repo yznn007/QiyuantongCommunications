@@ -1,6 +1,7 @@
 import { DomainError } from './errors';
 import type { MovementType, TrackingMode } from './types';
 import { normalizeCode } from './codes';
+import { DEFAULT_ITEM_ICON_NAME, isItemIconName, type ItemIconName } from './item-icons';
 
 export type UnknownRecord = Record<string, unknown>;
 
@@ -34,6 +35,14 @@ export function optionalString(value: unknown, maxLength = 500): string {
 export function optionalCode(value: unknown): string | undefined {
   const raw = optionalString(value, 128);
   return raw ? normalizeCode(raw) : undefined;
+}
+
+export function itemIconName(value: unknown): ItemIconName {
+  if (value === undefined || value === null || value === '') return DEFAULT_ITEM_ICON_NAME;
+  if (!isItemIconName(value)) {
+    throw new DomainError('VALIDATION_FAILED', '请选择有效的物品图标');
+  }
+  return value;
 }
 
 export function stringArray(value: unknown, maxItems = 6): string[] {

@@ -126,7 +126,9 @@ describe('分类工作台 mutation 契约', () => {
   it('写操作使用返回实体更新快照，不再触发 loadUntilCurrent', () => {
     expect(pageSource).not.toContain('loadUntilCurrent');
     expect(stateSource).not.toContain('loadUntilCurrent');
-    expect(pageSource).toContain('applyItemMutation');
+    expect(pageSource).not.toContain('applyItemMutation');
+    expect(pageSource).not.toContain('buildQuantityMutation');
+    expect(pageSource).not.toContain('createRequestId');
     expect(pageSource).toContain('applyCategoryMutation');
   });
 

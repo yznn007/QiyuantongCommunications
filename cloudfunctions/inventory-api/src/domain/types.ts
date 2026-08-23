@@ -23,6 +23,7 @@ export interface CatalogRegistry {
 export interface Item {
   id: string;
   name: string;
+  iconName?: string;
   categoryId: string;
   trackingMode: TrackingMode;
   unit: string;

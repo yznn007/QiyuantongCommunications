@@ -4,6 +4,7 @@ import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-se
 import { scanInventoryCode } from '../../utils/scan';
 import { buildItemCategorySelection, type ItemCategoryOption } from '../categories/workbench-state';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
+import { DEFAULT_ITEM_ICON_NAME, ITEM_ICON_OPTIONS } from '../../config/item-icons';
 
 const initialAppearance = currentAppearancePresentation();
 
@@ -12,6 +13,9 @@ Page({
     appearanceStyle: initialAppearance.style,
     id: '',
     name: '',
+    iconName: DEFAULT_ITEM_ICON_NAME,
+    itemIconOptions: ITEM_ICON_OPTIONS,
+    iconPickerVisible: false,
     categoryId: '',
     categoryIndex: 0,
     categories: [] as ItemCategoryOption[],
@@ -61,6 +65,7 @@ Page({
     this.setData({
       id: item.id,
       name: item.name,
+      iconName: item.iconName || DEFAULT_ITEM_ICON_NAME,
       categories: selection.categories,
       categoryId: selection.categoryId,
       categoryIndex: selection.categoryIndex,
@@ -101,6 +106,17 @@ Page({
 
   setField(event: WechatMiniprogram.Input) {
     this.setData({ [String(event.currentTarget.dataset.field)]: event.detail.value });
+  },
+  openIconPicker() {
+    this.setData({ iconPickerVisible: true });
+  },
+  onIconPickerVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ iconPickerVisible: event.detail.visible });
+  },
+  selectItemIcon(event: WechatMiniprogram.BaseEvent) {
+    const iconName = String(event.currentTarget.dataset.name);
+    if (!ITEM_ICON_OPTIONS.some((option) => option.name === iconName)) return;
+    this.setData({ iconName, iconPickerVisible: false });
   },
   onModeChange(event: WechatMiniprogram.CustomEvent<{ value: TrackingMode }>) {
     this.setData({
@@ -151,6 +167,7 @@ Page({
     const result = await callApi<Record<string, unknown>, { id: string }>('items.save', {
       id: this.data.id || undefined,
       name: this.data.name,
+      iconName: this.data.iconName,
       categoryId: this.data.categoryId,
       trackingMode: this.data.trackingMode,
       unit: this.data.unit,

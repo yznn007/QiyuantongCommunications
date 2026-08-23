@@ -503,6 +503,29 @@ describe('分类层级', () => {
     await expect(service.saveItem(payload)).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
   });
 
+  it('保存受控 TDesign 图标并拒绝白名单外名称', async () => {
+    const service = new CatalogService(new MemoryRepository());
+    const root = await service.saveCategory({ name: '设备', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '终端', parentId: root.id, sortOrder: 0 });
+    const payload = {
+      name: '测试终端',
+      categoryId: child.id,
+      trackingMode: 'quantity' as const,
+      unit: '台',
+      imageFileIds: [],
+      note: ''
+    };
+
+    await expect(service.saveItem({ ...payload, iconName: 'mobile' })).resolves.toMatchObject({
+      iconName: 'mobile'
+    });
+    await expect(service.saveItem(payload)).resolves.toMatchObject({ iconName: 'layers' });
+    await expect(service.saveItem({ ...payload, iconName: 'unknown-icon' })).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      message: '请选择有效的物品图标'
+    });
+  });
+
   it('恢复旧版一级分类直连物品时要求分类已启用', async () => {
     const repository = new MemoryRepository();
     const now = new Date('2026-08-23T00:00:00Z');

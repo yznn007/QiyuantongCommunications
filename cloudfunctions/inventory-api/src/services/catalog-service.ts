@@ -7,6 +7,7 @@ import {
   assertVersion,
   booleanValue,
   expectedVersion,
+  itemIconName,
   integer,
   optionalCode,
   optionalString,
@@ -429,6 +430,7 @@ export class CatalogService {
     const item: Item = {
       id: current?.id ?? createId(),
       name: requiredString(input.name, '请输入物品名称', 80),
+      iconName: itemIconName(input.iconName),
       categoryId,
       trackingMode: mode,
       unit: requiredString(input.unit, '请输入计量单位', 16),

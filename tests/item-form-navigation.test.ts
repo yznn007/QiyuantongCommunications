@@ -12,6 +12,9 @@ const pageTemplate = readFileSync(
   resolve(workspaceRoot, 'miniprogram/pages/item-form/index.wxml'),
   'utf8'
 );
+const pageConfig = JSON.parse(
+  readFileSync(resolve(workspaceRoot, 'miniprogram/pages/item-form/index.json'), 'utf8')
+) as { usingComponents: Record<string, string> };
 const pageAst = ts.createSourceFile(
   resolve(workspaceRoot, 'miniprogram/pages/item-form/index.ts'),
   pageSource,
@@ -69,5 +72,27 @@ describe('物品表单分类页导航', () => {
       /wx\.navigateTo\(\{\s*url: ['"]\/pages\/categories\/index['"]\s*\}\)/
     );
     expect(pageTemplate).toContain('当前表单将关闭');
+  });
+
+  it('使用 TDesign 官方组件选择图标并随物品保存', () => {
+    expect(pageConfig.usingComponents).toMatchObject({
+      't-popup': 'tdesign-miniprogram/popup/popup',
+      't-grid': 'tdesign-miniprogram/grid/grid',
+      't-grid-item': 'tdesign-miniprogram/grid-item/grid-item',
+      't-icon': 'tdesign-miniprogram/icon/icon'
+    });
+    expect(pageTemplate).toContain('visible="{{iconPickerVisible}}"');
+    expect(pageTemplate).toContain('wx:for="{{itemIconOptions}}"');
+    expect(pageTemplate).toContain('bind:tap="selectItemIcon"');
+    expect(pageTemplate).toContain('仅在物品详情展示');
+    expect(pageSource).toContain('iconName: item.iconName || DEFAULT_ITEM_ICON_NAME');
+
+    const iconName = findItemSavePayload().properties.find(
+      (property): property is ts.PropertyAssignment =>
+        ts.isPropertyAssignment(property) &&
+        ts.isIdentifier(property.name) &&
+        property.name.text === 'iconName'
+    );
+    expect(iconName?.initializer.getText(pageAst)).toBe('this.data.iconName');
   });
 });

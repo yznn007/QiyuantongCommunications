@@ -1,4 +1,5 @@
 import type { Category, Item, ItemInstance, StockMovement } from '../domain/types';
+import { DEFAULT_ITEM_ICON_NAME, isItemIconName } from '../domain/item-icons';
 
 export function serializeDate(value: Date): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
@@ -15,6 +16,7 @@ export function serializeCategory(category: Category) {
 export function serializeItem(item: Item, categoryName?: string, inStockCount = 0) {
   return {
     ...item,
+    iconName: isItemIconName(item.iconName) ? item.iconName : DEFAULT_ITEM_ICON_NAME,
     ...(categoryName ? { categoryName } : {}),
     inStockCount,
     createdAt: serializeDate(item.createdAt),

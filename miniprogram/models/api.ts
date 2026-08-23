@@ -40,6 +40,7 @@ export interface Category {
 export interface Item {
   id: string;
   name: string;
+  iconName?: string;
   categoryId: string;
   categoryName?: string;
   trackingMode: TrackingMode;

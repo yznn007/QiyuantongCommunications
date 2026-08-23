@@ -1,10 +1,7 @@
 import type { Category, Item } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
-import { createRequestId } from '../../utils/request-id';
 import {
   applyCategoryMutation,
-  applyItemMutation,
-  buildQuantityMutation,
   buildWorkbenchSnapshot,
   isCurrentLoad,
   setKeyedFlag
@@ -26,13 +23,11 @@ import {
 
 type EditorLevel = 'root' | 'child';
 type ItemViewMode = 'list' | 'grid';
-type QuantityChangeResult = { item: Item };
 
 const ITEM_VIEW_OPTIONS: Array<{ label: string; value: ItemViewMode }> = [
   { label: '列表', value: 'list' },
   { label: '宫格', value: 'grid' }
 ];
-const GRID_IMAGE_PROPS = { mode: 'aspectFill', shape: 'round' } as const;
 const initialAppearance = currentAppearancePresentation();
 
 Page({
@@ -62,9 +57,8 @@ Page({
     scrollIntoView: '',
     itemViewMode: 'list' as ItemViewMode,
     itemViewOptions: ITEM_VIEW_OPTIONS,
-    gridImageProps: GRID_IMAGE_PROPS,
     rootMenuVisible: false,
-    busyItems: {} as Record<string, boolean>,
+    groupMenuVisibleId: '',
     busyCategories: {} as Record<string, boolean>,
     confirmingCategories: {} as Record<string, boolean>,
     editorVisible: false,
@@ -171,17 +165,6 @@ Page({
     this.applySnapshot(snapshot, nextKeyword);
   },
 
-  applyItemResult(item: Item) {
-    this.loadEpoch += 1;
-    const snapshot = applyItemMutation(
-      this.data.selectedRootId,
-      this.data.allCategories,
-      this.data.allItems,
-      this.data.keyword,
-      item
-    );
-    this.applySnapshot(snapshot);
-  },
   applyCategoryResult(category: Category) {
     this.loadEpoch += 1;
     const snapshot = applyCategoryMutation(
@@ -202,6 +185,14 @@ Page({
   },
   onRootMenuVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
     this.setData({ rootMenuVisible: event.detail.visible });
+  },
+  openGroupMenu(event: WechatMiniprogram.BaseEvent) {
+    this.setData({ groupMenuVisibleId: String(event.currentTarget.dataset.id) });
+  },
+  onGroupMenuVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({
+      groupMenuVisibleId: event.detail.visible ? String(event.currentTarget.dataset.id) : ''
+    });
   },
   onItemViewChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
     const value = String(event.detail.value);
@@ -394,9 +385,6 @@ Page({
     }
   },
 
-  setItemBusy(id: string, active: boolean) {
-    this.setData({ busyItems: setKeyedFlag(this.data.busyItems, id, active) });
-  },
   setCategoryBusy(id: string, active: boolean) {
     this.setData({ busyCategories: setKeyedFlag(this.data.busyCategories, id, active) });
   },
@@ -432,7 +420,7 @@ Page({
     });
   },
   editCategory(event: WechatMiniprogram.BaseEvent) {
-    this.setData({ rootMenuVisible: false });
+    this.setData({ rootMenuVisible: false, groupMenuVisibleId: '' });
     const category = this.data.allCategories.find(
       (value) => value.id === String(event.currentTarget.dataset.id)
     );
@@ -486,7 +474,7 @@ Page({
   },
 
   async disableCategory(event: WechatMiniprogram.BaseEvent) {
-    this.setData({ rootMenuVisible: false });
+    this.setData({ rootMenuVisible: false, groupMenuVisibleId: '' });
     const id = String(event.currentTarget.dataset.id);
     const category = this.data.allCategories.find((value) => value.id === id);
     if (!category || this.data.busyCategories[id] || this.data.confirmingCategories[id]) {
@@ -523,7 +511,7 @@ Page({
   },
 
   openDeleteDialog(event: WechatMiniprogram.BaseEvent) {
-    this.setData({ rootMenuVisible: false });
+    this.setData({ rootMenuVisible: false, groupMenuVisibleId: '' });
     const id = String(event.currentTarget.dataset.id);
     const category = this.data.allCategories.find((entry) => entry.id === id);
     if (!category || this.data.busyCategories[id] || this.data.confirmingCategories[id]) return;
@@ -583,29 +571,5 @@ Page({
     void wx.navigateTo({
       url: `/pages/item-detail/index?id=${String(event.currentTarget.dataset.id)}`
     });
-  },
-  async changeQuantity(event: WechatMiniprogram.BaseEvent) {
-    const itemId = String(event.currentTarget.dataset.id);
-    if (this.data.busyItems[itemId]) return;
-    const mutation = buildQuantityMutation(
-      this.data.allItems.find((item) => item.id === itemId),
-      Number(event.currentTarget.dataset.delta)
-    );
-    if (!mutation) return;
-    this.setItemBusy(itemId, true);
-    try {
-      const result = await callApi<typeof mutation.payload, QuantityChangeResult>(
-        mutation.action,
-        mutation.payload,
-        createRequestId()
-      );
-      if (!result.ok) {
-        showApiError(result.error);
-        return;
-      }
-      this.applyItemResult(result.data.item);
-    } finally {
-      this.setItemBusy(itemId, false);
-    }
   }
 });

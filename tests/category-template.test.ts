@@ -62,14 +62,14 @@ describe('分类工作台模板', () => {
     expect(template.match(/<t-dialog/g)).toHaveLength(2);
   });
 
-  it('物品列表与双列宫格使用对应的 TDesign 原生结构', () => {
+  it('物品列表与三列宫格使用对应的 TDesign 原生结构', () => {
     expect(template).toContain('<t-segmented');
     expect(template).toContain('value="{{itemViewMode}}"');
     expect(template).toContain('bind:change="onItemViewChange"');
     expect(template).toContain('<t-cell-group wx:if="{{itemViewMode === \'list\'}}"');
-    expect(template).toContain('<t-grid wx:else column="2"');
-    expect(template).toContain('image="{{stockItem.imageFileIds[0]}}"');
-    expect(template).toContain('image-props="{{gridImageProps}}"');
+    expect(template).toContain('<t-grid wx:else column="3"');
+    expect(template).not.toContain('stockItem.imageFileIds');
+    expect(template).toContain('name="{{stockItem.iconName || \'layers\'}}"');
     expect(template).toContain('text="{{stockItem.name}}"');
     expect(template.match(/wx:for="{{group\.items}}"/g)).toHaveLength(2);
   });
@@ -91,8 +91,19 @@ describe('分类工作台模板', () => {
     expect(template).not.toContain('removeItem');
     expect(template).not.toContain('serializedStock');
     expect(template.match(/bind:click="openItem"/g)).toHaveLength(2);
-    expect(template.match(/catch:tap="changeQuantity"/g)).toHaveLength(4);
+    expect(template).not.toContain('changeQuantity');
+    expect(template).not.toContain('compact-quantity');
+    expect(template).not.toContain('arrow="{{true}}"');
     expect(template).not.toContain('class="inventory-tile"');
+  });
+
+  it('二级分类标题只保留新增与更多两个可见操作', () => {
+    expect(template).toContain('aria-label="新增物品"');
+    expect(template).toContain('aria-label="管理二级分类"');
+    expect(template).toContain('bind:tap="openGroupMenu"');
+    expect(template).not.toContain('aria-label="编辑二级分类"');
+    expect(template).not.toContain('aria-label="停用二级分类"');
+    expect(template).not.toContain('aria-label="删除二级分类"');
   });
 
   it('不覆盖 TDesign 组件内部结构样式', () => {

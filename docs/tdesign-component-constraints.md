@@ -40,7 +40,8 @@
 - 分类一级导航：`t-side-bar`、`t-side-bar-item`。
 - 分类二级导航：`t-tabs`、`t-tab-panel`。
 - 一级分类紧凑管理菜单：`t-popover` 内组合 `t-button`，不额外占用工具栏行。
-- 物品列表/宫格切换：`t-segmented`；列表使用 `t-cell-group`、`t-cell`，双列宫格使用 `t-grid`、`t-grid-item`，图片通过这些组件的官方 `image` 属性交给内部 `t-image` 渲染。
+- 物品列表/宫格切换：`t-segmented`；列表使用 `t-cell-group`、`t-cell`，三列宫格使用 `t-grid`、`t-grid-item`。分类浏览只显示受控的 `t-icon`、名称和数量，不显示物品图片。
+- 物品图标选择：使用 `t-popup`、`t-grid`、`t-grid-item`、`t-icon`；只允许项目白名单内且经 TDesign MCP 确认存在的官方图标名。图片仅在物品详情展示。
 - 分类批量选择与归属：`t-checkbox-group`、`t-checkbox`、`t-picker`、`t-picker-item`。
 - 个人中心：`t-avatar`、`t-tag`、`t-cell-group`、`t-cell`。
 - 外观设置：`t-color-picker`、`t-radio-group`、`t-radio`、`t-button`、`t-dialog`；设置只写入本地存储。
