@@ -108,11 +108,9 @@ async function createProfilePage(): Promise<ProfilePageInstance> {
 }
 
 describe('我的页加载状态', () => {
-  it('部分请求失败时错误提示不隐藏已有恢复列表', () => {
+  it('部分请求失败时仍保留独立管理入口与已有数量摘要', () => {
     expect(profileTemplate).not.toContain('wx:elif="{{loadFailed}}"');
-    expect(profileTemplate).toMatch(
-      /<block wx:else>[\s\S]*wx:if="{{loadFailed}}"[\s\S]*disabledRoots/
-    );
+    expect(profileTemplate).toMatch(/已停用内容[\s\S]*disabledTotal[\s\S]*loadFailed/);
   });
 
   it('重叠加载逆序完成时只允许最新请求写入页面状态', async () => {

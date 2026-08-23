@@ -1,0 +1,77 @@
+.appearance-page {
+  background: var(--qyt-bg);
+}
+
+.preview-card {
+  display: flex;
+  min-height: var(--qyt-control-height);
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--qyt-space-sm);
+  padding: var(--qyt-card-padding);
+  border: 1rpx solid var(--qyt-border);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
+}
+
+.preview-mark {
+  width: 12rpx;
+  align-self: stretch;
+  border-radius: 999rpx;
+  background: var(--qyt-brand);
+}
+
+.preview-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.preview-title {
+  color: var(--qyt-text);
+  font-size: var(--qyt-section-size);
+  font-weight: 700;
+}
+
+.preview-desc {
+  margin-top: var(--qyt-space-sm);
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+  line-height: 1.5;
+}
+
+.setting-label {
+  margin: var(--qyt-space-lg) var(--qyt-space-sm) var(--qyt-space-sm);
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+  font-weight: 650;
+}
+
+.setting-card {
+  overflow: hidden;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
+}
+
+.radio-card {
+  padding: 0 var(--qyt-space-md);
+}
+
+.color-note {
+  display: flex;
+  align-items: center;
+  gap: var(--qyt-space-sm);
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+}
+
+.color-dot {
+  width: 36rpx;
+  height: 36rpx;
+  border: 2rpx solid var(--qyt-border);
+  border-radius: 999rpx;
+}
+
+.reset-action {
+  margin-top: var(--qyt-space-lg);
+}

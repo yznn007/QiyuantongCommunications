@@ -16,7 +16,7 @@ Page({
     loading: true,
     refreshing: false,
     loadFailed: false,
-    restoringKey: '',
+    disabledTotal: 0,
     access: null as BootstrapData | null,
     disabledRoots: [] as Category[],
     disabledChildren: [] as Category[],
@@ -58,20 +58,23 @@ Page({
     if (!categoryResult.ok) showApiError(categoryResult.error);
     if (!itemResult.ok) showApiError(itemResult.error);
 
+    const next = buildProfileLoadState(
+      {
+        access: this.data.access,
+        disabledRoots: this.data.disabledRoots,
+        disabledChildren: this.data.disabledChildren,
+        disabledItems: this.data.disabledItems
+      },
+      accessResult,
+      categoryResult,
+      itemResult
+    );
     this.setData({
       loading: false,
       refreshing: false,
-      ...buildProfileLoadState(
-        {
-          access: this.data.access,
-          disabledRoots: this.data.disabledRoots,
-          disabledChildren: this.data.disabledChildren,
-          disabledItems: this.data.disabledItems
-        },
-        accessResult,
-        categoryResult,
-        itemResult
-      )
+      ...next,
+      disabledTotal:
+        next.disabledRoots.length + next.disabledChildren.length + next.disabledItems.length
     });
   },
 
@@ -79,41 +82,11 @@ Page({
     void this.loadData(true);
   },
 
-  async restoreCategory(event: WechatMiniprogram.BaseEvent) {
-    const id = String(event.currentTarget.dataset.id);
-    const category = [...this.data.disabledRoots, ...this.data.disabledChildren].find(
-      (value) => value.id === id
-    );
-    if (!category) return;
-    const restoringKey = `category:${id}`;
-    this.setData({ restoringKey });
-    const result = await callApi<
-      { id: string; enabled: boolean; expectedVersion: number },
-      Category
-    >('categories.toggle', { id, enabled: true, expectedVersion: category.version });
-    this.setData({ restoringKey: '' });
-    if (!result.ok) {
-      showApiError(result.error);
-      return;
-    }
-    await this.load();
+  openDisabledContent() {
+    void wx.navigateTo({ url: '/pages/disabled-content/index' });
   },
 
-  async restoreItem(event: WechatMiniprogram.BaseEvent) {
-    const id = String(event.currentTarget.dataset.id);
-    const item = this.data.disabledItems.find((value) => value.id === id);
-    if (!item) return;
-    const restoringKey = `item:${id}`;
-    this.setData({ restoringKey });
-    const result = await callApi<{ id: string; enabled: boolean; expectedVersion: number }, Item>(
-      'items.toggle',
-      { id, enabled: true, expectedVersion: item.version }
-    );
-    this.setData({ restoringKey: '' });
-    if (!result.ok) {
-      showApiError(result.error);
-      return;
-    }
-    await this.load();
+  openAppearance() {
+    void wx.navigateTo({ url: '/pages/appearance/index' });
   }
 });
