@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 将分类页升级为 TDesign 两级锚点工作台，并增加安全的永久删除、二级分类批量移动和空二级分类批量提升能力。
+**Goal:** 将分类页升级为 TDesign 两级锚点工作台，支持物品列表/宫格切换、安全永久删除、二级分类批量移动和空二级分类批量提升。
 
-**Architecture:** 云函数新增事务内查询、分类文档删除和批量层级变更，所有删除与归属规则由服务端强制执行。小程序保留现有分类树投影，把锚点计算提取为纯函数；页面使用受控 SideBar 和 Tabs，Tabs 固定在右侧内部滚动区外，批量选择使用 TDesign Checkbox、Picker、Dialog 与 Button。停用继续走 `categories.toggle`，永久删除独立走 `categories.delete`。
+**Architecture:** 云函数新增事务内查询、分类文档删除和批量层级变更，所有删除与归属规则由服务端强制执行。小程序保留现有分类树投影，把锚点计算提取为纯函数；页面使用受控 SideBar、Tabs 和 Segmented，Tabs 固定在右侧内部滚动区外，同一份物品节点通过视图模式类切换纵向列表与双列宫格，批量选择使用 TDesign Checkbox、Picker、Dialog 与 Button。停用继续走 `categories.toggle`，永久删除独立走 `categories.delete`。
 
 **Tech Stack:** 原生微信小程序、TypeScript、TDesign Miniprogram 1.16.0、微信云开发、Vitest、微信开发者工具
 
@@ -20,10 +20,10 @@
 - Modify: `cloudfunctions/inventory-api/src/services/catalog-service.ts` — 实现安全硬删除和批量归属事务。
 - Modify: `cloudfunctions/inventory-api/src/index.ts` — 注册 `categories.delete` 与 `categories.reparentMany`。
 - Modify: `cloudfunctions/inventory-api/test/catalog-service.test.ts` — 覆盖关联保护、名称占用、版本冲突和批量原子性。
-- Modify: `miniprogram/pages/categories/index.json` — 注册 TDesign SideBar、Tabs、Checkbox、Picker、PickerItem、Dialog，并修正标题。
-- Modify: `miniprogram/pages/categories/index.ts` — 受控导航、折叠、滚动同步、永久删除和批量操作。
-- Modify: `miniprogram/pages/categories/index.wxml` — TDesign 双栏布局、批量选择与危险确认。
-- Modify: `miniprogram/pages/categories/index.wxss` — 仅处理外层布局、折叠轨道、批量操作条和安全区。
+- Modify: `miniprogram/pages/categories/index.json` — 注册 TDesign SideBar、Tabs、Segmented、Checkbox、Picker、PickerItem、Dialog，并修正标题。
+- Modify: `miniprogram/pages/categories/index.ts` — 受控导航、视图模式、折叠、滚动同步、永久删除和批量操作。
+- Modify: `miniprogram/pages/categories/index.wxml` — TDesign 双栏布局、物品双视图、批量选择与危险确认。
+- Modify: `miniprogram/pages/categories/index.wxss` — 仅处理外层布局、双列宫格、折叠轨道、批量操作条和安全区。
 - Modify: `tests/category-template.test.ts` — 锁定组件路径、模板结构和原生样式约束。
 - Modify: `tests/category-mutation-contract.test.ts` — 锁定页面交互和 API 动作分离。
 
@@ -709,6 +709,7 @@ it('注册分类工作台所需的 TDesign 官方组件', () => {
     't-side-bar-item': 'tdesign-miniprogram/side-bar-item/side-bar-item',
     't-tabs': 'tdesign-miniprogram/tabs/tabs',
     't-tab-panel': 'tdesign-miniprogram/tab-panel/tab-panel',
+    't-segmented': 'tdesign-miniprogram/segmented/segmented',
     't-checkbox': 'tdesign-miniprogram/checkbox/checkbox',
     't-checkbox-group': 'tdesign-miniprogram/checkbox-group/checkbox-group',
     't-picker': 'tdesign-miniprogram/picker/picker',
@@ -718,7 +719,7 @@ it('注册分类工作台所需的 TDesign 官方组件', () => {
 });
 
 it('不覆盖 SideBar 与 Tabs 内部结构', () => {
-  expect(style).not.toMatch(/\.t-(side-bar|tabs)(?:__|--)/);
+  expect(style).not.toMatch(/\.t-(side-bar|tabs|segmented)(?:__|--)/);
   expect(template).not.toMatch(/t-class-(item|active|track)=/);
 });
 ```
@@ -747,6 +748,7 @@ Expected: FAIL，标题或新增 TDesign 组件尚未配置。
     "t-side-bar-item": "tdesign-miniprogram/side-bar-item/side-bar-item",
     "t-tabs": "tdesign-miniprogram/tabs/tabs",
     "t-tab-panel": "tdesign-miniprogram/tab-panel/tab-panel",
+    "t-segmented": "tdesign-miniprogram/segmented/segmented",
     "t-checkbox": "tdesign-miniprogram/checkbox/checkbox",
     "t-checkbox-group": "tdesign-miniprogram/checkbox-group/checkbox-group",
     "t-picker": "tdesign-miniprogram/picker/picker",
@@ -788,6 +790,8 @@ interface CategoryPageDefinition {
   onRootCategoryClick(event: WechatMiniprogram.CustomEvent<{ value: string }>): void;
   onGroupTabClick(event: WechatMiniprogram.CustomEvent<{ value: string }>): void;
   onGroupScroll(event: WechatMiniprogram.CustomEvent<{ scrollTop: number }>): void;
+  onItemViewChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>): void;
+  measureGroupOffsets(): void;
 }
 
 interface CategoryPageInstance extends CategoryPageDefinition {
@@ -840,17 +844,51 @@ it('普通 Tab 定位锚点，用户滚动反向同步 Tab', async () => {
   page.onGroupScroll({ detail: { scrollTop: 10 } } as WechatMiniprogram.CustomEvent<{ scrollTop: number }>);
   expect(page.data).toMatchObject({ activeGroupId: 'child-a', scrollIntoView: '' });
 });
+
+it('物品视图默认列表并在切换宫格后保留导航和搜索状态', async () => {
+  const page = await createCategoryPage();
+  const measure = vi.spyOn(page, 'measureGroupOffsets').mockImplementation(() => undefined);
+  Object.assign(page.data, {
+    selectedRootId: 'root-a',
+    activeGroupId: 'child-a',
+    keyword: '网线'
+  });
+
+  expect(page.data.itemViewMode).toBe('list');
+  page.onItemViewChange({
+    detail: { value: 'grid' }
+  } as WechatMiniprogram.CustomEvent<{ value: string }>);
+
+  expect(page.data).toMatchObject({
+    itemViewMode: 'grid',
+    selectedRootId: 'root-a',
+    activeGroupId: 'child-a',
+    keyword: '网线'
+  });
+  expect(measure).toHaveBeenCalledTimes(1);
+});
 ```
 
 - [ ] **Step 2: 运行测试并确认失败**
 
 Run: `npx vitest run tests/category-mutation-contract.test.ts`
 
-Expected: FAIL，导航和滚动方法不存在。
+Expected: FAIL，导航、滚动或物品视图切换方法不存在。
 
 - [ ] **Step 3: 添加导航状态和完整事件方法**
 
-在 `index.ts` 导入 Task 4 的纯函数与 `CategoryWorkbenchSnapshot`，为 Page 增加实例字段：
+在 `index.ts` 的 `EditorLevel` 后增加固定视图类型和 TDesign Segmented 选项：
+
+```ts
+type ItemViewMode = 'list' | 'grid';
+
+const ITEM_VIEW_OPTIONS: Array<{ label: string; value: ItemViewMode }> = [
+  { label: '列表', value: 'list' },
+  { label: '宫格', value: 'grid' }
+];
+```
+
+导入 Task 4 的纯函数与 `CategoryWorkbenchSnapshot`，为 Page 增加实例字段：
 
 ```ts
 groupOffsets: [] as GroupOffset[],
@@ -866,6 +904,8 @@ sidebarCollapsed: false,
 activeGroupId: '',
 scrollIntoView: '',
 selectableChildCount: 0,
+itemViewMode: 'list' as ItemViewMode,
+itemViewOptions: ITEM_VIEW_OPTIONS,
 ```
 
 加入以下方法：
@@ -873,6 +913,12 @@ selectableChildCount: 0,
 ```ts
 toggleRootSidebar() {
   this.setData({ sidebarCollapsed: !this.data.sidebarCollapsed });
+},
+onItemViewChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
+  const value = String(event.detail.value);
+  if (value !== 'list' && value !== 'grid') return;
+  if (value === this.data.itemViewMode) return;
+  this.setData({ itemViewMode: value as ItemViewMode }, () => this.measureGroupOffsets());
 },
 onRootCategoryClick(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
   const value = String(event.detail.value);
@@ -1001,11 +1047,11 @@ applyCategoryResult(category: Category) {
 
 Run: `npx vitest run tests/category-navigation.test.ts tests/category-mutation-contract.test.ts tests/category-workbench-state.test.ts && npm run typecheck`
 
-Expected: 三个测试文件和类型检查全部 PASS。
+Expected: 三个测试文件和类型检查全部 PASS；视图切换只修改 `itemViewMode` 并重新测量锚点。
 
 ```bash
 git add miniprogram/pages/categories/index.ts tests/category-mutation-contract.test.ts
-git commit -m "feat(miniprogram): 实现分类导航与滚动同步"
+git commit -m "feat(miniprogram): 实现分类导航与物品视图状态"
 ```
 
 ### Task 7: 实现停用、永久删除与批量归属页面控制器
@@ -1298,6 +1344,17 @@ it('标题为分类且不保留旧自制导航', () => {
   expect(style).not.toContain('.root-entry');
   expect(style).not.toContain('.sidebar-add');
 });
+
+it('物品双视图使用受控 TDesign Segmented 并复用同一份物品节点', () => {
+  expect(template).toContain('<t-segmented');
+  expect(template).toContain('value="{{itemViewMode}}"');
+  expect(template).toContain('options="{{itemViewOptions}}"');
+  expect(template).toContain('bind:change="onItemViewChange"');
+  expect(template).toContain("class=\"item-stack {{itemViewMode === 'grid' ? 'grid' : 'list'}}\"");
+  expect(template.match(/wx:for="{{group.items}}"/g)).toHaveLength(1);
+  expect(style).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+  expect(style).not.toContain('repeat(3');
+});
 ```
 
 - [ ] **Step 2: 运行测试并确认失败**
@@ -1336,11 +1393,19 @@ Expected: FAIL，当前模板仍是自制侧栏且标题为“分类与库存”
         <view class="selected-root-name">{{selectedRootName}}</view>
         <view class="selected-root-meta">{{visibleItemCount}} 件匹配物品</view>
       </view>
-      <view class="root-manage-actions">
-        <t-button size="small" variant="text" data-id="{{selectedRootId}}" bind:tap="editCategory">编辑</t-button>
-        <t-button size="small" variant="text" data-id="{{selectedRootId}}" bind:tap="disableCategory">停用</t-button>
-        <t-button size="small" theme="danger" variant="text" data-id="{{selectedRootId}}" bind:tap="openDeleteDialog">删除</t-button>
-        <t-button size="small" variant="outline" disabled="{{selectableChildCount === 0}}" bind:tap="enterBatchMode">批量</t-button>
+      <view class="group-toolbar-controls">
+        <t-segmented
+          class="item-view-switch"
+          value="{{itemViewMode}}"
+          options="{{itemViewOptions}}"
+          bind:change="onItemViewChange"
+        />
+        <view class="root-manage-actions">
+          <t-button size="small" variant="text" data-id="{{selectedRootId}}" bind:tap="editCategory">编辑</t-button>
+          <t-button size="small" variant="text" data-id="{{selectedRootId}}" bind:tap="disableCategory">停用</t-button>
+          <t-button size="small" theme="danger" variant="text" data-id="{{selectedRootId}}" bind:tap="openDeleteDialog">删除</t-button>
+          <t-button size="small" variant="outline" disabled="{{selectableChildCount === 0}}" bind:tap="enterBatchMode">批量</t-button>
+        </view>
       </view>
     </view>
     <t-tabs value="{{activeGroupId}}" swipeable="{{false}}" space-evenly="{{false}}" bind:click="onGroupTabClick">
@@ -1429,6 +1494,15 @@ Expected: FAIL，当前模板仍是自制侧栏且标题为“分类与库存”
 
 把页面标题节点精确改为 `<view class="header-title">分类</view>`，删除包含 `openRootEditor` 的整个 `header-add` 节点。
 
+把物品循环外层精确改为下列受控模式类；其内部仍只有一个 `wx:for="{{group.items}}"`：
+
+```xml
+<view
+  wx:else
+  class="item-stack {{itemViewMode === 'grid' ? 'grid' : 'list'}}"
+>
+```
+
 在 `workbench-body` 后、现有 `editor-mask` 前加入：
 
 ```xml
@@ -1503,7 +1577,25 @@ Expected: FAIL，当前模板仍是自制侧栏且标题为“分类与库存”
 .group-pane { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
 .group-pane t-tabs { flex: none; }
 .group-scroll { min-width: 0; min-height: 0; flex: 1; }
-.root-manage-actions { display: flex; flex: none; align-items: center; gap: 4rpx; }
+.group-toolbar { flex-wrap: wrap; }
+.group-toolbar-controls {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+.item-view-switch { flex: none; }
+.root-manage-actions {
+  display: flex;
+  margin-left: auto;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4rpx;
+}
 .search-empty-note {
   margin: 16rpx 18rpx 0;
   padding: 16rpx 18rpx;
@@ -1528,19 +1620,54 @@ Expected: FAIL，当前模板仍是自制侧栏且标题为“分类与库存”
   box-shadow: 0 12rpx 36rpx rgb(25 39 59 / 14%);
 }
 .batch-action-bar > text { min-width: 104rpx; color: var(--qyt-muted); font-size: 21rpx; }
+
+.item-stack.grid {
+  display: grid;
+  padding: 14rpx 18rpx 0;
+  gap: 14rpx;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.item-stack.grid .inventory-card {
+  min-width: 0;
+  padding: 12rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: 18rpx;
+}
+.item-stack.grid .inventory-card:last-child { border-bottom: 1rpx solid var(--qyt-border); }
+.item-stack.grid .item-summary { display: block; min-height: 0; }
+.item-stack.grid .item-photo { width: 100%; height: 180rpx; border-radius: 14rpx; }
+.item-stack.grid .item-copy { margin-top: 10rpx; }
+.item-stack.grid .item-summary > t-icon { display: none; }
+.item-stack.grid .quantity-row,
+.item-stack.grid .serialized-row {
+  min-height: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8rpx;
+}
+.item-stack.grid .stock-caption { text-align: center; }
+.item-stack.grid .quantity-controls { justify-content: space-between; gap: 4rpx; }
+.item-stack.grid .quantity-action { width: 60rpx; height: 60rpx; }
+.item-stack.grid .quantity-value { min-width: 0; height: 60rpx; flex: 1; }
+.item-stack.grid .serialized-count { justify-content: center; }
+.item-stack.grid .serialized-actions { width: 100%; }
+.item-stack.grid .serialized-action { min-width: 0; height: 60rpx; flex: 1; }
+.item-stack.grid .item-manage { justify-content: space-between; }
+.item-stack.grid .item-manage-action { min-width: 0; height: 60rpx; flex: 1; }
 ```
 
-不得添加 `.t-side-bar__*`、`.t-tabs__*` 或其他 TDesign 内部 DOM 选择器。
+不得添加 `.t-side-bar__*`、`.t-tabs__*`、`.t-segmented__*` 或其他 TDesign 内部 DOM 选择器。
 
 - [ ] **Step 6: 验证并提交最终布局**
 
 Run: `npx vitest run tests/category-template.test.ts tests/category-mutation-contract.test.ts tests/custom-tab-bar.test.ts && npm run lint:style && npm run typecheck`
 
-Expected: 模板、交互、底部导航、Stylelint 和 TypeScript 全部 PASS。
+Expected: 模板、物品双视图、交互、底部导航、Stylelint 和 TypeScript 全部 PASS。
 
 ```bash
 git add miniprogram/pages/categories/index.wxml miniprogram/pages/categories/index.wxss tests/category-template.test.ts
-git commit -m "feat(miniprogram): 完成分类锚点双栏布局"
+git commit -m "feat(miniprogram): 完成分类锚点与物品双视图"
 ```
 
 ### Task 9: 完整验证与微信开发者工具验收
@@ -1558,11 +1685,12 @@ git commit -m "feat(miniprogram): 完成分类锚点双栏布局"
 ```bash
 git diff --check
 rg -n '分类与库存' miniprogram/pages/categories/index.json miniprogram/pages/categories/index.wxml
-rg -n '\.t-(side-bar|tabs)(?:__|--)' miniprogram/pages/categories/index.wxss
+rg -n '\.t-(side-bar|tabs|segmented)(?:__|--)' miniprogram/pages/categories/index.wxss
 rg -n 'bind:tap="removeCategory"' miniprogram/pages/categories/index.wxml
+rg -n 'setStorage.*itemViewMode|itemViewMode.*setStorage' miniprogram/pages/categories/index.ts
 ```
 
-Expected: 四条命令均无错误；后三条搜索无命中。
+Expected: 五条命令均无错误；后四条搜索无命中。
 
 - [ ] **Step 2: 运行完整自动化验证**
 
@@ -1585,6 +1713,8 @@ Expected: 部署成功，调用 `categories.list` 不出现未知操作或初始
 3. 内嵌箭头可收起/展开左栏，右栏宽度变化且两级选择不变。
 4. 右侧 TDesign Tabs 始终位于滚动内容上方；点击定位、手动滚动反选均无抖动。
 5. 末尾“＋ 二级分类”在当前一级分类下打开编辑器。
+6. TDesign Segmented 默认选中“列表”；切换“宫格”后所有二级分组变为双列，切回“列表”后恢复纵向卡片。
+7. 切换视图不改变当前一级分类、二级 Tab、搜索词或物品顺序，收起侧栏后宫格仍保持双列。
 
 - [ ] **Step 5: 验收停用、删除与批量归属**
 
@@ -1599,7 +1729,7 @@ Expected: 部署成功，调用 `categories.list` 不出现未知操作或初始
 
 - [ ] **Step 6: 验收既有物品与底部导航**
 
-确认搜索、物品编辑、数量快捷加减、序列化库存入口、分类编辑弹层防穿透和悬浮胶囊导航均正常；最后一个物品分组可滚动到导航上方。
+分别在列表和宫格模式确认搜索、物品详情、物品编辑、数量快捷加减、序列化入库/出库、物品停用、分类编辑弹层防穿透和悬浮胶囊导航均正常；快捷按钮不误触详情，最后一个物品分组可滚动到导航上方。退出分类页再重新进入时默认恢复列表模式。
 
 - [ ] **Step 7: 记录最终状态**
 
