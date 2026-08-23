@@ -51,7 +51,6 @@ Page({
 
   onColorChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
     this.updateAppearance({ brandColor: event.detail.value });
-    this.setData({ colorPickerVisible: false });
   },
 
   onModeChange(event: WechatMiniprogram.CustomEvent<{ value: string | number | boolean }>) {

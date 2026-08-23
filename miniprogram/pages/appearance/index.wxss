@@ -72,6 +72,12 @@
   border-radius: 999rpx;
 }
 
+.color-picker-footer {
+  padding: var(--qyt-space-md) var(--qyt-space-md)
+    calc(env(safe-area-inset-bottom) + var(--qyt-space-md));
+  background: var(--qyt-surface);
+}
+
 .reset-action {
   margin-top: var(--qyt-space-lg);
 }

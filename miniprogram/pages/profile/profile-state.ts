@@ -15,14 +15,10 @@ export function splitDisabledContent(
   categories: Category[],
   items: Item[]
 ): Omit<ProfileLoadState, 'access'> {
-  const categoryById = new Map(categories.map((category) => [category.id, category]));
   return {
     disabledRoots: categories.filter((category) => !category.parentId && !category.enabled),
     disabledChildren: categories.filter(
-      (category) =>
-        Boolean(category.parentId) &&
-        !category.enabled &&
-        categoryById.get(category.parentId ?? '')?.enabled === true
+      (category) => Boolean(category.parentId) && !category.enabled
     ),
     disabledItems: items.filter((item) => !item.enabled)
   };

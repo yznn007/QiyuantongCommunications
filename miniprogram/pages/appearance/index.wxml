@@ -26,7 +26,11 @@
     swatch-colors="{{swatches}}"
     bind:change="onColorChange"
     bind:close="closeColorPicker"
-  />
+  >
+    <view slot="footer" class="color-picker-footer">
+      <t-button block theme="primary" bind:tap="closeColorPicker">完成</t-button>
+    </view>
+  </t-color-picker>
 
   <view class="setting-label">明暗模式</view>
   <view class="setting-card radio-card">

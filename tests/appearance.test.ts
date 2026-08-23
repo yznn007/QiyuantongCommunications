@@ -45,6 +45,9 @@ describe('本地外观设置', () => {
     expect(value.style).toContain('--qyt-page-padding:20rpx');
     expect(value.style).toContain('--qyt-bg:#101318');
     expect(value.style).toContain('--td-brand-color:#7c3aed');
+    expect(value.style).toContain('--td-brand-color-light:');
+    expect(value.style).toContain('--td-brand-color-active:');
+    expect(value.style).toContain('--td-brand-color-disabled:');
     expect(value.modeLabel).toBe('深色');
     expect(value.densityLabel).toBe('紧凑');
   });

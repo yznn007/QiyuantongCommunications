@@ -20,11 +20,13 @@ describe('TDesign 组件注册约束', () => {
       };
       const registrations = config.usingComponents ?? {};
       const tags = new Set(
-        [...template.matchAll(/<((?:t)-[a-z0-9-]+)\b/g)].map((match) => match[1])
+        [...template.matchAll(/<((?:t)-[a-z0-9-]+)\b/g)].flatMap((match) =>
+          match[1] ? [match[1]] : []
+        )
       );
 
       for (const tag of tags) {
-        expect(registrations, `${directory} 未注册 ${tag}`).toHaveProperty(tag ?? '');
+        expect(registrations, `${directory} 未注册 ${tag}`).toHaveProperty(tag);
       }
       for (const [tag, componentPath] of Object.entries(registrations)) {
         expect(componentPath, `${directory} 的 ${tag} 必须使用官方包路径`).toMatch(

@@ -11,6 +11,8 @@ page {
   box-sizing: border-box;
   min-height: 100vh;
   padding: var(--qyt-page-padding);
+  background: var(--qyt-bg);
+  color: var(--qyt-text);
 }
 
 .card {

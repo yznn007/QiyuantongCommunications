@@ -108,6 +108,20 @@ async function createProfilePage(): Promise<ProfilePageInstance> {
 }
 
 describe('我的页加载状态', () => {
+  it('停用一级分类下的停用二级分类仍进入独立删除列表', () => {
+    const root = category({ id: 'root', enabled: false });
+    const child = category({ id: 'child', parentId: root.id, enabled: false });
+    const next = buildProfileLoadState(
+      { access: null, disabledRoots: [], disabledChildren: [], disabledItems: [] },
+      { ok: true, data: { openid: '', configured: true, authorized: true } },
+      { ok: true, data: [root, child] },
+      { ok: true, data: [] }
+    );
+
+    expect(next.disabledRoots).toEqual([root]);
+    expect(next.disabledChildren).toEqual([child]);
+  });
+
   it('部分请求失败时仍保留独立管理入口与已有数量摘要', () => {
     expect(profileTemplate).not.toContain('wx:elif="{{loadFailed}}"');
     expect(profileTemplate).toMatch(/已停用内容[\s\S]*disabledTotal[\s\S]*loadFailed/);

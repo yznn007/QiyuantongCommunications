@@ -212,6 +212,10 @@ export function buildAppearancePresentation(
         dangerSoft: '#fff2f2',
         warning: '#c47a00'
       };
+  const brandLightActive = mixHex(settings.brandColor, palette.surface, dark ? 0.6 : 0.8);
+  const brandDisabled = mixHex(settings.brandColor, palette.surface, dark ? 0.48 : 0.58);
+  const dangerActive = mixHex(palette.danger, '#000000', dark ? 0.08 : 0.18);
+  const dangerDisabled = mixHex(palette.danger, palette.surface, dark ? 0.46 : 0.56);
   const variables = [
     declaration('--qyt-brand', settings.brandColor),
     declaration('--qyt-brand-deep', brandDeep),
@@ -241,12 +245,37 @@ export function buildAppearancePresentation(
     declaration('--qyt-space-md', rpx(density.pagePadding)),
     declaration('--qyt-space-lg', rpx(Math.round(density.pagePadding * 1.5))),
     declaration('--td-brand-color', settings.brandColor),
+    declaration('--td-brand-color-focus', brandSoft),
+    declaration('--td-brand-color-active', brandDeep),
+    declaration('--td-brand-color-disabled', brandDisabled),
+    declaration('--td-brand-color-light', brandSoft),
+    declaration('--td-brand-color-light-active', brandLightActive),
+    declaration('--td-primary-color-1', brandSoft),
+    declaration('--td-primary-color-2', brandLightActive),
+    declaration('--td-primary-color-3', brandDisabled),
     declaration('--td-primary-color-7', settings.brandColor),
+    declaration('--td-primary-color-8', brandDeep),
     declaration('--td-bg-color-page', palette.bg),
     declaration('--td-bg-color-container', palette.surface),
     declaration('--td-bg-color-secondarycontainer', palette.surfaceMuted),
+    declaration('--td-bg-color-component', palette.surfaceMuted),
+    declaration('--td-bg-color-container-active', palette.surfaceMuted),
+    declaration('--td-bg-color-secondarycontainer-active', palette.surface),
+    declaration('--td-bg-color-component-active', palette.border),
     declaration('--td-text-color-primary', palette.text),
     declaration('--td-text-color-secondary', palette.muted),
+    declaration('--td-text-color-placeholder', palette.muted),
+    declaration('--td-text-color-disabled', palette.muted),
+    declaration('--td-text-color-brand', settings.brandColor),
+    declaration('--td-text-color-link', settings.brandColor),
+    declaration('--td-error-color', palette.danger),
+    declaration('--td-error-color-active', dangerActive),
+    declaration('--td-error-color-disabled', dangerDisabled),
+    declaration('--td-error-color-light', palette.dangerSoft),
+    declaration('--td-error-color-light-active', palette.dangerSoft),
+    declaration('--td-border-level-1-color', palette.border),
+    declaration('--td-border-level-2-color', palette.border),
+    declaration('--td-component-stroke', palette.border),
     declaration('--td-component-border', palette.border),
     declaration('--td-tab-bar-active-color', settings.brandColor),
     declaration('--td-tab-bar-active-bg', brandSoft)
@@ -330,6 +359,14 @@ export function syncAppearance(
       frontColor: presentation.settings.colorMode === 'dark' ? '#ffffff' : '#000000',
       backgroundColor: presentation.settings.colorMode === 'dark' ? '#1b2028' : '#ffffff',
       animation: { duration: 180, timingFunc: 'easeIn' }
+    });
+  }
+  if (typeof wx !== 'undefined' && typeof wx.setBackgroundColor === 'function') {
+    const backgroundColor = presentation.settings.colorMode === 'dark' ? '#101318' : '#f3f6fa';
+    void wx.setBackgroundColor({
+      backgroundColor,
+      backgroundColorTop: backgroundColor,
+      backgroundColorBottom: backgroundColor
     });
   }
   return presentation;

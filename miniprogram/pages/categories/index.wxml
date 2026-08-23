@@ -18,7 +18,7 @@
     <view class="retry-action" bind:tap="retry">重新加载</view>
   </view>
   <view wx:if="{{!loading && !loadFailed && roots.length === 0}}" class="page-state empty-state">
-    <t-icon name="folder-add" size="64rpx" color="#7f91aa" />
+    <t-icon name="folder-add" size="64rpx" color="var(--qyt-muted)" />
     <view class="state-title">还没有一级分类</view>
     <view class="state-copy">先建立一级分类，再继续添加二级分类和物品。</view>
     <t-button theme="primary" shape="circle" icon="add" aria-label="新增一级分类" bind:tap="openRootEditor" />
@@ -112,7 +112,7 @@
           没有匹配“{{keyword}}”的物品；二级分类仍可继续管理。
         </view>
         <view wx:if="{{groups.length === 0}}" class="content-empty">
-          <t-icon name="folder-add" size="56rpx" color="#7f91aa" />
+          <t-icon name="folder-add" size="56rpx" color="var(--qyt-muted)" />
           <view>还没有二级分类</view>
           <text>点击上方“＋”继续建立分类。</text>
         </view>
@@ -170,7 +170,7 @@
                   image="{{stockItem.imageFileIds[0]}}"
                 >
                   <view wx:if="{{!stockItem.imageFileIds[0]}}" slot="image" class="item-image-placeholder list-placeholder">
-                    <t-icon name="layers" size="40rpx" color="#7f91aa" />
+                    <t-icon name="layers" size="40rpx" color="var(--qyt-muted)" />
                   </view>
                   <view slot="note" class="item-stock-note" catch:tap="noop">
                     <view wx:if="{{stockItem.trackingMode === 'quantity'}}" class="compact-quantity">
@@ -199,7 +199,7 @@
                   bind:click="openItem"
                 >
                   <view wx:if="{{!stockItem.imageFileIds[0]}}" slot="image" class="item-image-placeholder grid-placeholder">
-                    <t-icon name="layers" size="52rpx" color="#7f91aa" />
+                    <t-icon name="layers" size="52rpx" color="var(--qyt-muted)" />
                   </view>
                   <view slot="description" class="grid-stock-content">
                     <view wx:if="{{stockItem.trackingMode === 'quantity'}}" class="compact-quantity grid-quantity" catch:tap="noop">

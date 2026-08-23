@@ -34,4 +34,15 @@ describe('外观设置页', () => {
     expect(source).toContain('DEFAULT_APPEARANCE');
     expect(source).not.toContain('callApi');
   });
+
+  it('颜色变化时持续预览，由完成按钮主动关闭选择器', () => {
+    const colorHandler = source.slice(
+      source.indexOf('onColorChange('),
+      source.indexOf('onModeChange(')
+    );
+    expect(colorHandler).toContain('updateAppearance');
+    expect(colorHandler).not.toContain('colorPickerVisible: false');
+    expect(template).toContain('slot="footer"');
+    expect(template).toContain('bind:tap="closeColorPicker">完成');
+  });
 });
