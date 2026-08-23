@@ -27,7 +27,15 @@
   <view wx:if="{{roots.length > 0}}" class="workbench-body">
     <view class="root-sidebar-shell {{sidebarCollapsed ? 'collapsed' : ''}}">
       <view class="sidebar-toggle-row">
-        <text wx:if="{{!sidebarCollapsed}}">一级分类</text>
+        <t-button
+          wx:if="{{!sidebarCollapsed}}"
+          variant="text"
+          shape="circle"
+          size="small"
+          icon="add"
+          aria-label="新增一级分类"
+          bind:tap="openRootEditor"
+        />
         <t-button
           variant="text"
           shape="circle"
@@ -48,7 +56,6 @@
           value="{{item.id}}"
           label="{{item.name}}"
         />
-        <t-side-bar-item value="__add_root__" label="＋" />
       </t-side-bar>
       <view wx:if="{{!sidebarCollapsed}}" class="sidebar-safe" />
     </view>

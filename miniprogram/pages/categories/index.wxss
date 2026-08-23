@@ -138,11 +138,6 @@
   box-sizing: border-box;
 }
 
-.sidebar-toggle-row > text {
-  padding-left: 14rpx;
-  white-space: nowrap;
-}
-
 .root-sidebar-shell.collapsed .sidebar-toggle-row {
   justify-content: center;
 }

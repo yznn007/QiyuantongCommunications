@@ -40,7 +40,11 @@ describe('分类工作台模板', () => {
   it('使用可折叠一级侧栏、二级选项卡和滚动锚点', () => {
     expect(template).toContain('<t-side-bar');
     expect(template).toContain('bind:change="onRootCategoryClick"');
-    expect(template).toContain('value="__add_root__" label="＋"');
+    expect(template).not.toContain('value="__add_root__" label="＋"');
+    expect(template).toMatch(
+      /class="sidebar-toggle-row"[\s\S]*?aria-label="新增一级分类"[\s\S]*?bind:tap="openRootEditor"/
+    );
+    expect(template).not.toContain('<text wx:if="{{!sidebarCollapsed}}">一级分类</text>');
     expect(template).toContain('<t-tabs');
     expect(template).toContain('wx:if="{{tabsVisible}}"');
     expect(template).toContain('wx:for="{{groupTabs}}"');
