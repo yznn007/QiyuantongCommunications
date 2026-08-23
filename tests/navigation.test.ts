@@ -11,6 +11,7 @@ const homeConfigPath = resolve(workspaceRoot, 'miniprogram/pages/index/index.jso
 const config = JSON.parse(readFileSync(appConfigPath, 'utf8')) as {
   pages: string[];
   tabBar?: {
+    custom?: boolean;
     list: Array<{ pagePath: string; text: string; iconPath: string; selectedIconPath: string }>;
   };
   window: { navigationBarTitleText: string };
@@ -163,7 +164,8 @@ function getSnippetNavigationUrls(urlExpression: string): string[] {
 }
 
 describe('原生底部导航', () => {
-  it('注册主页、分类和我的三个带本地图标的 Tab', () => {
+  it('注册主页、分类和我的三个自定义 Tab', () => {
+    expect(config.tabBar?.custom).toBe(true);
     expect(config.pages).toContain('pages/profile/index');
     expect(config.tabBar?.list.map((item) => item.pagePath)).toEqual([
       'pages/index/index',
