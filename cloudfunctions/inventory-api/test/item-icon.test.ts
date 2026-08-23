@@ -27,5 +27,6 @@ describe('物品图标序列化', () => {
     expect(serializeItem(item()).iconName).toBe('layers');
     expect(serializeItem(item('unknown-icon')).iconName).toBe('layers');
     expect(serializeItem(item('server')).iconName).toBe('server');
+    expect(serializeItem(item('laptop')).iconName).toBe('laptop');
   });
 });
