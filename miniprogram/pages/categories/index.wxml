@@ -61,6 +61,7 @@
             <t-popover
               wx:if="{{!selectedRootIsVirtual}}"
               visible="{{rootMenuVisible}}"
+              fixed="{{true}}"
               placement="bottom-right"
               theme="light"
               show-arrow="{{false}}"
@@ -149,6 +150,7 @@
                 <t-button size="small" shape="circle" variant="text" icon="add" aria-label="新增物品" data-category-id="{{group.id}}" bind:tap="createItem" />
                 <t-popover
                   visible="{{groupMenuVisibleId === group.id}}"
+                  fixed="{{true}}"
                   placement="bottom-right"
                   theme="light"
                   show-arrow="{{false}}"

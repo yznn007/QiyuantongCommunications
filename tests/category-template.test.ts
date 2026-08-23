@@ -111,6 +111,10 @@ describe('分类工作台模板', () => {
     expect(template).not.toContain('aria-label="删除二级分类"');
   });
 
+  it('分类操作菜单使用视口定位，避免在滚动区域中越界裁剪', () => {
+    expect(template.match(/<t-popover[\s\S]*?fixed="\{\{true\}\}"[\s\S]*?>/g)).toHaveLength(2);
+  });
+
   it('不覆盖 TDesign 组件内部结构样式', () => {
     expect(style).not.toMatch(/\.t-(?:side-bar|tabs|segmented)(?:__|--)/);
     expect(template).not.toMatch(/t-class-(?:item|active|track)=/);
