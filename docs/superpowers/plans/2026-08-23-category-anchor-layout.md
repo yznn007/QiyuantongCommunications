@@ -1,12 +1,12 @@
 # 分类锚点双栏布局 Implementation Plan
 
-> **界面修订（2026-08-23）：** 物品展示的最终实现以同名设计文档 3.5 节为准：列表改用 TDesign Cell，宫格改用 TDesign Grid，两种模式只显示图片、名称和库存；本文后续保留的旧卡片代码仅是初版实施记录，不再作为当前界面验收依据。
+> **界面修订（2026-08-23）：** 物品展示的最终实现以同名设计文档 3.5 节为准：两级新增入口只显示纯“＋”，列表改用 TDesign Cell，宫格改用 TDesign Grid，两种模式只显示图片、名称和库存；本文后续保留的旧卡片代码仅是初版实施记录，不再作为当前界面验收依据。
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 将分类页升级为 TDesign 两级锚点工作台，支持物品列表/宫格切换、安全永久删除、二级分类批量移动和空二级分类批量提升。
 
-**Architecture:** 云函数新增事务内查询、分类文档删除和批量层级变更，所有删除与归属规则由服务端强制执行。小程序保留现有分类树投影，把锚点计算提取为纯函数；页面使用受控 SideBar、Tabs 和 Segmented，Tabs 固定在右侧内部滚动区外，同一份物品节点通过视图模式类切换纵向列表与双列宫格，批量选择使用 TDesign Checkbox、Picker、Dialog 与 Button。停用继续走 `categories.toggle`，永久删除独立走 `categories.delete`。
+**Architecture:** 云函数新增事务内查询、分类文档删除和批量层级变更，所有删除与归属规则由服务端强制执行。小程序保留现有分类树投影，把锚点计算提取为纯函数；页面使用受控 SideBar、Tabs 和 Segmented，Tabs 固定在右侧内部滚动区外，物品列表与宫格分别采用 TDesign Cell 和 Grid 的官方结构并复用同一业务控制器，批量选择使用 TDesign Checkbox、Picker、Dialog 与 Button。停用继续走 `categories.toggle`，永久删除独立走 `categories.delete`。
 
 **Tech Stack:** 原生微信小程序、TypeScript、TDesign Miniprogram 1.16.0、微信云开发、Vitest、微信开发者工具
 
@@ -1445,7 +1445,7 @@ Expected: FAIL，当前模板仍是自制侧栏且标题为“分类与库存”
 <view wx:if="{{groups.length === 0}}" class="content-empty">
   <t-icon name="folder-add" size="56rpx" color="#7f91aa" />
   <view>还没有二级分类</view>
-  <text>点击上方“＋ 二级分类”继续建立分类。</text>
+  <text>点击上方“＋”继续建立分类。</text>
 </view>
 ```
 
@@ -1711,10 +1711,10 @@ Expected: 部署成功，调用 `categories.list` 不出现未知操作或初始
 点击“普通编译”，打开“分类”Tab，依次验证：
 
 1. 原生标题和页面主标题均为“分类”。
-2. 左侧为 TDesign SideBar，末尾“＋ 一级分类”打开一级编辑器且不改变当前选择。
+2. 左侧为 TDesign SideBar，末尾纯“＋”打开一级编辑器且不改变当前选择。
 3. 内嵌箭头可收起/展开左栏，右栏宽度变化且两级选择不变。
 4. 右侧 TDesign Tabs 始终位于滚动内容上方；点击定位、手动滚动反选均无抖动。
-5. 末尾“＋ 二级分类”在当前一级分类下打开编辑器。
+5. 二级 Tabs 末尾纯“＋”在当前一级分类下打开编辑器。
 6. TDesign Segmented 默认选中“列表”；切换“宫格”后所有二级分组变为双列，切回“列表”后恢复纵向卡片。
 7. 切换视图不改变当前一级分类、二级 Tab、搜索词或物品顺序，收起侧栏后宫格仍保持双列。
 
@@ -1731,7 +1731,7 @@ Expected: 部署成功，调用 `categories.list` 不出现未知操作或初始
 
 - [ ] **Step 6: 验收既有物品与底部导航**
 
-分别在列表和宫格模式确认搜索、物品详情、物品编辑、数量快捷加减、序列化入库/出库、物品停用、分类编辑弹层防穿透和悬浮胶囊导航均正常；快捷按钮不误触详情，最后一个物品分组可滚动到导航上方。退出分类页再重新进入时默认恢复列表模式。
+分别在列表和宫格模式确认搜索、物品详情、数量快捷加减、分类编辑弹层防穿透和悬浮胶囊导航均正常；快捷按钮不误触详情，序列化入库/出库、物品编辑与停用从详情页完成，最后一个物品分组可滚动到导航上方。退出分类页再重新进入时默认恢复列表模式。
 
 - [ ] **Step 7: 记录最终状态**
 

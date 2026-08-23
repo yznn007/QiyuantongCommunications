@@ -27,7 +27,7 @@
     <t-icon name="folder-add" size="64rpx" color="#7f91aa" />
     <view class="state-title">还没有一级分类</view>
     <view class="state-copy">先建立一级分类，再继续添加二级分类和物品。</view>
-    <t-button theme="primary" icon="add" bind:tap="openRootEditor">新增一级分类</t-button>
+    <t-button theme="primary" shape="circle" icon="add" aria-label="新增一级分类" bind:tap="openRootEditor" />
   </view>
 
   <view wx:if="{{roots.length > 0}}" class="workbench-body">
@@ -82,18 +82,18 @@
       </view>
 
       <t-tabs
+        wx:if="{{tabsVisible}}"
         value="{{activeGroupId}}"
         swipeable="{{false}}"
         space-evenly="{{false}}"
         bind:click="onGroupTabClick"
       >
         <t-tab-panel
-          wx:for="{{groups}}"
+          wx:for="{{groupTabs}}"
           wx:key="id"
           value="{{item.id}}"
           label="{{item.name}}"
         />
-        <t-tab-panel value="__add_child__" label="＋" />
       </t-tabs>
 
       <scroll-view
@@ -142,12 +142,16 @@
 
             <view wx:if="{{group.items.length === 0}}" class="group-empty">
               <text>此分类暂无物品</text>
-              <view
+              <t-button
                 wx:if="{{group.category}}"
-                class="group-empty-action"
+                size="small"
+                shape="circle"
+                variant="text"
+                icon="add"
+                aria-label="新增物品"
                 data-category-id="{{group.id}}"
                 bind:tap="createItem"
-              >新增第一件</view>
+              />
             </view>
             <block wx:else>
               <t-cell-group wx:if="{{itemViewMode === 'list'}}" class="item-list">
@@ -160,10 +164,10 @@
                   hover="{{true}}"
                   data-id="{{stockItem.id}}"
                   bind:click="openItem"
+                  image="{{stockItem.imageFileIds[0]}}"
                 >
-                  <view slot="image" class="item-list-image">
-                    <t-image wx:if="{{stockItem.imageFileIds[0]}}" src="{{stockItem.imageFileIds[0]}}" mode="aspectFill" shape="round" width="88rpx" height="88rpx" />
-                    <t-icon wx:else name="layers" size="40rpx" color="#7f91aa" />
+                  <view wx:if="{{!stockItem.imageFileIds[0]}}" slot="image" class="item-image-placeholder list-placeholder">
+                    <t-icon name="layers" size="40rpx" color="#7f91aa" />
                   </view>
                   <view slot="note" class="item-stock-note" catch:tap="noop">
                     <view wx:if="{{stockItem.trackingMode === 'quantity'}}" class="compact-quantity">
@@ -180,14 +184,21 @@
                 </t-cell>
               </t-cell-group>
 
-              <t-grid wx:else column="2" gutter="12" align="left" border="{{false}}" class="item-grid">
-                <t-grid-item wx:for="{{group.items}}" wx:key="id" wx:for-item="stockItem">
-                  <view class="inventory-tile" data-id="{{stockItem.id}}" bind:tap="openItem">
-                    <view class="item-grid-image">
-                      <t-image wx:if="{{stockItem.imageFileIds[0]}}" src="{{stockItem.imageFileIds[0]}}" mode="aspectFill" shape="round" width="100%" height="184rpx" />
-                      <t-icon wx:else name="layers" size="52rpx" color="#7f91aa" />
-                    </view>
-                    <view class="item-grid-name">{{stockItem.name}}</view>
+              <t-grid wx:else column="2" gutter="12" align="center" hover="{{true}}" border="{{false}}" class="item-grid">
+                <t-grid-item
+                  wx:for="{{group.items}}"
+                  wx:key="id"
+                  wx:for-item="stockItem"
+                  image="{{stockItem.imageFileIds[0] || 'slot'}}"
+                  image-props="{{gridImageProps}}"
+                  text="{{stockItem.name}}"
+                  data-id="{{stockItem.id}}"
+                  bind:click="openItem"
+                >
+                  <view wx:if="{{!stockItem.imageFileIds[0]}}" slot="image" class="item-image-placeholder grid-placeholder">
+                    <t-icon name="layers" size="52rpx" color="#7f91aa" />
+                  </view>
+                  <view slot="description" class="grid-stock-content">
                     <view wx:if="{{stockItem.trackingMode === 'quantity'}}" class="compact-quantity grid-quantity" catch:tap="noop">
                       <t-button size="small" shape="circle" variant="outline" icon="remove" aria-label="库存减一" disabled="{{stockItem.quantity === 0 || busyItems[stockItem.id]}}" data-id="{{stockItem.id}}" data-delta="-1" catch:tap="changeQuantity" />
                       <view class="compact-stock-value">

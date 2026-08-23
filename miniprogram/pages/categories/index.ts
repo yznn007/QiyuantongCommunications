@@ -15,10 +15,12 @@ import { setCustomTabBarHidden, syncCustomTabBar } from '../../utils/tab-bar';
 import {
   ADD_CHILD_CATEGORY_VALUE,
   ADD_ROOT_CATEGORY_VALUE,
+  buildGroupTabs,
   findActiveGroupId,
   groupAnchorId,
   resolveActiveGroupId,
-  type GroupOffset
+  type GroupOffset,
+  type GroupTab
 } from './category-navigation';
 
 type EditorLevel = 'root' | 'child';
@@ -29,6 +31,7 @@ const ITEM_VIEW_OPTIONS: Array<{ label: string; value: ItemViewMode }> = [
   { label: '列表', value: 'list' },
   { label: '宫格', value: 'grid' }
 ];
+const GRID_IMAGE_PROPS = { mode: 'aspectFill', shape: 'round' } as const;
 
 Page({
   loadEpoch: 0,
@@ -43,6 +46,8 @@ Page({
     selectedRootId: '',
     selectedRootName: '',
     groups: [] as CategoryGroup[],
+    groupTabs: [] as GroupTab[],
+    tabsVisible: false,
     allCategories: [] as Category[],
     allItems: [] as Item[],
     keyword: '',
@@ -53,6 +58,7 @@ Page({
     scrollIntoView: '',
     itemViewMode: 'list' as ItemViewMode,
     itemViewOptions: ITEM_VIEW_OPTIONS,
+    gridImageProps: GRID_IMAGE_PROPS,
     busyItems: {} as Record<string, boolean>,
     busyCategories: {} as Record<string, boolean>,
     confirmingCategories: {} as Record<string, boolean>,
@@ -121,18 +127,30 @@ Page({
   applySnapshot(snapshot: CategoryWorkbenchSnapshot, keyword?: string) {
     const nextKeyword = keyword ?? this.data.keyword;
     const activeGroupId = resolveActiveGroupId(snapshot.groups, this.data.activeGroupId);
-    this.setData(
-      {
-        loading: false,
-        loadFailed: false,
-        ...snapshot,
-        keyword: nextKeyword,
-        activeGroupId,
-        scrollIntoView: activeGroupId ? groupAnchorId(activeGroupId) : '',
-        selectableChildCount: snapshot.groups.filter((group) => Boolean(group.category)).length
-      },
-      () => this.measureGroupOffsets()
-    );
+    const groupTabs = buildGroupTabs(snapshot.groups);
+    const tabsChanged =
+      groupTabs.map((tab) => tab.id).join('|') !==
+      this.data.groupTabs.map((tab) => tab.id).join('|');
+    const apply = () =>
+      this.setData(
+        {
+          loading: false,
+          loadFailed: false,
+          ...snapshot,
+          groupTabs,
+          tabsVisible: true,
+          keyword: nextKeyword,
+          activeGroupId,
+          scrollIntoView: activeGroupId ? groupAnchorId(activeGroupId) : '',
+          selectableChildCount: snapshot.groups.filter((group) => Boolean(group.category)).length
+        },
+        () => this.measureGroupOffsets()
+      );
+    if (tabsChanged && this.data.tabsVisible) {
+      this.setData({ tabsVisible: false }, apply);
+    } else {
+      apply();
+    }
   },
 
   applyProjection(selectedRootId?: string, keyword?: string) {

@@ -22,7 +22,6 @@ describe('分类工作台模板', () => {
       't-cell-group': 'tdesign-miniprogram/cell-group/cell-group',
       't-grid': 'tdesign-miniprogram/grid/grid',
       't-grid-item': 'tdesign-miniprogram/grid-item/grid-item',
-      't-image': 'tdesign-miniprogram/image/image',
       't-side-bar': 'tdesign-miniprogram/side-bar/side-bar',
       't-side-bar-item': 'tdesign-miniprogram/side-bar-item/side-bar-item',
       't-tabs': 'tdesign-miniprogram/tabs/tabs',
@@ -41,7 +40,11 @@ describe('分类工作台模板', () => {
     expect(template).toContain('bind:change="onRootCategoryClick"');
     expect(template).toContain('value="__add_root__" label="＋"');
     expect(template).toContain('<t-tabs');
-    expect(template).toContain('value="__add_child__" label="＋"');
+    expect(template).toContain('wx:if="{{tabsVisible}}"');
+    expect(template).toContain('wx:for="{{groupTabs}}"');
+    expect(template).not.toContain('<t-tab-panel value="__add_child__"');
+    expect(template).not.toContain('>新增一级分类</t-button>');
+    expect(template).not.toContain('>新增第一件</view>');
     expect(template.indexOf('<t-tabs')).toBeLessThan(template.indexOf('<scroll-view'));
     expect(template).toContain('scroll-into-view="{{scrollIntoView}}"');
     expect(template).toContain('id="category-group-{{group.id}}"');
@@ -63,6 +66,9 @@ describe('分类工作台模板', () => {
     expect(template).toContain('bind:change="onItemViewChange"');
     expect(template).toContain('<t-cell-group wx:if="{{itemViewMode === \'list\'}}"');
     expect(template).toContain('<t-grid wx:else column="2"');
+    expect(template).toContain('image="{{stockItem.imageFileIds[0]}}"');
+    expect(template).toContain('image-props="{{gridImageProps}}"');
+    expect(template).toContain('text="{{stockItem.name}}"');
     expect(template.match(/wx:for="{{group\.items}}"/g)).toHaveLength(2);
   });
 
@@ -72,8 +78,9 @@ describe('分类工作台模板', () => {
     expect(template).not.toContain('editItem');
     expect(template).not.toContain('removeItem');
     expect(template).not.toContain('serializedStock');
-    expect(template).toContain('bind:click="openItem"');
-    expect(template).toContain('bind:tap="openItem"');
+    expect(template.match(/bind:click="openItem"/g)).toHaveLength(2);
+    expect(template.match(/catch:tap="changeQuantity"/g)).toHaveLength(4);
+    expect(template).not.toContain('class="inventory-tile"');
   });
 
   it('不覆盖 TDesign 组件内部结构样式', () => {

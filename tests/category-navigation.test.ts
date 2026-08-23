@@ -3,6 +3,7 @@ import type { CategoryGroup } from '../miniprogram/utils/category-tree';
 import {
   ADD_CHILD_CATEGORY_VALUE,
   ADD_ROOT_CATEGORY_VALUE,
+  buildGroupTabs,
   findActiveGroupId,
   groupAnchorId,
   resolveActiveGroupId,
@@ -15,6 +16,15 @@ describe('分类锚点导航', () => {
   it('固定区分两级新增入口', () => {
     expect(ADD_ROOT_CATEGORY_VALUE).toBe('__add_root__');
     expect(ADD_CHILD_CATEGORY_VALUE).toBe('__add_child__');
+  });
+
+  it('二级分类加号始终位于完整 TabPanel 数据末尾', () => {
+    expect(buildGroupTabs([group('child-a'), group('child-b')])).toEqual([
+      { id: 'child-a', name: 'child-a' },
+      { id: 'child-b', name: 'child-b' },
+      { id: ADD_CHILD_CATEGORY_VALUE, name: '＋' }
+    ]);
+    expect(buildGroupTabs([])).toEqual([{ id: ADD_CHILD_CATEGORY_VALUE, name: '＋' }]);
   });
 
   it('保留有效二级选择并回退首组', () => {

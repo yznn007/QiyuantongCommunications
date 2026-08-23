@@ -8,6 +8,18 @@ export interface GroupOffset {
   top: number;
 }
 
+export interface GroupTab {
+  id: string;
+  name: string;
+}
+
+export function buildGroupTabs(groups: CategoryGroup[]): GroupTab[] {
+  return [
+    ...groups.map((group) => ({ id: group.id, name: group.name })),
+    { id: ADD_CHILD_CATEGORY_VALUE, name: '＋' }
+  ];
+}
+
 export function resolveActiveGroupId(
   groups: readonly CategoryGroup[],
   preferredId: string

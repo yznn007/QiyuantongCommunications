@@ -39,7 +39,7 @@
 - 底部导航：`t-tab-bar`、`t-tab-bar-item`，外层只负责悬浮胶囊位置和安全区。
 - 分类一级导航：`t-side-bar`、`t-side-bar-item`。
 - 分类二级导航：`t-tabs`、`t-tab-panel`。
-- 物品列表/宫格切换：`t-segmented`；列表使用 `t-cell-group`、`t-cell`，双列宫格使用 `t-grid`、`t-grid-item`，图片使用 `t-image`。
+- 物品列表/宫格切换：`t-segmented`；列表使用 `t-cell-group`、`t-cell`，双列宫格使用 `t-grid`、`t-grid-item`，图片通过这些组件的官方 `image` 属性交给内部 `t-image` 渲染。
 - 分类批量选择与归属：`t-checkbox-group`、`t-checkbox`、`t-picker`、`t-picker-item`。
 - 危险操作确认：`t-dialog`；普通停用确认使用微信原生模态框仅为兼容现有流程，后续改造时优先统一到 `t-dialog`。
 - 搜索、按钮、加载和空状态：`t-search`、`t-button`、`t-loading`、`t-empty` 或 `t-result`。
