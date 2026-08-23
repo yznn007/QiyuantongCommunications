@@ -1,4 +1,5 @@
 import type { Category, Item } from '../../models/api';
+import { isChildCategory } from '../../utils/category-level';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
 import { splitDisabledContent } from '../profile/profile-state';
@@ -108,7 +109,7 @@ Page({
       pendingDeleteKind: 'category',
       pendingDeleteId: id,
       deleteDialogTitle: `永久删除“${category.name}”？`,
-      deleteDialogContent: category.parentId
+      deleteDialogContent: isChildCategory(category)
         ? '该二级分类必须没有关联物品。删除后无法恢复。'
         : '该一级分类必须没有二级分类。删除后无法恢复。'
     });

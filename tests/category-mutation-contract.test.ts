@@ -49,6 +49,8 @@ interface CategoryPageDefinition {
   openDeleteDialog(event: { currentTarget: { dataset: { id: string } } }): void;
   confirmDeleteCategory(): Promise<void>;
   submitBatchReparent(): Promise<void>;
+  confirmDetachSelectedCategories(): Promise<void>;
+  confirmBatchDeleteCategories(): Promise<void>;
   saveCategory(): Promise<void>;
 }
 
@@ -184,6 +186,10 @@ describe('分类工作台 mutation 契约', () => {
   });
 
   it('物品视图默认列表并可切换宫格且保留分类状态', async () => {
+    expect(pageSource).toContain("{ value: 'list', icon: 'view-list' }");
+    expect(pageSource).toContain("{ value: 'grid', icon: 'grid-view' }");
+    expect(pageSource).not.toContain("{ label: '列表', value: 'list' }");
+    expect(pageSource).not.toContain("{ label: '宫格', value: 'grid' }");
     const page = await createCategoryPage();
     Object.assign(page.data, { selectedRootId: 'root-a', activeGroupId: 'child-a' });
 
@@ -218,7 +224,7 @@ describe('分类工作台 mutation 契约', () => {
     expect(callApiMock).toHaveBeenNthCalledWith(3, 'items.list', { includeDisabled: false });
   });
 
-  it('批量归属提交每个二级分类版本并支持提升为一级', async () => {
+  it('批量归属提交每个二级分类版本并支持保留为无一级归属', async () => {
     callApiMock.mockReset();
     const childA = category({ id: 'child-a', name: '路由器', parentId: 'root-a', version: 2 });
     const childB = category({ id: 'child-b', name: '交换机', parentId: 'root-a', version: 4 });
@@ -234,16 +240,42 @@ describe('分类工作台 mutation 契约', () => {
       batchSubmitting: false
     });
 
-    await page.submitBatchReparent();
+    await page.confirmDetachSelectedCategories();
 
     expect(callApiMock).toHaveBeenNthCalledWith(1, 'categories.reparentMany', {
       categories: [
         { id: childA.id, expectedVersion: 2 },
         { id: childB.id, expectedVersion: 4 }
       ],
-      parentId: ''
+      parentId: '',
+      level: 2
     });
     expect(page.data.batchMode).toBe(false);
     expect(page.data.selectedChildIds).toEqual([]);
+  });
+
+  it('批量直接删除携带每个二级分类版本', async () => {
+    callApiMock.mockReset();
+    const childA = category({ id: 'child-a', name: '路由器', parentId: 'root-a', version: 2 });
+    const childB = category({ id: 'child-b', name: '交换机', parentId: 'root-a', version: 4 });
+    callApiMock
+      .mockResolvedValueOnce({ ok: true, data: { ids: [childA.id, childB.id] } })
+      .mockResolvedValueOnce({ ok: true, data: [] })
+      .mockResolvedValueOnce({ ok: true, data: [] });
+    const page = await createCategoryPage();
+    Object.assign(page.data, {
+      allCategories: [childA, childB],
+      selectedChildIds: [childA.id, childB.id],
+      batchSubmitting: false
+    });
+
+    await page.confirmBatchDeleteCategories();
+
+    expect(callApiMock).toHaveBeenNthCalledWith(1, 'categories.deleteMany', {
+      categories: [
+        { id: childA.id, expectedVersion: 2 },
+        { id: childB.id, expectedVersion: 4 }
+      ]
+    });
   });
 });

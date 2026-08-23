@@ -8,6 +8,8 @@ import {
 } from './workbench-state';
 import type { CategoryWorkbenchSnapshot } from './workbench-state';
 import type { CategoryGroup } from '../../utils/category-tree';
+import { UNASSIGNED_ROOT_ID } from '../../utils/category-tree';
+import { isChildCategory } from '../../utils/category-level';
 import { setCustomTabBarHidden, syncCustomTabBar } from '../../utils/tab-bar';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
 import {
@@ -24,9 +26,9 @@ import {
 type EditorLevel = 'root' | 'child';
 type ItemViewMode = 'list' | 'grid';
 
-const ITEM_VIEW_OPTIONS: Array<{ label: string; value: ItemViewMode }> = [
-  { label: '列表', value: 'list' },
-  { label: '宫格', value: 'grid' }
+const ITEM_VIEW_OPTIONS: Array<{ value: ItemViewMode; icon: string }> = [
+  { value: 'list', icon: 'view-list' },
+  { value: 'grid', icon: 'grid-view' }
 ];
 const initialAppearance = currentAppearancePresentation();
 
@@ -44,6 +46,7 @@ Page({
     roots: [] as Category[],
     selectedRootId: '',
     selectedRootName: '',
+    selectedRootIsVirtual: false,
     groups: [] as CategoryGroup[],
     groupTabs: [] as GroupTab[],
     tabsVisible: false,
@@ -79,7 +82,8 @@ Page({
     pendingDeleteId: '',
     deleteDialogTitle: '',
     deleteDialogContent: '',
-    promoteDialogVisible: false,
+    detachDialogVisible: false,
+    batchDeleteDialogVisible: false,
     deleteConfirmButton: { content: '永久删除', theme: 'danger' }
   },
 
@@ -137,6 +141,7 @@ Page({
           loading: false,
           loadFailed: false,
           ...snapshot,
+          selectedRootIsVirtual: snapshot.selectedRootId === UNASSIGNED_ROOT_ID,
           groupTabs,
           tabsVisible: true,
           keyword: nextKeyword,
@@ -212,7 +217,8 @@ Page({
       selectedChildIds: [],
       targetPickerValue: [],
       targetPickerVisible: false,
-      promoteDialogVisible: false
+      detachDialogVisible: false,
+      batchDeleteDialogVisible: false
     });
     this.applyProjection(value);
   },
@@ -291,7 +297,8 @@ Page({
       selectedChildIds: [],
       targetPickerValue: [],
       targetPickerVisible: false,
-      promoteDialogVisible: false
+      detachDialogVisible: false,
+      batchDeleteDialogVisible: false
     });
   },
   onBatchSelectionChange(
@@ -309,7 +316,7 @@ Page({
       return;
     }
     const targetRootOptions = this.data.roots
-      .filter((root) => root.id !== this.data.selectedRootId)
+      .filter((root) => root.id !== this.data.selectedRootId && root.id !== UNASSIGNED_ROOT_ID)
       .map((root) => ({ label: root.name, value: root.id }));
     if (targetRootOptions.length === 0) {
       void wx.showToast({ title: '没有其他一级分类', icon: 'none' });
@@ -333,22 +340,22 @@ Page({
   closeTargetPicker() {
     if (!this.data.batchSubmitting) this.setData({ targetPickerVisible: false });
   },
-  openPromoteDialog() {
+  openDetachDialog() {
     if (this.data.selectedChildIds.length === 0) {
       void wx.showToast({ title: '请先选择二级分类', icon: 'none' });
       return;
     }
-    this.setData({ promoteDialogVisible: true });
+    this.setData({ detachDialogVisible: true });
   },
-  closePromoteDialog() {
-    if (!this.data.batchSubmitting) this.setData({ promoteDialogVisible: false });
+  closeDetachDialog() {
+    if (!this.data.batchSubmitting) this.setData({ detachDialogVisible: false });
   },
-  confirmPromoteSelectedCategories() {
-    this.setData({ promoteDialogVisible: false, targetPickerValue: [] });
-    void this.submitBatchReparent();
+  async confirmDetachSelectedCategories() {
+    this.setData({ detachDialogVisible: false, targetPickerValue: [] });
+    await this.submitBatchReparent('');
   },
 
-  async submitBatchReparent() {
+  async submitBatchReparent(explicitParentId?: string) {
     if (this.data.batchSubmitting || this.data.selectedChildIds.length === 0) return;
     const selected = this.data.selectedChildIds
       .map((id) => this.data.allCategories.find((category) => category.id === id))
@@ -360,14 +367,19 @@ Page({
     this.setData({ batchSubmitting: true });
     try {
       const result = await callApi<
-        { categories: Array<{ id: string; expectedVersion: number }>; parentId: string },
+        {
+          categories: Array<{ id: string; expectedVersion: number }>;
+          parentId: string;
+          level: 2;
+        },
         Category[]
       >('categories.reparentMany', {
         categories: selected.map((category) => ({
           id: category.id,
           expectedVersion: category.version
         })),
-        parentId: this.data.targetPickerValue[0] ?? ''
+        parentId: explicitParentId ?? this.data.targetPickerValue[0] ?? '',
+        level: 2
       });
       if (!result.ok) {
         showApiError(result.error);
@@ -380,6 +392,47 @@ Page({
         targetPickerValue: [],
         targetPickerVisible: false
       });
+    } finally {
+      this.setData({ batchSubmitting: false });
+    }
+  },
+
+  openBatchDeleteDialog() {
+    if (this.data.selectedChildIds.length === 0) {
+      void wx.showToast({ title: '请先选择二级分类', icon: 'none' });
+      return;
+    }
+    this.setData({ batchDeleteDialogVisible: true });
+  },
+  closeBatchDeleteDialog() {
+    if (!this.data.batchSubmitting) this.setData({ batchDeleteDialogVisible: false });
+  },
+  async confirmBatchDeleteCategories() {
+    if (this.data.batchSubmitting || this.data.selectedChildIds.length === 0) return;
+    const selected = this.data.selectedChildIds
+      .map((id) => this.data.allCategories.find((category) => category.id === id))
+      .filter((category): category is Category => Boolean(category));
+    if (selected.length !== this.data.selectedChildIds.length) {
+      void wx.showToast({ title: '分类数据已变化，请刷新', icon: 'none' });
+      return;
+    }
+    this.setData({ batchDeleteDialogVisible: false, batchSubmitting: true });
+    try {
+      const result = await callApi<
+        { categories: Array<{ id: string; expectedVersion: number }> },
+        { ids: string[] }
+      >('categories.deleteMany', {
+        categories: selected.map((category) => ({
+          id: category.id,
+          expectedVersion: category.version
+        }))
+      });
+      if (!result.ok) {
+        showApiError(result.error);
+        return;
+      }
+      await this.load(false);
+      this.setData({ batchMode: false, selectedChildIds: [] });
     } finally {
       this.setData({ batchSubmitting: false });
     }
@@ -412,7 +465,8 @@ Page({
     this.setData({
       editorVisible: true,
       editorLevel: 'child',
-      editorParentId: this.data.selectedRootId,
+      editorParentId:
+        this.data.selectedRootId === UNASSIGNED_ROOT_ID ? '' : this.data.selectedRootId,
       editingId: '',
       name: '',
       sortOrder: '0',
@@ -428,7 +482,7 @@ Page({
       setCustomTabBarHidden(this, true);
       this.setData({
         editorVisible: true,
-        editorLevel: category.parentId ? 'child' : 'root',
+        editorLevel: isChildCategory(category) ? 'child' : 'root',
         editorParentId: category.parentId ?? '',
         editingId: category.id,
         name: category.name,
@@ -462,6 +516,7 @@ Page({
       name: this.data.name.trim(),
       sortOrder: Number(this.data.sortOrder) || 0,
       expectedVersion: this.data.expectedVersion,
+      level: this.data.editorLevel === 'child' ? 2 : 1,
       ...(parentId ? { parentId } : {})
     });
     this.setData({ saving: false });
@@ -483,8 +538,8 @@ Page({
     this.setCategoryConfirming(id, true);
     try {
       const modal = await wx.showModal({
-        title: `停用${category.parentId ? '二级' : '一级'}分类？`,
-        content: category.parentId
+        title: `停用${isChildCategory(category) ? '二级' : '一级'}分类？`,
+        content: isChildCategory(category)
           ? '历史物品与库存仍会保留，工作台将隐藏该分类。'
           : '该分类下的二级分类和物品会从工作台隐藏，历史数据仍会保留。',
         confirmText: '停用',
@@ -518,8 +573,8 @@ Page({
     this.setData({
       deleteDialogVisible: true,
       pendingDeleteId: id,
-      deleteDialogTitle: `永久删除${category.parentId ? '二级' : '一级'}分类？`,
-      deleteDialogContent: category.parentId
+      deleteDialogTitle: `永久删除${isChildCategory(category) ? '二级' : '一级'}分类？`,
+      deleteDialogContent: isChildCategory(category)
         ? '仅没有任何关联物品时可以删除，此操作无法恢复。'
         : '仅没有任何二级分类时可以删除，此操作无法恢复。'
     });

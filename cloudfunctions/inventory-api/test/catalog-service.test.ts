@@ -214,6 +214,73 @@ describe('分类层级', () => {
     expect(repository.transactionRegistrySaves).toBe(1);
   });
 
+  it('二级分类可保留为无一级归属且不改变层级', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '设备', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '终端', parentId: root.id, sortOrder: 0 });
+    const item = await service.saveItem({
+      name: '测试终端',
+      categoryId: child.id,
+      trackingMode: 'quantity',
+      unit: '台',
+      imageFileIds: [],
+      note: ''
+    });
+
+    const [detached] = await service.reparentCategories({
+      categories: [{ id: child.id, expectedVersion: child.version }],
+      parentId: '',
+      level: 2
+    });
+
+    expect(detached).toMatchObject({ id: child.id, level: 2 });
+    expect(detached?.parentId).toBeUndefined();
+    expect(repository.items.get(item.id)?.categoryId).toBe(child.id);
+    await expect(
+      service.saveItem({
+        id: item.id,
+        name: item.name,
+        categoryId: child.id,
+        trackingMode: item.trackingMode,
+        unit: item.unit,
+        imageFileIds: [],
+        note: '',
+        expectedVersion: item.version
+      })
+    ).resolves.toMatchObject({ categoryId: child.id });
+  });
+
+  it('批量删除空二级分类并拒绝仍有关联物品的选择', async () => {
+    const service = new CatalogService(new MemoryRepository());
+    const root = await service.saveCategory({ name: '设备', sortOrder: 0 });
+    const empty = await service.saveCategory({ name: '空分类', parentId: root.id, sortOrder: 0 });
+    const occupied = await service.saveCategory({
+      name: '有物品分类',
+      parentId: root.id,
+      sortOrder: 1
+    });
+    await service.saveItem({
+      name: '物品',
+      categoryId: occupied.id,
+      trackingMode: 'quantity',
+      unit: '件',
+      imageFileIds: [],
+      note: ''
+    });
+
+    await expect(
+      service.deleteCategories({
+        categories: [{ id: occupied.id, expectedVersion: occupied.version }]
+      })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+    await expect(
+      service.deleteCategories({
+        categories: [{ id: empty.id, expectedVersion: empty.version }]
+      })
+    ).resolves.toEqual({ ids: [empty.id] });
+  });
+
   it('分类编辑与恢复的版本、父级、重名及保存均走事务句柄', async () => {
     const repository = new MemoryRepository();
     const service = new CatalogService(repository);
@@ -912,7 +979,8 @@ describe('二级分类批量归属', () => {
           { id: first.id, expectedVersion: first.version },
           { id: second.id, expectedVersion: second.version }
         ],
-        parentId: target.id
+        parentId: target.id,
+        level: 2
       })
     ).resolves.toEqual([
       expect.objectContaining({ id: first.id, parentId: target.id }),
@@ -921,41 +989,18 @@ describe('二级分类批量归属', () => {
     await expect(repository.getItem(item.id)).resolves.toMatchObject({ categoryId: first.id });
   });
 
-  it('提升时含物品或目标重名会整批回滚', async () => {
+  it('移动到目标一级分类时重名会整批回滚', async () => {
     const repository = new MemoryRepository();
     const service = new CatalogService(repository);
     const source = await service.saveCategory({ name: '原分类', sortOrder: 0 });
     const target = await service.saveCategory({ name: '目标分类', sortOrder: 1 });
     const empty = await service.saveCategory({ name: '工具', parentId: source.id, sortOrder: 0 });
-    const used = await service.saveCategory({ name: '耗材', parentId: source.id, sortOrder: 1 });
-    await service.saveItem({
-      name: '扎带',
-      categoryId: used.id,
-      trackingMode: 'quantity',
-      unit: '包',
-      imageFileIds: [],
-      note: ''
-    });
-
-    await expect(
-      service.reparentCategories({
-        categories: [
-          { id: empty.id, expectedVersion: empty.version },
-          { id: used.id, expectedVersion: used.version }
-        ],
-        parentId: ''
-      })
-    ).rejects.toMatchObject({
-      code: 'STATE_CONFLICT',
-      message: '含物品的二级分类不能提升为一级分类'
-    });
-    await expect(repository.getCategory(empty.id)).resolves.toMatchObject({ parentId: source.id });
-
     await service.saveCategory({ name: '工具', parentId: target.id, sortOrder: 0 });
     await expect(
       service.reparentCategories({
         categories: [{ id: empty.id, expectedVersion: empty.version }],
-        parentId: target.id
+        parentId: target.id,
+        level: 2
       })
     ).rejects.toMatchObject({ code: 'STATE_CONFLICT', message: '目标层级已存在同名分类' });
     await expect(repository.getCategory(empty.id)).resolves.toMatchObject({ parentId: source.id });

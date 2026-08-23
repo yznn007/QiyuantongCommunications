@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Item } from '../miniprogram/models/api';
-import { buildCategoryGroups, rootCategories } from '../miniprogram/utils/category-tree';
+import {
+  buildCategoryGroups,
+  rootCategories,
+  UNASSIGNED_ROOT_ID
+} from '../miniprogram/utils/category-tree';
 
 const category = (
   overrides: Pick<Category, 'id' | 'name'> & Partial<Omit<Category, 'id' | 'name'>>
@@ -90,6 +94,16 @@ describe('分类树投影', () => {
     expect(
       buildCategoryGroups('root', categories, items, '690123')[0]?.items.map((value) => value.id)
     ).toEqual(['barcode-match']);
+  });
+
+  it('显式二级分类可在未归属虚拟入口下保留物品', () => {
+    const categories = [category({ id: 'loose', name: '待整理', level: 2 })];
+    const items = [item({ id: 'loose-item', name: '待整理物品', categoryId: 'loose' })];
+
+    expect(rootCategories(categories).map((value) => value.id)).toEqual([UNASSIGNED_ROOT_ID]);
+    expect(buildCategoryGroups(UNASSIGNED_ROOT_ID, categories, items)).toMatchObject([
+      { id: 'loose', name: '待整理', items: [{ id: 'loose-item' }] }
+    ]);
   });
 
   it('默认隐藏停用一级分类整棵树，管理视图可保留停用内容', () => {

@@ -22,6 +22,7 @@ const router = createRouter(
     'categories.save': (payload) => catalog.saveCategory(payload),
     'categories.toggle': (payload) => catalog.toggleCategory(payload),
     'categories.delete': (payload) => catalog.deleteCategory(payload),
+    'categories.deleteMany': (payload) => catalog.deleteCategories(payload),
     'categories.reparentMany': (payload) => catalog.reparentCategories(payload),
     'items.list': (payload) => query.listItems(payload),
     'items.get': (payload) => query.getItemDetail(payload),

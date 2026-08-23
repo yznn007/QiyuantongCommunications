@@ -59,6 +59,7 @@
           <view class="selected-root-line">
             <view class="selected-root-name">{{selectedRootName}}</view>
             <t-popover
+              wx:if="{{!selectedRootIsVirtual}}"
               visible="{{rootMenuVisible}}"
               placement="bottom-right"
               theme="light"
@@ -73,6 +74,16 @@
                 <t-button size="small" theme="danger" variant="text" icon="delete" data-id="{{selectedRootId}}" bind:tap="openDeleteDialog">永久删除</t-button>
               </view>
             </t-popover>
+            <t-button
+              wx:else
+              size="small"
+              shape="circle"
+              variant="text"
+              icon="view-list"
+              aria-label="批量管理二级分类"
+              disabled="{{selectableChildCount === 0}}"
+              bind:tap="enterBatchMode"
+            />
           </view>
           <view class="selected-root-meta">{{visibleItemCount}} 件匹配物品</view>
         </view>
@@ -217,10 +228,12 @@
   </view>
 
   <view wx:if="{{batchMode}}" class="batch-action-bar">
-    <text>已选 {{selectedChildIds.length}} 项</text>
-    <t-button size="small" variant="outline" bind:tap="cancelBatchMode">取消</t-button>
-    <t-button size="small" variant="outline" bind:tap="openPromoteDialog">提升为一级</t-button>
-    <t-button size="small" theme="primary" bind:tap="openTargetPicker">移动到一级分类</t-button>
+    <view class="batch-status"><text>已选 {{selectedChildIds.length}} 项</text><t-button size="small" variant="text" bind:tap="cancelBatchMode">取消</t-button></view>
+    <view class="batch-actions">
+      <t-button size="small" variant="outline" bind:tap="openTargetPicker">移动到一级分类</t-button>
+      <t-button size="small" variant="outline" bind:tap="openDetachDialog">保留为无一级归属</t-button>
+      <t-button size="small" theme="danger" bind:tap="openBatchDeleteDialog">直接删除</t-button>
+    </view>
   </view>
 
   <t-picker
@@ -245,14 +258,24 @@
     bind:cancel="closeDeleteDialog"
   />
   <t-dialog
-    visible="{{promoteDialogVisible}}"
-    title="提升为一级分类？"
-    content="只有没有任何关联物品的二级分类可以提升；任一项不符合条件时整批不生效。"
-    confirm-btn="确认提升"
+    visible="{{detachDialogVisible}}"
+    title="保留为无一级归属？"
+    content="所选分类仍保持为二级分类，分类内物品和库存不会变化。"
+    confirm-btn="确认保留"
     cancel-btn="取消"
     close-on-overlay-click="{{false}}"
-    bind:confirm="confirmPromoteSelectedCategories"
-    bind:cancel="closePromoteDialog"
+    bind:confirm="confirmDetachSelectedCategories"
+    bind:cancel="closeDetachDialog"
+  />
+  <t-dialog
+    visible="{{batchDeleteDialogVisible}}"
+    title="直接删除所选分类？"
+    content="仅空的二级分类可以删除；只要有一项仍包含物品，整批操作都不会生效。此操作无法恢复。"
+    confirm-btn="{{deleteConfirmButton}}"
+    cancel-btn="取消"
+    close-on-overlay-click="{{false}}"
+    bind:confirm="confirmBatchDeleteCategories"
+    bind:cancel="closeBatchDeleteDialog"
   />
 
   <view

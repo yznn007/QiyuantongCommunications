@@ -1,3 +1,4 @@
+import { isChildCategory, isRootCategory } from '../domain/category-level';
 import { normalizeCode, parseInternalQr } from '../domain/codes';
 import { DomainError } from '../domain/errors';
 import { asRecord, booleanValue, optionalString, requiredString } from '../domain/validation';
@@ -21,7 +22,7 @@ export class QueryService {
     const categoryById = new Map(categories.map((category) => [category.id, category]));
     const childIds = new Set(
       categories
-        .filter((category) => category.parentId === categoryId)
+        .filter((category) => isChildCategory(category) && category.parentId === categoryId)
         .map((category) => category.id)
     );
     const instanceCount = new Map<string, number>();
@@ -38,7 +39,9 @@ export class QueryService {
         const category = categoryById.get(item.categoryId);
         return (
           category?.enabled === true &&
-          (!category.parentId || categoryById.get(category.parentId)?.enabled === true)
+          (isRootCategory(category) ||
+            !category.parentId ||
+            categoryById.get(category.parentId)?.enabled === true)
         );
       })
       .filter((item) => {

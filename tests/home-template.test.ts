@@ -13,9 +13,11 @@ describe('紧凑主页品牌区', () => {
     expect(template.match(/class="masthead-title"/g)).toHaveLength(1);
   });
 
-  it('压缩品牌区、Logo 和扫码按钮', () => {
+  it('压缩品牌区并只保留常用操作中的一个扫码入口', () => {
     expect(style).toMatch(/\.compact-masthead\s*\{[^}]*min-height:\s*168rpx/s);
     expect(style).toMatch(/\.masthead-logo\s*\{[^}]*width:\s*72rpx/s);
-    expect(style).toMatch(/\.scan-button\s*\{[^}]*width:\s*68rpx/s);
+    expect(template).not.toContain('class="scan-button"');
+    expect(style).not.toContain('.scan-button');
+    expect(template.match(/bind:tap="scan"/g)).toHaveLength(1);
   });
 });

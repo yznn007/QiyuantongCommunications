@@ -1,4 +1,5 @@
 import type { Category, Item } from '../models/api';
+import { isChildCategory, isRootCategory } from './category-level';
 
 export interface CategoryGroup {
   id: string;
@@ -9,6 +10,8 @@ export interface CategoryGroup {
 
 const LEGACY_GROUP_ID = '__legacy__';
 const LEGACY_GROUP_NAME = '未分组物品';
+export const UNASSIGNED_ROOT_ID = '__unassigned__';
+export const UNASSIGNED_ROOT_NAME = '未归属';
 
 function stableSort<T extends { sortOrder: number; name: string }>(values: T[]): T[] {
   return values
@@ -46,9 +49,29 @@ function visibleItems(
 }
 
 export function rootCategories(categories: Category[], includeDisabled = false): Category[] {
-  return stableSort(
-    categories.filter((category) => !category.parentId && (includeDisabled || category.enabled))
+  const roots = stableSort(
+    categories.filter(
+      (category) => isRootCategory(category) && (includeDisabled || category.enabled)
+    )
   );
+  const hasUnassignedChildren = categories.some(
+    (category) =>
+      isChildCategory(category) && !category.parentId && (includeDisabled || category.enabled)
+  );
+  if (!hasUnassignedChildren) return roots;
+  return [
+    ...roots,
+    {
+      id: UNASSIGNED_ROOT_ID,
+      name: UNASSIGNED_ROOT_NAME,
+      level: 1,
+      sortOrder: Number.MAX_SAFE_INTEGER,
+      enabled: true,
+      version: 0,
+      createdAt: '',
+      updatedAt: ''
+    }
+  ];
 }
 
 export function buildCategoryGroups(
@@ -58,11 +81,12 @@ export function buildCategoryGroups(
   keyword = '',
   includeDisabled = false
 ): CategoryGroup[] {
-  const root = categories.find((category) => category.id === rootId);
-  if (!root || (!includeDisabled && !root.enabled)) return [];
+  const unassigned = rootId === UNASSIGNED_ROOT_ID;
+  const root = categories.find((category) => category.id === rootId && isRootCategory(category));
+  if (!unassigned && (!root || (!includeDisabled && !root.enabled))) return [];
 
   const groups: CategoryGroup[] = [];
-  const legacyItems = visibleItems(items, rootId, keyword, includeDisabled);
+  const legacyItems = unassigned ? [] : visibleItems(items, rootId, keyword, includeDisabled);
   if (legacyItems.length > 0) {
     groups.push({
       id: LEGACY_GROUP_ID,
@@ -74,7 +98,10 @@ export function buildCategoryGroups(
 
   const children = stableSort(
     categories.filter(
-      (category) => category.parentId === rootId && (includeDisabled || category.enabled)
+      (category) =>
+        isChildCategory(category) &&
+        (unassigned ? !category.parentId : category.parentId === rootId) &&
+        (includeDisabled || category.enabled)
     )
   );
   groups.push(

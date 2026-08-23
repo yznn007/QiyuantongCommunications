@@ -127,6 +127,18 @@ describe('分类工作台状态', () => {
     expect(selection.categoryId).toBe('network-parts');
   });
 
+  it('物品分类选项包含无一级归属的二级分类', () => {
+    const selection = buildItemCategorySelection(
+      [category({ id: 'loose', name: '待整理', level: 2 })],
+      'loose'
+    );
+
+    expect(selection.categories).toMatchObject([
+      { id: 'loose', level: 2, pathName: '未归属 / 待整理' }
+    ]);
+    expect(selection.categoryId).toBe('loose');
+  });
+
   it('把快捷加减库存映射为单件入库或出库请求', () => {
     const available = item({ id: 'cable', name: '网线', categoryId: 'child', version: 7 });
 

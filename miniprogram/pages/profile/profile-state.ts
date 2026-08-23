@@ -1,4 +1,5 @@
 import type { ApiResult, BootstrapData, Category, Item } from '../../models/api';
+import { isChildCategory, isRootCategory } from '../../utils/category-level';
 
 export interface ProfileLoadState {
   access: BootstrapData | null;
@@ -16,9 +17,9 @@ export function splitDisabledContent(
   items: Item[]
 ): Omit<ProfileLoadState, 'access'> {
   return {
-    disabledRoots: categories.filter((category) => !category.parentId && !category.enabled),
+    disabledRoots: categories.filter((category) => isRootCategory(category) && !category.enabled),
     disabledChildren: categories.filter(
-      (category) => Boolean(category.parentId) && !category.enabled
+      (category) => isChildCategory(category) && !category.enabled
     ),
     disabledItems: items.filter((item) => !item.enabled)
   };

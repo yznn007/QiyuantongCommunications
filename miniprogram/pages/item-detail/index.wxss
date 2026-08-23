@@ -2,90 +2,93 @@
   padding-top: 20rpx;
 }
 
-.identity-card {
-  padding: var(--qyt-card-padding);
-  border-radius: var(--qyt-card-radius);
-  background: var(--qyt-brand-deep);
-  color: #fff;
-}
-
-.identity-card.disabled {
-  filter: grayscale(0.6);
-}
-
-.identity-top {
+.detail-visual {
   display: flex;
-  align-items: flex-start;
+  width: 100%;
+  min-height: 360rpx;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface-muted);
+}
+
+.detail-cover {
+  width: 100%;
+  height: 420rpx;
+}
+
+.detail-icon-placeholder {
+  display: flex;
+  width: 196rpx;
+  height: 196rpx;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: 40rpx;
+  background: var(--qyt-surface);
+}
+
+.detail-name,
+.quantity-panel {
+  display: flex;
+  margin-top: 20rpx;
+  padding: var(--qyt-card-padding);
+  align-items: center;
+  justify-content: space-between;
   gap: 20rpx;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
 }
 
-.identity-kicker {
-  color: #9dd9ff;
-  font-size: var(--qyt-small-size);
+.detail-name-copy {
+  min-width: 0;
+  flex: 1;
 }
 
-.identity-name {
-  margin-top: 12rpx;
+.detail-title {
+  overflow: hidden;
+  color: var(--qyt-text);
   font-size: var(--qyt-title-size);
   font-weight: 720;
-}
-
-.identity-code {
-  margin-top: 12rpx;
-  color: rgb(255 255 255 / 66%);
-  font-family: Menlo, monospace;
-  font-size: var(--qyt-small-size);
-}
-
-.inventory-number {
-  display: flex;
-  min-width: 120rpx;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.inventory-number text {
-  font-family:
-    DIN Alternate,
-    sans-serif;
-  font-size: var(--qyt-number-xl);
-  font-weight: 700;
-}
-
-.inventory-number small {
-  color: #9dd9ff;
-  font-size: var(--qyt-small-size);
-}
-
-.status-line {
-  display: flex;
-  margin-top: 30rpx;
-  align-items: center;
-  gap: 16rpx;
-  color: rgb(255 255 255 / 72%);
-  font-size: var(--qyt-small-size);
-}
-
-.photo-strip {
-  margin-top: 20rpx;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.photo-strip image {
-  width: 190rpx;
-  height: 146rpx;
-  margin-right: 14rpx;
-  border-radius: 18rpx;
+.detail-category,
+.quantity-unit {
+  margin-top: 8rpx;
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
 }
 
-.action-row {
+.panel-label {
+  color: var(--qyt-text);
+  font-size: var(--qyt-section-size);
+  font-weight: 670;
+}
+
+.serialized-count {
   display: flex;
-  margin-top: 22rpx;
-  gap: 12rpx;
+  align-items: baseline;
+  gap: 8rpx;
 }
 
-.action-row t-button {
-  flex: 1;
+.serialized-count strong {
+  color: var(--qyt-brand);
+  font-size: var(--qyt-number-xl);
+}
+
+.serialized-count text {
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+}
+
+.quantity-panel + t-button {
+  display: block;
+  margin-top: 16rpx;
 }
 
 .qr-ticket {
@@ -93,7 +96,7 @@
   padding: var(--qyt-card-padding);
   align-items: center;
   gap: 24rpx;
-  border: 2rpx dashed #9eb7d8;
+  border: 2rpx dashed var(--qyt-border);
   border-radius: var(--qyt-card-radius);
   background: var(--qyt-surface);
 }
@@ -104,6 +107,7 @@
 }
 
 .qr-copy > view {
+  color: var(--qyt-text);
   font-size: var(--qyt-section-size);
   font-weight: 650;
 }
@@ -122,6 +126,21 @@
   margin-top: 12rpx;
   color: var(--qyt-muted);
   font-size: var(--qyt-small-size);
+}
+
+.identification-list {
+  display: block;
+  margin-top: 16rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: var(--qyt-card-radius);
+}
+
+.intro-card {
+  min-height: 112rpx;
+  color: var(--qyt-text);
+  font-size: var(--qyt-body-size);
+  line-height: 1.65;
 }
 
 .empty-inline {
@@ -147,7 +166,7 @@
   width: 16rpx;
   height: 16rpx;
   border-radius: 50%;
-  background: #a5afbd;
+  background: var(--qyt-muted);
 }
 
 .device-dot.in-stock {
@@ -156,6 +175,7 @@
 }
 
 .device-code {
+  color: var(--qyt-text);
   font-family: Menlo, monospace;
   font-size: var(--qyt-small-size);
   font-weight: 600;
@@ -213,18 +233,16 @@
   background: var(--qyt-warning);
 }
 
-.movement-mark.adjustment {
-  background: var(--qyt-accent);
-}
-
 .movement-head {
   display: flex;
   justify-content: space-between;
+  color: var(--qyt-text);
   font-size: var(--qyt-body-size);
   font-weight: 650;
 }
 
-.movement-head small {
+.movement-head small,
+.movement-copy {
   color: var(--qyt-muted);
   font-size: var(--qyt-small-size);
   font-weight: 400;
@@ -232,26 +250,6 @@
 
 .movement-copy {
   margin-top: 7rpx;
-  color: var(--qyt-muted);
-  font-size: var(--qyt-small-size);
-}
-
-.info-card > view {
-  display: flex;
-  padding: 14rpx 0;
-  gap: 30rpx;
-}
-
-.info-card text {
-  width: 140rpx;
-  color: var(--qyt-muted);
-  font-size: var(--qyt-body-size);
-}
-
-.info-card strong {
-  flex: 1;
-  font-size: var(--qyt-body-size);
-  font-weight: 500;
 }
 
 .manage-row {

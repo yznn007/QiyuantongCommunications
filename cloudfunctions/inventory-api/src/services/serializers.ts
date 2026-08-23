@@ -1,5 +1,6 @@
 import type { Category, Item, ItemInstance, StockMovement } from '../domain/types';
 import { DEFAULT_ITEM_ICON_NAME, isItemIconName } from '../domain/item-icons';
+import { categoryLevel } from '../domain/category-level';
 
 export function serializeDate(value: Date): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
@@ -8,6 +9,7 @@ export function serializeDate(value: Date): string {
 export function serializeCategory(category: Category) {
   return {
     ...category,
+    level: categoryLevel(category),
     createdAt: serializeDate(category.createdAt),
     updatedAt: serializeDate(category.updatedAt)
   };

@@ -58,8 +58,11 @@ describe('分类工作台模板', () => {
     expect(template).toContain('bind:tap="openDeleteDialog"');
     expect(template).toContain('<t-checkbox-group');
     expect(template).toContain('bind:tap="openTargetPicker"');
-    expect(template).toContain('bind:tap="openPromoteDialog"');
-    expect(template.match(/<t-dialog/g)).toHaveLength(2);
+    expect(template).toContain('bind:tap="openDetachDialog"');
+    expect(template).toContain('bind:tap="openBatchDeleteDialog"');
+    expect(template).toContain('保留为无一级归属');
+    expect(template).toContain('直接删除');
+    expect(template.match(/<t-dialog/g)).toHaveLength(3);
   });
 
   it('物品列表与三列宫格使用对应的 TDesign 原生结构', () => {
@@ -72,6 +75,8 @@ describe('分类工作台模板', () => {
     expect(template).toContain('name="{{stockItem.iconName || \'layers\'}}"');
     expect(template).toContain('text="{{stockItem.name}}"');
     expect(template.match(/wx:for="{{group\.items}}"/g)).toHaveLength(2);
+    expect(style).toContain('--td-segmented-bg-color: var(--qyt-surface-muted)');
+    expect(style).toContain('--td-segmented-item-active-bg: var(--qyt-brand)');
   });
 
   it('一级分类摘要与视图切换位于同一行，管理操作收进 Popover', () => {

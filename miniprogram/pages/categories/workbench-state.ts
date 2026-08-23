@@ -1,5 +1,11 @@
 import type { Category, Item } from '../../models/api';
-import { buildCategoryGroups, rootCategories, type CategoryGroup } from '../../utils/category-tree';
+import {
+  buildCategoryGroups,
+  rootCategories,
+  UNASSIGNED_ROOT_NAME,
+  type CategoryGroup
+} from '../../utils/category-tree';
+import { isChildCategory, isRootCategory } from '../../utils/category-level';
 
 export interface CategoryWorkbenchProjection {
   roots: Category[];
@@ -124,29 +130,29 @@ export function buildItemCategorySelection(
   const current = allCategories.find((category) => category.id === currentCategoryId);
   const enabledRootIds = new Set(
     allCategories
-      .filter((category) => !category.parentId && category.enabled)
+      .filter((category) => isRootCategory(category) && category.enabled)
       .map((category) => category.id)
   );
   const rootNames = new Map(
     allCategories
-      .filter((category) => !category.parentId)
+      .filter((category) => isRootCategory(category))
       .map((category) => [category.id, category.name])
   );
   const categories = allCategories
     .filter(
       (category) =>
-        Boolean(category.parentId) &&
-        enabledRootIds.has(category.parentId ?? '') &&
+        isChildCategory(category) &&
+        (!category.parentId || enabledRootIds.has(category.parentId)) &&
         category.enabled
     )
     .map((category) => ({
       ...category,
-      pathName: `${rootNames.get(category.parentId ?? '') ?? ''} / ${category.name}`
+      pathName: `${category.parentId ? (rootNames.get(category.parentId) ?? '') : UNASSIGNED_ROOT_NAME} / ${category.name}`
     }))
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
   if (currentCategoryId) {
     const currentIndex = categories.findIndex((category) => category.id === current?.id);
-    if (!current?.parentId || currentIndex < 0) {
+    if (!current || !isChildCategory(current) || currentIndex < 0) {
       return { categories, categoryId: '', categoryIndex: -1 };
     }
     return {

@@ -8,6 +8,14 @@
   background: var(--qyt-surface);
 }
 
+.item-view-switch {
+  --td-segmented-bg-color: var(--qyt-surface-muted);
+  --td-segmented-item-active-bg: var(--qyt-brand);
+  --td-segmented-item-active-color: #fff;
+  --td-segmented-item-color: var(--qyt-text);
+  flex: none;
+}
+
 .search-shell {
   padding: 0 22rpx 18rpx;
   border-bottom: 1rpx solid var(--qyt-border);
@@ -196,10 +204,6 @@
   min-width: 0;
   align-items: center;
   gap: 2rpx;
-}
-
-.item-view-switch {
-  flex: none;
 }
 
 .root-menu-actions {
@@ -411,7 +415,7 @@
   z-index: 110;
   display: flex;
   padding: 14rpx 18rpx;
-  align-items: center;
+  flex-direction: column;
   gap: 10rpx;
   border: 1rpx solid var(--qyt-border);
   border-radius: var(--qyt-card-radius);
@@ -419,10 +423,22 @@
   box-shadow: 0 12rpx 36rpx rgb(25 39 59 / 14%);
 }
 
-.batch-action-bar > text {
-  min-width: 104rpx;
+.batch-status {
+  display: flex;
+  min-height: 52rpx;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.batch-status > text {
   color: var(--qyt-muted);
   font-size: var(--qyt-small-size);
+}
+
+.batch-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 0.8fr;
+  gap: 10rpx;
 }
 
 .editor-mask {

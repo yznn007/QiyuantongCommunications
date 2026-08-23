@@ -104,18 +104,6 @@
   font-weight: 720;
 }
 
-.scan-button {
-  display: flex;
-  width: 68rpx;
-  height: 68rpx;
-  margin-left: auto;
-  align-items: center;
-  justify-content: center;
-  border: 1rpx solid rgb(255 255 255 / 28%);
-  border-radius: 20rpx;
-  background: rgb(255 255 255 / 12%);
-}
-
 .stock-board {
   display: grid;
   margin-top: -2rpx;

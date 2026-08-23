@@ -6,6 +6,9 @@
     "t-tag": "tdesign-miniprogram/tag/tag",
     "t-icon": "tdesign-miniprogram/icon/icon",
     "t-loading": "tdesign-miniprogram/loading/loading",
-    "t-qrcode": "tdesign-miniprogram/qrcode/qrcode"
+    "t-qrcode": "tdesign-miniprogram/qrcode/qrcode",
+    "t-stepper": "tdesign-miniprogram/stepper/stepper",
+    "t-cell": "tdesign-miniprogram/cell/cell",
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group"
   }
 }
