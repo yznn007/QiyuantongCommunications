@@ -1,4 +1,4 @@
-.home-page { padding: 0 28rpx 36rpx; }
+.home-page { padding: 0 28rpx calc(env(safe-area-inset-bottom) + 176rpx); }
 .loading-wrap { display: flex; min-height: 70vh; align-items: center; justify-content: center; }
 .brand-card { margin-top: 56rpx; padding: 64rpx 44rpx; border-radius: 36rpx; background: #fff; text-align: center; }
 .brand-card.denied { margin-top: 140rpx; }

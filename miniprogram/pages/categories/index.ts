@@ -10,6 +10,7 @@ import {
   setKeyedFlag
 } from './workbench-state';
 import type { CategoryGroup } from '../../utils/category-tree';
+import { syncCustomTabBar } from '../../utils/tab-bar';
 
 type EditorLevel = 'root' | 'child';
 type QuantityChangeResult = { item: Item };
@@ -42,6 +43,7 @@ Page({
   },
 
   onShow() {
+    syncCustomTabBar(this, '/pages/categories/index');
     void this.load();
   },
   onPullDownRefresh() {

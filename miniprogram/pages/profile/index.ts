@@ -2,6 +2,7 @@ import type { BootstrapData, Category, Item } from '../../models/api';
 import { APP_INFO } from '../../config/app-info';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { buildProfileLoadState, isCurrentProfileLoad } from './profile-state';
+import { syncCustomTabBar } from '../../utils/tab-bar';
 
 Page({
   loadEpoch: 0,
@@ -18,6 +19,7 @@ Page({
   },
 
   onShow() {
+    syncCustomTabBar(this, '/pages/profile/index');
     void this.load();
   },
 

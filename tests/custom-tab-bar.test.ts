@@ -6,6 +6,12 @@ import { syncCustomTabBar, type TabPath } from '../miniprogram/utils/tab-bar';
 const workspaceRoot = resolve(import.meta.dirname, '..');
 const componentConfigPath = resolve(workspaceRoot, 'miniprogram/custom-tab-bar/index.json');
 const templatePath = resolve(workspaceRoot, 'miniprogram/custom-tab-bar/index.wxml');
+const homePagePath = resolve(workspaceRoot, 'miniprogram/pages/index/index.ts');
+const categoryPagePath = resolve(workspaceRoot, 'miniprogram/pages/categories/index.ts');
+const profilePagePath = resolve(workspaceRoot, 'miniprogram/pages/profile/index.ts');
+const appStylePath = resolve(workspaceRoot, 'miniprogram/app.wxss');
+const homeStylePath = resolve(workspaceRoot, 'miniprogram/pages/index/index.wxss');
+const categoryStylePath = resolve(workspaceRoot, 'miniprogram/pages/categories/index.wxss');
 
 type ComponentContext = {
   data: { value: TabPath };
@@ -55,6 +61,26 @@ describe('TDesign 悬浮胶囊底部导航', () => {
 
     expect(() => syncCustomTabBar({}, '/pages/index/index')).not.toThrow();
     expect(() => syncCustomTabBar({ getTabBar: () => null }, '/pages/profile/index')).not.toThrow();
+  });
+
+  it('三个 Tab 页面在显示时同步各自的选中路径', () => {
+    const homeSource = readFileSync(homePagePath, 'utf8');
+    const categorySource = readFileSync(categoryPagePath, 'utf8');
+    const profileSource = readFileSync(profilePagePath, 'utf8');
+
+    expect(homeSource).toContain("syncCustomTabBar(this, '/pages/index/index')");
+    expect(categorySource).toContain("syncCustomTabBar(this, '/pages/categories/index')");
+    expect(profileSource).toContain("syncCustomTabBar(this, '/pages/profile/index')");
+  });
+
+  it('为悬浮导航和底部安全区保留足够空间', () => {
+    const appStyle = readFileSync(appStylePath, 'utf8');
+    const homeStyle = readFileSync(homeStylePath, 'utf8');
+    const categoryStyle = readFileSync(categoryStylePath, 'utf8');
+
+    expect(appStyle).toContain('height: calc(env(safe-area-inset-bottom) + 148rpx)');
+    expect(homeStyle).toContain('padding: 0 28rpx calc(env(safe-area-inset-bottom) + 176rpx)');
+    expect(categoryStyle).toContain('height: calc(env(safe-area-inset-bottom) + 148rpx)');
   });
 
   it('点击当前项不跳转，点击其他项只切换一次', async () => {

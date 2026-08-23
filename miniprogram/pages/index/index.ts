@@ -2,6 +2,7 @@ import type { BootstrapData, DashboardSummary, ScanTarget } from '../../models/a
 import { APP_INFO } from '../../config/app-info';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { scanInventoryCode } from '../../utils/scan';
+import { syncCustomTabBar } from '../../utils/tab-bar';
 
 Page({
   data: {
@@ -12,6 +13,7 @@ Page({
   },
 
   onShow() {
+    syncCustomTabBar(this, '/pages/index/index');
     void this.load();
   },
 

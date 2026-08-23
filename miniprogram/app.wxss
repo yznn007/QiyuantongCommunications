@@ -46,5 +46,5 @@ page {
 .required::after { margin-left: 4rpx; color: var(--qyt-danger); content: "*"; }
 
 .safe-bottom {
-  height: calc(env(safe-area-inset-bottom) + 24rpx);
+  height: calc(env(safe-area-inset-bottom) + 148rpx);
 }

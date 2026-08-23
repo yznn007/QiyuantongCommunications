@@ -233,7 +233,7 @@
 
 .sidebar-safe,
 .content-safe {
-  height: calc(env(safe-area-inset-bottom) + 28rpx);
+  height: calc(env(safe-area-inset-bottom) + 148rpx);
 }
 
 .group-scroll {
