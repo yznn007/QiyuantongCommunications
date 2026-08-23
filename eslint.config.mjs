@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', 'miniprogram/miniprogram_npm/**']
+    ignores: ['**/node_modules/**', '**/dist/**', '.worktrees/**', 'miniprogram/miniprogram_npm/**']
   },
   eslint.configs.recommended,
   ...tseslint.configs.strictTypeChecked.map((config) => ({
@@ -22,7 +22,7 @@ export default tseslint.config(
   {
     files: ['miniprogram/**/*.ts', 'tests/**/*.ts', 'vitest.config.mts'],
     languageOptions: {
-      parserOptions: { project: './tsconfig.json' },
+      parserOptions: { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname },
       globals: {
         ...globals.node,
         wx: 'readonly',
@@ -42,7 +42,10 @@ export default tseslint.config(
   {
     files: ['cloudfunctions/inventory-api/**/*.ts'],
     languageOptions: {
-      parserOptions: { project: './cloudfunctions/inventory-api/tsconfig.json' },
+      parserOptions: {
+        project: './cloudfunctions/inventory-api/tsconfig.json',
+        tsconfigRootDir: import.meta.dirname
+      },
       globals: globals.node
     },
     rules: {
