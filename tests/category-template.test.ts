@@ -18,6 +18,11 @@ describe('分类工作台模板', () => {
 
   it('注册并优先使用 TDesign 分类工作台组件', () => {
     expect(config.usingComponents).toMatchObject({
+      't-cell': 'tdesign-miniprogram/cell/cell',
+      't-cell-group': 'tdesign-miniprogram/cell-group/cell-group',
+      't-grid': 'tdesign-miniprogram/grid/grid',
+      't-grid-item': 'tdesign-miniprogram/grid-item/grid-item',
+      't-image': 'tdesign-miniprogram/image/image',
       't-side-bar': 'tdesign-miniprogram/side-bar/side-bar',
       't-side-bar-item': 'tdesign-miniprogram/side-bar-item/side-bar-item',
       't-tabs': 'tdesign-miniprogram/tabs/tabs',
@@ -34,9 +39,9 @@ describe('分类工作台模板', () => {
   it('使用可折叠一级侧栏、二级选项卡和滚动锚点', () => {
     expect(template).toContain('<t-side-bar');
     expect(template).toContain('bind:change="onRootCategoryClick"');
-    expect(template).toContain('value="__add_root__"');
+    expect(template).toContain('value="__add_root__" label="＋"');
     expect(template).toContain('<t-tabs');
-    expect(template).toContain('value="__add_child__"');
+    expect(template).toContain('value="__add_child__" label="＋"');
     expect(template.indexOf('<t-tabs')).toBeLessThan(template.indexOf('<scroll-view'));
     expect(template).toContain('scroll-into-view="{{scrollIntoView}}"');
     expect(template).toContain('id="category-group-{{group.id}}"');
@@ -52,13 +57,23 @@ describe('分类工作台模板', () => {
     expect(template.match(/<t-dialog/g)).toHaveLength(2);
   });
 
-  it('物品列表与双列宫格复用同一份数据循环', () => {
+  it('物品列表与双列宫格使用对应的 TDesign 原生结构', () => {
     expect(template).toContain('<t-segmented');
     expect(template).toContain('value="{{itemViewMode}}"');
     expect(template).toContain('bind:change="onItemViewChange"');
-    expect(template.match(/wx:for="{{group\.items}}"/g)).toHaveLength(1);
-    expect(style).toMatch(/\.item-stack\.grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,/s);
-    expect(style).not.toMatch(/grid-template-columns:\s*repeat\(3,/);
+    expect(template).toContain('<t-cell-group wx:if="{{itemViewMode === \'list\'}}"');
+    expect(template).toContain('<t-grid wx:else column="2"');
+    expect(template.match(/wx:for="{{group\.items}}"/g)).toHaveLength(2);
+  });
+
+  it('分类页只显示物品身份与库存，完整档案进入详情查看', () => {
+    expect(template).not.toContain('{{stockItem.internalCode}}');
+    expect(template).not.toContain('{{stockItem.barcode}}');
+    expect(template).not.toContain('editItem');
+    expect(template).not.toContain('removeItem');
+    expect(template).not.toContain('serializedStock');
+    expect(template).toContain('bind:click="openItem"');
+    expect(template).toContain('bind:tap="openItem"');
   });
 
   it('不覆盖 TDesign 组件内部结构样式', () => {

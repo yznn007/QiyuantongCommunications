@@ -1,5 +1,7 @@
 # 分类锚点双栏布局 Implementation Plan
 
+> **界面修订（2026-08-23）：** 物品展示的最终实现以同名设计文档 3.5 节为准：列表改用 TDesign Cell，宫格改用 TDesign Grid，两种模式只显示图片、名称和库存；本文后续保留的旧卡片代码仅是初版实施记录，不再作为当前界面验收依据。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 将分类页升级为 TDesign 两级锚点工作台，支持物品列表/宫格切换、安全永久删除、二级分类批量移动和空二级分类批量提升。

@@ -55,7 +55,6 @@ Page({
     itemViewOptions: ITEM_VIEW_OPTIONS,
     busyItems: {} as Record<string, boolean>,
     busyCategories: {} as Record<string, boolean>,
-    confirmingItems: {} as Record<string, boolean>,
     confirmingCategories: {} as Record<string, boolean>,
     editorVisible: false,
     editorLevel: 'root' as EditorLevel,
@@ -370,9 +369,6 @@ Page({
   setCategoryBusy(id: string, active: boolean) {
     this.setData({ busyCategories: setKeyedFlag(this.data.busyCategories, id, active) });
   },
-  setItemConfirming(id: string, active: boolean) {
-    this.setData({ confirmingItems: setKeyedFlag(this.data.confirmingItems, id, active) });
-  },
   setCategoryConfirming(id: string, active: boolean) {
     this.setData({
       confirmingCategories: setKeyedFlag(this.data.confirmingCategories, id, active)
@@ -554,46 +550,9 @@ Page({
       url: `/pages/item-detail/index?id=${String(event.currentTarget.dataset.id)}`
     });
   },
-  editItem(event: WechatMiniprogram.BaseEvent) {
-    void wx.navigateTo({
-      url: `/pages/item-form/index?id=${String(event.currentTarget.dataset.id)}`
-    });
-  },
-  async removeItem(event: WechatMiniprogram.BaseEvent) {
-    const id = String(event.currentTarget.dataset.id);
-    const item = this.data.allItems.find((value) => value.id === id);
-    if (!item || this.data.busyItems[id] || this.data.confirmingItems[id]) return;
-    this.setItemConfirming(id, true);
-    try {
-      const modal = await wx.showModal({
-        title: '停用物品？',
-        content: '历史库存和流水会保留，工作台将隐藏此物品。',
-        confirmText: '停用',
-        confirmColor: '#c9353e'
-      });
-      if (!modal.confirm) return;
-      this.setItemBusy(id, true);
-      try {
-        const result = await callApi<
-          { id: string; enabled: boolean; expectedVersion: number },
-          Item
-        >('items.toggle', { id, enabled: false, expectedVersion: item.version });
-        if (!result.ok) {
-          showApiError(result.error);
-          return;
-        }
-        this.applyItemResult(result.data);
-      } finally {
-        this.setItemBusy(id, false);
-      }
-    } finally {
-      this.setItemConfirming(id, false);
-    }
-  },
-
   async changeQuantity(event: WechatMiniprogram.BaseEvent) {
     const itemId = String(event.currentTarget.dataset.id);
-    if (this.data.busyItems[itemId] || this.data.confirmingItems[itemId]) return;
+    if (this.data.busyItems[itemId]) return;
     const mutation = buildQuantityMutation(
       this.data.allItems.find((item) => item.id === itemId),
       Number(event.currentTarget.dataset.delta)
@@ -614,16 +573,5 @@ Page({
     } finally {
       this.setItemBusy(itemId, false);
     }
-  },
-
-  serializedStock(event: WechatMiniprogram.BaseEvent) {
-    const itemId = String(event.currentTarget.dataset.id);
-    const type = String(event.currentTarget.dataset.type);
-    void wx.navigateTo({
-      url:
-        type === 'inbound'
-          ? `/pages/stock/index?itemId=${itemId}&type=inbound&create=1`
-          : `/pages/item-detail/index?id=${itemId}`
-    });
   }
 });

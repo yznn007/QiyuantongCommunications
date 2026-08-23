@@ -1,7 +1,6 @@
 <view class="page category-page">
   <view class="workbench-header">
     <view class="header-copy">
-      <view class="header-kicker">CATEGORY WORKBENCH</view>
       <view class="header-title">分类</view>
       <view class="header-desc">按二级分类管理物品，常用库存可直接加减。</view>
     </view>
@@ -55,7 +54,7 @@
           value="{{item.id}}"
           label="{{item.name}}"
         />
-        <t-side-bar-item value="__add_root__" label="一级分类" icon="add" />
+        <t-side-bar-item value="__add_root__" label="＋" />
       </t-side-bar>
       <view wx:if="{{!sidebarCollapsed}}" class="sidebar-safe" />
     </view>
@@ -74,10 +73,10 @@
             bind:change="onItemViewChange"
           />
           <view class="root-manage-actions">
-            <t-button size="small" variant="text" data-id="{{selectedRootId}}" bind:tap="editCategory">编辑</t-button>
-            <t-button size="small" variant="text" data-id="{{selectedRootId}}" bind:tap="disableCategory">停用</t-button>
-            <t-button size="small" theme="danger" variant="text" data-id="{{selectedRootId}}" bind:tap="openDeleteDialog">删除</t-button>
-            <t-button size="small" variant="outline" disabled="{{selectableChildCount === 0}}" bind:tap="enterBatchMode">批量</t-button>
+            <t-button size="small" shape="circle" variant="text" icon="edit" aria-label="编辑一级分类" data-id="{{selectedRootId}}" bind:tap="editCategory" />
+            <t-button size="small" shape="circle" variant="text" icon="poweroff" aria-label="停用一级分类" data-id="{{selectedRootId}}" bind:tap="disableCategory" />
+            <t-button size="small" shape="circle" theme="danger" variant="text" icon="delete" aria-label="删除一级分类" data-id="{{selectedRootId}}" bind:tap="openDeleteDialog" />
+            <t-button size="small" shape="circle" variant="text" icon="view-list" aria-label="批量管理二级分类" disabled="{{selectableChildCount === 0}}" bind:tap="enterBatchMode" />
           </view>
         </view>
       </view>
@@ -94,7 +93,7 @@
           value="{{item.id}}"
           label="{{item.name}}"
         />
-        <t-tab-panel value="__add_child__" label="二级分类" icon="add" />
+        <t-tab-panel value="__add_child__" label="＋" />
       </t-tabs>
 
       <scroll-view
@@ -112,7 +111,7 @@
         <view wx:if="{{groups.length === 0}}" class="content-empty">
           <t-icon name="folder-add" size="56rpx" color="#7f91aa" />
           <view>还没有二级分类</view>
-          <text>点击上方“＋ 二级分类”继续建立分类。</text>
+          <text>点击上方“＋”继续建立分类。</text>
         </view>
         <t-checkbox-group
           wx:else
@@ -133,10 +132,10 @@
                 <view class="group-count">{{group.items.length}} 件物品</view>
               </view>
               <view wx:if="{{group.category && !batchMode}}" class="group-actions">
-                <t-button size="small" variant="text" data-category-id="{{group.id}}" bind:tap="createItem">物品</t-button>
-                <t-button size="small" variant="text" data-id="{{group.id}}" bind:tap="editCategory">编辑</t-button>
-                <t-button size="small" variant="text" data-id="{{group.id}}" bind:tap="disableCategory">停用</t-button>
-                <t-button size="small" theme="danger" variant="text" data-id="{{group.id}}" bind:tap="openDeleteDialog">删除</t-button>
+                <t-button size="small" shape="circle" variant="text" icon="add" aria-label="新增物品" data-category-id="{{group.id}}" bind:tap="createItem" />
+                <t-button size="small" shape="circle" variant="text" icon="edit" aria-label="编辑二级分类" data-id="{{group.id}}" bind:tap="editCategory" />
+                <t-button size="small" shape="circle" variant="text" icon="poweroff" aria-label="停用二级分类" data-id="{{group.id}}" bind:tap="disableCategory" />
+                <t-button size="small" shape="circle" theme="danger" variant="text" icon="delete" aria-label="删除二级分类" data-id="{{group.id}}" bind:tap="openDeleteDialog" />
               </view>
               <view wx:elif="{{!group.category}}" class="legacy-note">编辑物品后迁移</view>
             </view>
@@ -150,91 +149,59 @@
                 bind:tap="createItem"
               >新增第一件</view>
             </view>
-            <view
-              wx:else
-              class="item-stack {{itemViewMode === 'grid' ? 'grid' : 'list'}}"
-            >
-              <block wx:for="{{group.items}}" wx:key="id" wx:for-item="stockItem">
-                <view class="inventory-card">
-                  <view class="item-summary" data-id="{{stockItem.id}}" bind:tap="openItem">
-                    <view class="item-photo">
-                      <image
-                        wx:if="{{stockItem.imageFileIds[0]}}"
-                        src="{{stockItem.imageFileIds[0]}}"
-                        mode="aspectFill"
-                      />
-                      <t-icon wx:else name="layers" size="44rpx" color="#7f91aa" />
-                    </view>
-                    <view class="item-copy">
-                      <view class="item-name">{{stockItem.name}}</view>
-                      <view class="item-code">{{stockItem.internalCode}}</view>
-                      <view wx:if="{{stockItem.barcode}}" class="item-barcode">
-                        条码 {{stockItem.barcode}}
-                      </view>
-                    </view>
-                    <t-icon name="chevron-right" size="30rpx" color="#91a0b5" />
+            <block wx:else>
+              <t-cell-group wx:if="{{itemViewMode === 'list'}}" class="item-list">
+                <t-cell
+                  wx:for="{{group.items}}"
+                  wx:key="id"
+                  wx:for-item="stockItem"
+                  title="{{stockItem.name}}"
+                  arrow="{{true}}"
+                  hover="{{true}}"
+                  data-id="{{stockItem.id}}"
+                  bind:click="openItem"
+                >
+                  <view slot="image" class="item-list-image">
+                    <t-image wx:if="{{stockItem.imageFileIds[0]}}" src="{{stockItem.imageFileIds[0]}}" mode="aspectFill" shape="round" width="88rpx" height="88rpx" />
+                    <t-icon wx:else name="layers" size="40rpx" color="#7f91aa" />
                   </view>
-
-                  <view wx:if="{{stockItem.trackingMode === 'quantity'}}" class="quantity-row">
-                    <view class="stock-caption">当前库存</view>
-                    <view class="quantity-controls">
-                      <view
-                        class="quantity-action {{stockItem.quantity === 0 || busyItems[stockItem.id] || confirmingItems[stockItem.id] ? 'disabled' : ''}}"
-                        data-id="{{stockItem.id}}"
-                        data-delta="-1"
-                        catch:tap="changeQuantity"
-                      >−</view>
-                      <view class="quantity-value">
-                        <t-loading wx:if="{{busyItems[stockItem.id]}}" size="34rpx" />
+                  <view slot="note" class="item-stock-note" catch:tap="noop">
+                    <view wx:if="{{stockItem.trackingMode === 'quantity'}}" class="compact-quantity">
+                      <t-button size="small" shape="circle" variant="outline" icon="remove" aria-label="库存减一" disabled="{{stockItem.quantity === 0 || busyItems[stockItem.id]}}" data-id="{{stockItem.id}}" data-delta="-1" catch:tap="changeQuantity" />
+                      <view class="compact-stock-value">
+                        <t-loading wx:if="{{busyItems[stockItem.id]}}" size="28rpx" />
                         <text wx:else>{{stockItem.quantity}}</text>
                         <small>{{stockItem.unit}}</small>
                       </view>
-                      <view
-                        class="quantity-action {{busyItems[stockItem.id] || confirmingItems[stockItem.id] ? 'disabled' : ''}}"
-                        data-id="{{stockItem.id}}"
-                        data-delta="1"
-                        catch:tap="changeQuantity"
-                      >＋</view>
+                      <t-button size="small" shape="circle" variant="outline" icon="add" aria-label="库存加一" disabled="{{busyItems[stockItem.id]}}" data-id="{{stockItem.id}}" data-delta="1" catch:tap="changeQuantity" />
                     </view>
+                    <view wx:else class="serialized-stock-value">{{stockItem.inStockCount}} 台在库</view>
                   </view>
-                  <view wx:else class="serialized-row">
-                    <view class="serialized-count">
-                      <text>{{stockItem.inStockCount}}</text>
-                      <small>台在库</small>
-                    </view>
-                    <view class="serialized-actions">
-                      <view
-                        class="serialized-action inbound"
-                        data-id="{{stockItem.id}}"
-                        data-type="inbound"
-                        catch:tap="serializedStock"
-                      >入库</view>
-                      <view
-                        class="serialized-action outbound"
-                        data-id="{{stockItem.id}}"
-                        data-type="outbound"
-                        catch:tap="serializedStock"
-                      >出库</view>
-                    </view>
-                  </view>
+                </t-cell>
+              </t-cell-group>
 
-                  <view class="item-manage">
-                    <view class="item-manage-action" data-id="{{stockItem.id}}" catch:tap="editItem">
-                      <t-icon name="edit" size="25rpx" color="#6d7b91" />
-                      <text>{{group.id === '__legacy__' ? '编辑并迁移' : '编辑'}}</text>
+              <t-grid wx:else column="2" gutter="12" align="left" border="{{false}}" class="item-grid">
+                <t-grid-item wx:for="{{group.items}}" wx:key="id" wx:for-item="stockItem">
+                  <view class="inventory-tile" data-id="{{stockItem.id}}" bind:tap="openItem">
+                    <view class="item-grid-image">
+                      <t-image wx:if="{{stockItem.imageFileIds[0]}}" src="{{stockItem.imageFileIds[0]}}" mode="aspectFill" shape="round" width="100%" height="184rpx" />
+                      <t-icon wx:else name="layers" size="52rpx" color="#7f91aa" />
                     </view>
-                    <view class="item-manage-action danger" data-id="{{stockItem.id}}" catch:tap="removeItem">
-                      <t-loading
-                        wx:if="{{busyItems[stockItem.id] || confirmingItems[stockItem.id]}}"
-                        size="28rpx"
-                      />
-                      <t-icon wx:else name="delete" size="25rpx" color="#c9353e" />
-                      <text>停用</text>
+                    <view class="item-grid-name">{{stockItem.name}}</view>
+                    <view wx:if="{{stockItem.trackingMode === 'quantity'}}" class="compact-quantity grid-quantity" catch:tap="noop">
+                      <t-button size="small" shape="circle" variant="outline" icon="remove" aria-label="库存减一" disabled="{{stockItem.quantity === 0 || busyItems[stockItem.id]}}" data-id="{{stockItem.id}}" data-delta="-1" catch:tap="changeQuantity" />
+                      <view class="compact-stock-value">
+                        <t-loading wx:if="{{busyItems[stockItem.id]}}" size="28rpx" />
+                        <text wx:else>{{stockItem.quantity}}</text>
+                        <small>{{stockItem.unit}}</small>
+                      </view>
+                      <t-button size="small" shape="circle" variant="outline" icon="add" aria-label="库存加一" disabled="{{busyItems[stockItem.id]}}" data-id="{{stockItem.id}}" data-delta="1" catch:tap="changeQuantity" />
                     </view>
+                    <view wx:else class="serialized-stock-value grid-stock-value">{{stockItem.inStockCount}} 台在库</view>
                   </view>
-                </view>
-              </block>
-            </view>
+                </t-grid-item>
+              </t-grid>
+            </block>
           </view>
         </t-checkbox-group>
         <view class="content-safe" />
