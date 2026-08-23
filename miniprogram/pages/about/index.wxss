@@ -1,0 +1,41 @@
+.about-page {
+  padding-top: var(--qyt-space-md);
+}
+
+.about-identity {
+  display: flex;
+  padding: var(--qyt-card-padding);
+  align-items: center;
+  flex-direction: column;
+}
+
+.about-name {
+  margin-top: var(--qyt-space-md);
+  color: var(--qyt-text);
+  font-size: var(--qyt-title-size);
+  font-weight: 700;
+}
+
+.about-description {
+  margin-top: var(--qyt-space-sm);
+  color: var(--qyt-muted);
+  font-size: var(--qyt-body-size);
+}
+
+.about-cell-group {
+  display: block;
+  margin-top: var(--qyt-space-md);
+  overflow: hidden;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
+}
+
+.about-repository {
+  margin-top: var(--qyt-space-md);
+  overflow-wrap: anywhere;
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+  line-height: 1.5;
+  text-align: center;
+}

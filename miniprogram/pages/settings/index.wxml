@@ -1,0 +1,48 @@
+<view class="page settings-page" style="{{appearanceStyle}}">
+  <view class="settings-section-label">界面</view>
+  <t-cell-group class="settings-cell-group">
+    <t-cell
+      title="外观设置"
+      description="主题颜色、明暗模式与界面大小"
+      note="{{appearanceModeLabel}} · {{appearanceDensityLabel}}"
+      left-icon="palette"
+      arrow
+      hover
+      bind:click="openAppearance"
+    />
+  </t-cell-group>
+
+  <view class="settings-section-label">服务与权限</view>
+  <t-cell-group class="settings-cell-group">
+    <t-cell
+      title="云环境"
+      description="库存数据同步服务"
+      note="{{loading ? '读取中' : access && access.configured ? '已配置' : '待配置'}}"
+      left-icon="cloud"
+    />
+    <t-cell
+      title="管理员授权"
+      description="完整 OpenID 不在页面展示"
+      note="{{loading ? '读取中' : access && access.authorized ? '已授权' : '未授权'}}"
+      left-icon="secured"
+    />
+  </t-cell-group>
+
+  <view class="settings-section-label">更多</view>
+  <t-cell-group class="settings-cell-group">
+    <t-cell
+      title="关于"
+      description="应用信息、许可证与源码仓库"
+      note="v{{appInfo.version}}"
+      left-icon="info-circle"
+      arrow
+      hover
+      bind:click="openAbout"
+    />
+  </t-cell-group>
+
+  <view wx:if="{{loadFailed}}" class="settings-load-note" bind:tap="refresh">
+    状态读取失败，点击重试
+  </view>
+  <view class="safe-bottom" />
+</view>

@@ -15,7 +15,7 @@ const config = JSON.parse(
 ) as { usingComponents?: Record<string, string> };
 
 describe('个人中心界面契约', () => {
-  it('使用 TDesign 身份与功能入口组件，不再内嵌停用内容长列表', () => {
+  it('使用 TDesign 身份与管理入口组件，不再内嵌停用内容长列表', () => {
     expect(config.usingComponents).toMatchObject({
       't-avatar': 'tdesign-miniprogram/avatar/avatar',
       't-cell': 'tdesign-miniprogram/cell/cell',
@@ -24,14 +24,24 @@ describe('个人中心界面契约', () => {
     });
     expect(template).toContain('assets/QiyuantongCommunications.png');
     expect(template).toContain('管理员');
+    expect(template).toContain('<view class="profile-section-label">管理</view>');
     expect(template).toContain('已停用内容');
-    expect(template).toContain('外观设置');
     expect(template).not.toContain('restore-row');
     expect(template).not.toContain('恢复后会重新出现在可用范围内');
   });
 
-  it('提供停用内容和外观设置两个独立页面入口', () => {
+  it('只保留停用内容管理和唯一设置入口', () => {
+    expect(template).toContain('title="设置"');
+    expect(template).toContain('bind:click="openSettings"');
+    expect(template).not.toContain('title="外观设置"');
+    expect(template).not.toContain('title="云环境"');
+    expect(template).not.toContain('title="管理员授权"');
+    expect(template).not.toContain('title="关于"');
+    expect(template).not.toContain('title="开源许可证"');
+    expect(template).not.toContain('title="源码仓库"');
     expect(source).toContain("url: '/pages/disabled-content/index'");
-    expect(source).toContain("url: '/pages/appearance/index'");
+    expect(source).toContain("url: '/pages/settings/index'");
+    expect(source).not.toContain("url: '/pages/appearance/index'");
+    expect(source).not.toContain('copyRepositoryUrl');
   });
 });

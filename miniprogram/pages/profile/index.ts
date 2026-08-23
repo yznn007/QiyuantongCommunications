@@ -86,11 +86,7 @@ Page({
     void wx.navigateTo({ url: '/pages/disabled-content/index' });
   },
 
-  openAppearance() {
-    void wx.navigateTo({ url: '/pages/appearance/index' });
-  },
-
-  copyRepositoryUrl() {
-    void wx.setClipboardData({ data: APP_INFO.repositoryUrl });
+  openSettings() {
+    void wx.navigateTo({ url: '/pages/settings/index' });
   }
 });

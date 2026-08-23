@@ -7,7 +7,9 @@
     "pages/categories/index",
     "pages/profile/index",
     "pages/disabled-content/index",
-    "pages/appearance/index"
+    "pages/appearance/index",
+    "pages/settings/index",
+    "pages/about/index"
   ],
   "window": {
     "navigationBarTitleText": "启源通通讯",

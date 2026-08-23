@@ -21,39 +21,21 @@
       hover
       bind:click="openDisabledContent"
     />
-    <t-cell
-      title="外观设置"
-      description="主题颜色、明暗模式与界面大小"
-      note="{{appearanceModeLabel}} · {{appearanceDensityLabel}}"
-      left-icon="palette"
-      arrow
-      hover
-      bind:click="openAppearance"
-    />
   </t-cell-group>
 
-  <view class="profile-section-label">状态与关于</view>
-  <t-cell-group class="profile-cell-group">
+  <t-cell-group class="profile-cell-group profile-settings-group">
     <t-cell
-      title="云环境"
-      description="库存数据同步服务"
-      note="{{access && access.configured ? '已配置' : '待配置'}}"
-      left-icon="cloud"
+      title="设置"
+      description="外观、云环境、管理员授权与关于"
+      left-icon="setting"
+      arrow
+      hover
+      bind:click="openSettings"
     />
-    <t-cell
-      title="管理员授权"
-      description="完整 OpenID 不在页面展示"
-      note="{{access && access.authorized ? '已授权' : '未授权'}}"
-      left-icon="secured"
-    />
-    <t-cell title="关于" description="店内物品与库存管理" note="v{{appInfo.version}}" left-icon="info-circle" />
-    <t-cell title="开源许可证" description="Apache License 2.0" note="{{appInfo.license}}" left-icon="info-circle" />
-    <t-cell title="源码仓库" description="点击复制仓库地址" note="GitHub" left-icon="link" arrow hover bind:click="copyRepositoryUrl" />
   </t-cell-group>
 
   <view wx:if="{{loadFailed}}" class="load-note" bind:tap="refresh">
     部分状态读取失败，点击重试
   </view>
-  <view class="version-copy">{{appInfo.name}} · v{{appInfo.version}}</view>
   <view class="profile-tab-safe" />
 </view>

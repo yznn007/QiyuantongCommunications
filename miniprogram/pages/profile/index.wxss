@@ -53,16 +53,13 @@
   background: var(--qyt-surface);
 }
 
+.profile-settings-group {
+  margin-top: var(--qyt-space-lg);
+}
+
 .load-note {
   margin-top: var(--qyt-space-md);
   color: var(--qyt-danger);
-  font-size: var(--qyt-small-size);
-  text-align: center;
-}
-
-.version-copy {
-  margin-top: var(--qyt-space-lg);
-  color: var(--qyt-muted);
   font-size: var(--qyt-small-size);
   text-align: center;
 }

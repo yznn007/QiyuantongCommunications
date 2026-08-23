@@ -13,18 +13,19 @@ const appConfig = JSON.parse(
 const projectConfig = JSON.parse(
   readFileSync(resolve(workspaceRoot, 'project.config.json'), 'utf8')
 ) as { description: string };
-const profileTemplate = readFileSync(
-  resolve(workspaceRoot, 'miniprogram/pages/profile/index.wxml'),
+const aboutTemplate = readFileSync(
+  resolve(workspaceRoot, 'miniprogram/pages/about/index.wxml'),
   'utf8'
 );
 
 describe('应用信息', () => {
-  it('共享名称与真实版本，并在我的页展示', () => {
+  it('共享名称与真实版本，并在关于页展示', () => {
     expect(APP_INFO.name).toBe('启源通通讯');
     expect(APP_INFO.name).toBe(appConfig.window.navigationBarTitleText);
     expect(projectConfig.description).toContain(APP_INFO.name);
     expect(projectConfig.description).not.toContain('启元通');
     expect(APP_INFO.version).toBe(packageConfig.version);
-    expect(profileTemplate).toContain('{{appInfo.name}} · v{{appInfo.version}}');
+    expect(aboutTemplate).toContain('{{appInfo.name}}');
+    expect(aboutTemplate).toContain('v{{appInfo.version}}');
   });
 });

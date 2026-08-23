@@ -1,0 +1,30 @@
+<view class="page about-page" style="{{appearanceStyle}}">
+  <view class="about-identity">
+    <t-avatar image="/assets/QiyuantongCommunications.png" size="144rpx" shape="round" />
+    <view class="about-name">{{appInfo.name}}</view>
+    <view class="about-description">店内物品与库存管理</view>
+  </view>
+
+  <t-cell-group class="about-cell-group">
+    <t-cell title="应用名称" note="{{appInfo.name}}" left-icon="app" />
+    <t-cell title="版本" note="v{{appInfo.version}}" left-icon="info-circle" />
+    <t-cell
+      title="开源许可证"
+      description="Apache License 2.0"
+      note="{{appInfo.license}}"
+      left-icon="certificate"
+    />
+    <t-cell
+      title="源码仓库"
+      description="点击复制仓库地址"
+      note="GitHub"
+      left-icon="link"
+      arrow
+      hover
+      bind:click="copyRepositoryUrl"
+    />
+  </t-cell-group>
+
+  <view class="about-repository">{{appInfo.repositoryUrl}}</view>
+  <view class="safe-bottom" />
+</view>

@@ -202,6 +202,13 @@ describe('自定义底部导航', () => {
     }
   });
 
+  it('注册设置与关于二级页面', () => {
+    expect(config.pages).toContain('pages/settings/index');
+    expect(config.pages).toContain('pages/about/index');
+    expect(config.tabBar?.list.map((item) => item.pagePath)).not.toContain('pages/settings/index');
+    expect(config.tabBar?.list.map((item) => item.pagePath)).not.toContain('pages/about/index');
+  });
+
   it('使用启源通通讯作为全局顶部标题', () => {
     expect(config.window.navigationBarTitleText).toBe('启源通通讯');
   });
