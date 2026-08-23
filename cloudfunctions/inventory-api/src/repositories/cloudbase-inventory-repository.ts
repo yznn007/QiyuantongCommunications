@@ -11,7 +11,7 @@ type DatabaseLike = {
 };
 
 type DocumentDatabaseLike = {
-  collection(name: string): DocumentCollectionLike;
+  collection(name: string): CollectionLike;
 };
 
 type DocumentCollectionLike = {
@@ -31,6 +31,7 @@ type QueryLike = CollectionLike;
 type DocumentLike = {
   get(): Promise<{ data: unknown }>;
   set(options: { data: Record<string, unknown> }): Promise<unknown>;
+  remove(): Promise<unknown>;
 };
 
 const COLLECTIONS = {
@@ -106,6 +107,14 @@ async function saveDocument(
     .set({ data: toDocument(value) });
 }
 
+async function deleteDocument(
+  database: DocumentDatabaseLike,
+  collection: string,
+  id: string
+): Promise<void> {
+  await database.collection(collection).doc(id).remove();
+}
+
 async function queryDocuments<T>(query: QueryLike, maxItems?: number): Promise<T[]> {
   const documents: T[] = [];
   while (maxItems === undefined || documents.length < maxItems) {
@@ -118,13 +127,26 @@ async function queryDocuments<T>(query: QueryLike, maxItems?: number): Promise<T
   return documents;
 }
 
+function listCategoriesFrom(
+  database: DocumentDatabaseLike,
+  includeDisabled: boolean
+): Promise<Category[]> {
+  const collection = database.collection(COLLECTIONS.categories);
+  const query = includeDisabled ? collection : collection.where({ enabled: true });
+  return queryDocuments<Category>(query.orderBy('sortOrder', 'asc').orderBy('id', 'asc'));
+}
+
+function listItemsFrom(database: DocumentDatabaseLike, includeDisabled: boolean): Promise<Item[]> {
+  const collection = database.collection(COLLECTIONS.items);
+  const query = includeDisabled ? collection : collection.where({ enabled: true });
+  return queryDocuments<Item>(query.orderBy('updatedAt', 'desc').orderBy('id', 'asc'));
+}
+
 export class CloudbaseInventoryRepository implements InventoryRepository {
   constructor(private readonly database: DatabaseLike) {}
 
   listCategories(includeDisabled = false): Promise<Category[]> {
-    const collection = this.database.collection(COLLECTIONS.categories);
-    const query = includeDisabled ? collection : collection.where({ enabled: true });
-    return queryDocuments<Category>(query.orderBy('sortOrder', 'asc').orderBy('id', 'asc'));
+    return listCategoriesFrom(this.database, includeDisabled);
   }
 
   getCategory(id: string): Promise<Category | null> {
@@ -136,9 +158,7 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
   }
 
   listItems(includeDisabled = false): Promise<Item[]> {
-    const collection = this.database.collection(COLLECTIONS.items);
-    const query = includeDisabled ? collection : collection.where({ enabled: true });
-    return queryDocuments<Item>(query.orderBy('updatedAt', 'desc').orderBy('id', 'asc'));
+    return listItemsFrom(this.database, includeDisabled);
   }
 
   getItem(id: string): Promise<Item | null> {
@@ -205,9 +225,12 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
         return await this.database.runTransaction(
           async (database) =>
             handler({
+              listCategories: (includeDisabled = false) =>
+                listCategoriesFrom(database, includeDisabled),
               getCategory: (id) => getDocument<Category>(database, COLLECTIONS.categories, id),
               saveCategory: (category) =>
                 saveDocument(database, COLLECTIONS.categories, category.id, category),
+              deleteCategory: (id) => deleteDocument(database, COLLECTIONS.categories, id),
               getCatalogRegistry: () =>
                 getDocument<CatalogRegistry>(
                   database,
@@ -216,6 +239,7 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
                 ),
               saveCatalogRegistry: (registry) =>
                 saveDocument(database, COLLECTIONS.systemState, CATALOG_REGISTRY_ID, registry),
+              listItems: (includeDisabled = false) => listItemsFrom(database, includeDisabled),
               getItem: (id) => getDocument<Item>(database, COLLECTIONS.items, id),
               saveItem: (item) => saveDocument(database, COLLECTIONS.items, item.id, item),
               getInstance: (id) => getDocument<ItemInstance>(database, COLLECTIONS.instances, id),

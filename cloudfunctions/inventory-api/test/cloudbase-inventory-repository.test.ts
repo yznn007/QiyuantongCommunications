@@ -17,7 +17,18 @@ class FakeQuery {
   doc(id: string) {
     return {
       get: () => Promise.resolve({ data: this.rows.find((row) => row.id === id) }),
-      set: () => Promise.resolve()
+      set: ({ data }: { data: Row }) => {
+        const index = this.rows.findIndex((row) => row.id === id);
+        const next = { id, ...data };
+        if (index < 0) this.rows.push(next);
+        else this.rows[index] = next;
+        return Promise.resolve();
+      },
+      remove: () => {
+        const index = this.rows.findIndex((row) => row.id === id);
+        if (index >= 0) this.rows.splice(index, 1);
+        return Promise.resolve();
+      }
     };
   }
 
@@ -83,7 +94,8 @@ class TransactionDocumentDatabase {
   constructor(private readonly collections: Record<string, Row[]>) {}
 
   collection(name: string) {
-    return {
+    const rows = (this.collections[name] ??= []);
+    return Object.assign(new FakeQuery(rows), {
       doc: (id: string) => ({
         get: () => {
           this.reads.push(`${name}/${id}`);
@@ -99,9 +111,14 @@ class TransactionDocumentDatabase {
           if (index < 0) rows.push(next);
           else rows[index] = next;
           return Promise.resolve();
+        },
+        remove: () => {
+          const index = rows.findIndex((row) => row.id === id);
+          if (index >= 0) rows.splice(index, 1);
+          return Promise.resolve();
         }
       })
-    };
+    });
   }
 }
 
@@ -137,39 +154,39 @@ class AtomicRootDatabase {
   }
 
   async runTransaction<T>(
-    handler: (transaction: {
-      collection(name: string): {
-        doc(id: string): {
-          get(): Promise<{ data: unknown }>;
-          set(options: { data: Row }): Promise<void>;
-        };
-      };
-    }) => Promise<T>,
+    handler: (transaction: { collection(name: string): FakeQuery }) => Promise<T>,
     retry?: number
   ): Promise<T> {
     this.transactionRuns += 1;
     this.retryBudgets.push(retry);
     const working = structuredClone(this.collections);
     const transaction = {
-      collection: (name: string) => ({
-        doc: (id: string) => ({
-          get: () => {
-            this.readAttempts.push(`${name}/${id}`);
-            this.getHook?.(name, id);
-            return Promise.resolve({ data: working[name]?.find((row) => row.id === id) });
-          },
-          set: ({ data }: { data: Row }) => {
-            this.writeAttempts.push(`${name}/${id}`);
-            this.setHook?.(name, id, data);
-            const rows = (working[name] ??= []);
-            const index = rows.findIndex((row) => row.id === id);
-            const next = { id, ...data };
-            if (index < 0) rows.push(next);
-            else rows[index] = next;
-            return Promise.resolve();
-          }
+      collection: (name: string) =>
+        Object.assign(new FakeQuery((working[name] ??= [])), {
+          doc: (id: string) => ({
+            get: () => {
+              this.readAttempts.push(`${name}/${id}`);
+              this.getHook?.(name, id);
+              return Promise.resolve({ data: working[name]?.find((row) => row.id === id) });
+            },
+            set: ({ data }: { data: Row }) => {
+              this.writeAttempts.push(`${name}/${id}`);
+              this.setHook?.(name, id, data);
+              const rows = (working[name] ??= []);
+              const index = rows.findIndex((row) => row.id === id);
+              const next = { id, ...data };
+              if (index < 0) rows.push(next);
+              else rows[index] = next;
+              return Promise.resolve();
+            },
+            remove: () => {
+              const rows = (working[name] ??= []);
+              const index = rows.findIndex((row) => row.id === id);
+              if (index >= 0) rows.splice(index, 1);
+              return Promise.resolve();
+            }
+          })
         })
-      })
     };
     const result = await handler(transaction);
     this.collections = working;
@@ -253,6 +270,25 @@ describe('CloudBase 仓储分页', () => {
 });
 
 describe('CloudBase 仓储事务适配', () => {
+  it('分类依赖查询与删除全部使用事务句柄', async () => {
+    const database = new AtomicRootDatabase({
+      categories: [
+        category('root', '器材') as unknown as Row,
+        { ...category('child', '工具'), parentId: 'root' }
+      ],
+      items: []
+    });
+    const repository = new CloudbaseInventoryRepository(database);
+
+    await repository.runTransaction(async (transaction) => {
+      await expect(transaction.listCategories(true)).resolves.toHaveLength(2);
+      await expect(transaction.listItems(true)).resolves.toEqual([]);
+      await transaction.deleteCategory('child');
+    });
+
+    expect(database.collections.categories?.map((row) => row.id)).toEqual(['root']);
+  });
+
   it('分类与注册表的最终文档读写全部使用事务句柄', async () => {
     const now = new Date('2026-08-23T00:00:00Z');
     const transaction = new TransactionDocumentDatabase({

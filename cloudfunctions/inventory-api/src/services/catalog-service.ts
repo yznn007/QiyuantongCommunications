@@ -115,6 +115,30 @@ async function loadCatalogRegistry(
   );
 }
 
+interface CategoryVersionInput {
+  id: string;
+  expectedVersion: number;
+}
+
+function categoryVersionInputs(value: unknown): CategoryVersionInput[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 50) {
+    throw new DomainError('VALIDATION_FAILED', '请选择 1 至 50 个二级分类');
+  }
+  const result = value.map((entry) => {
+    const input = asRecord(entry);
+    const version = expectedVersion(input.expectedVersion);
+    if (version === undefined) throw new DomainError('VALIDATION_FAILED', '数据版本无效');
+    return {
+      id: requiredString(input.id, '缺少分类 ID', 64),
+      expectedVersion: version
+    };
+  });
+  if (new Set(result.map((entry) => entry.id)).size !== result.length) {
+    throw new DomainError('VALIDATION_FAILED', '分类不能重复选择');
+  }
+  return result;
+}
+
 export class CatalogService {
   constructor(private readonly repository: InventoryRepository) {}
 
@@ -243,6 +267,125 @@ export class CatalogService {
         updatedAt: now
       });
       return serializeCategory(category);
+    });
+  }
+
+  async deleteCategory(payload: unknown) {
+    const input = asRecord(payload);
+    const id = requiredString(input.id, '缺少分类 ID', 64);
+    const requiredVersion = expectedVersion(input.expectedVersion);
+    const initialCategories = await this.repository.listCategories(true);
+
+    return this.repository.runTransaction(async (transaction) => {
+      const now = new Date();
+      const [registry, current, categories, items] = await Promise.all([
+        loadCatalogRegistry(transaction, initialCategories, now),
+        transaction.getCategory(id),
+        transaction.listCategories(true),
+        transaction.listItems(true)
+      ]);
+      if (!current) throw new DomainError('NOT_FOUND', '分类不存在');
+      assertVersion(current.version, requiredVersion);
+      if (!current.parentId && categories.some((category) => category.parentId === current.id)) {
+        throw new DomainError('STATE_CONFLICT', '请先处理该一级分类下的二级分类');
+      }
+      if (current.parentId && items.some((item) => item.categoryId === current.id)) {
+        throw new DomainError('STATE_CONFLICT', '请先处理该二级分类下的物品');
+      }
+
+      const claims = current.enabled
+        ? releaseCategoryClaim(
+            categoryClaimState(registry),
+            categoryClaimKey(current.parentId, current.name),
+            current.id
+          )
+        : categoryClaimState(registry);
+      await transaction.deleteCategory(current.id);
+      await transaction.saveCatalogRegistry({
+        ...claims,
+        version: registry.version + 1,
+        updatedAt: now
+      });
+      return { id: current.id };
+    });
+  }
+
+  async reparentCategories(payload: unknown) {
+    const input = asRecord(payload);
+    const requested = categoryVersionInputs(input.categories);
+    const parentId = optionalString(input.parentId, 64) || undefined;
+    const initialCategories = await this.repository.listCategories(true);
+
+    return this.repository.runTransaction(async (transaction) => {
+      const now = new Date();
+      const registry = await loadCatalogRegistry(transaction, initialCategories, now);
+      const target = parentId ? await transaction.getCategory(parentId) : null;
+      const items = parentId ? [] : await transaction.listItems(true);
+      const selected = await Promise.all(
+        requested.map((entry) => transaction.getCategory(entry.id))
+      );
+      if (selected.some((category) => !category)) {
+        throw new DomainError('NOT_FOUND', '所选分类不存在');
+      }
+      const categories = selected as Category[];
+      categories.forEach((category, index) => {
+        assertVersion(category.version, requested[index]?.expectedVersion);
+        if (!category.enabled || !category.parentId) {
+          throw new DomainError('STATE_CONFLICT', '只能调整启用的二级分类');
+        }
+      });
+      const sourceParentIds = new Set(categories.map((category) => category.parentId));
+      if (sourceParentIds.size !== 1) {
+        throw new DomainError('STATE_CONFLICT', '所选二级分类必须来自同一个一级分类');
+      }
+      const sourceParentId = categories[0]?.parentId ?? '';
+      if (parentId) {
+        if (!target?.enabled || target.parentId) {
+          throw new DomainError('STATE_CONFLICT', '目标必须是启用的一级分类');
+        }
+        if (parentId === sourceParentId) {
+          throw new DomainError('STATE_CONFLICT', '分类已经位于该一级分类下');
+        }
+      } else {
+        const selectedIds = new Set(categories.map((category) => category.id));
+        if (items.some((item) => selectedIds.has(item.categoryId))) {
+          throw new DomainError('STATE_CONFLICT', '含物品的二级分类不能提升为一级分类');
+        }
+      }
+
+      let claims = categoryClaimState(registry);
+      for (const category of categories) {
+        claims = releaseCategoryClaim(
+          claims,
+          categoryClaimKey(category.parentId, category.name),
+          category.id
+        );
+      }
+      for (const category of categories) {
+        const nextKey = categoryClaimKey(parentId, category.name);
+        if (categoryClaimOwners(claims, nextKey).length > 0) {
+          throw new DomainError('STATE_CONFLICT', '目标层级已存在同名分类');
+        }
+        claims = reserveCategoryClaim(claims, nextKey, category.id);
+      }
+
+      const updated = categories.map<Category>((category) => ({
+        id: category.id,
+        name: category.name,
+        ...(parentId ? { parentId } : {}),
+        sortOrder: category.sortOrder,
+        enabled: category.enabled,
+        version: category.version + 1,
+        createdAt: category.createdAt,
+        updatedAt: now
+      }));
+      for (const category of updated) await transaction.saveCategory(category);
+      await transaction.saveCatalogRegistry({
+        ...claims,
+        version: registry.version + 1,
+        updatedAt: now
+      });
+      return updated.map(serializeCategory);
     });
   }
 

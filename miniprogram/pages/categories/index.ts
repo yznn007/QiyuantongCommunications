@@ -9,14 +9,33 @@ import {
   isCurrentLoad,
   setKeyedFlag
 } from './workbench-state';
+import type { CategoryWorkbenchSnapshot } from './workbench-state';
 import type { CategoryGroup } from '../../utils/category-tree';
 import { setCustomTabBarHidden, syncCustomTabBar } from '../../utils/tab-bar';
+import {
+  ADD_CHILD_CATEGORY_VALUE,
+  ADD_ROOT_CATEGORY_VALUE,
+  findActiveGroupId,
+  groupAnchorId,
+  resolveActiveGroupId,
+  type GroupOffset
+} from './category-navigation';
 
 type EditorLevel = 'root' | 'child';
+type ItemViewMode = 'list' | 'grid';
 type QuantityChangeResult = { item: Item };
+
+const ITEM_VIEW_OPTIONS: Array<{ label: string; value: ItemViewMode }> = [
+  { label: '列表', value: 'list' },
+  { label: '宫格', value: 'grid' }
+];
 
 Page({
   loadEpoch: 0,
+  groupOffsets: [] as GroupOffset[],
+  lastGroupScrollTop: 0,
+  scrollSyncLocked: false,
+  scrollUnlockTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   data: {
     loading: true,
     loadFailed: false,
@@ -28,6 +47,12 @@ Page({
     allItems: [] as Item[],
     keyword: '',
     visibleItemCount: 0,
+    selectableChildCount: 0,
+    sidebarCollapsed: false,
+    activeGroupId: '',
+    scrollIntoView: '',
+    itemViewMode: 'list' as ItemViewMode,
+    itemViewOptions: ITEM_VIEW_OPTIONS,
     busyItems: {} as Record<string, boolean>,
     busyCategories: {} as Record<string, boolean>,
     confirmingItems: {} as Record<string, boolean>,
@@ -39,7 +64,19 @@ Page({
     name: '',
     sortOrder: '0',
     expectedVersion: undefined as number | undefined,
-    saving: false
+    saving: false,
+    batchMode: false,
+    selectedChildIds: [] as string[],
+    targetRootOptions: [] as Array<{ label: string; value: string }>,
+    targetPickerValue: [] as string[],
+    targetPickerVisible: false,
+    batchSubmitting: false,
+    deleteDialogVisible: false,
+    pendingDeleteId: '',
+    deleteDialogTitle: '',
+    deleteDialogContent: '',
+    promoteDialogVisible: false,
+    deleteConfirmButton: { content: '永久删除', theme: 'danger' }
   },
 
   onShow() {
@@ -48,6 +85,9 @@ Page({
   },
   onPullDownRefresh() {
     void this.load(false).finally(() => wx.stopPullDownRefresh());
+  },
+  onUnload() {
+    if (this.scrollUnlockTimer !== undefined) clearTimeout(this.scrollUnlockTimer);
   },
 
   async load(showLoading = true) {
@@ -76,11 +116,24 @@ Page({
       itemResult.data,
       this.data.keyword
     );
-    this.setData({
-      loading: false,
-      loadFailed: false,
-      ...snapshot
-    });
+    this.applySnapshot(snapshot);
+  },
+
+  applySnapshot(snapshot: CategoryWorkbenchSnapshot, keyword?: string) {
+    const nextKeyword = keyword ?? this.data.keyword;
+    const activeGroupId = resolveActiveGroupId(snapshot.groups, this.data.activeGroupId);
+    this.setData(
+      {
+        loading: false,
+        loadFailed: false,
+        ...snapshot,
+        keyword: nextKeyword,
+        activeGroupId,
+        scrollIntoView: activeGroupId ? groupAnchorId(activeGroupId) : '',
+        selectableChildCount: snapshot.groups.filter((group) => Boolean(group.category)).length
+      },
+      () => this.measureGroupOffsets()
+    );
   },
 
   applyProjection(selectedRootId?: string, keyword?: string) {
@@ -92,10 +145,7 @@ Page({
       this.data.allItems,
       nextKeyword
     );
-    this.setData({
-      ...snapshot,
-      keyword: nextKeyword
-    });
+    this.applySnapshot(snapshot, nextKeyword);
   },
 
   applyItemResult(item: Item) {
@@ -107,7 +157,7 @@ Page({
       this.data.keyword,
       item
     );
-    this.setData({ loading: false, loadFailed: false, ...snapshot });
+    this.applySnapshot(snapshot);
   },
   applyCategoryResult(category: Category) {
     this.loadEpoch += 1;
@@ -118,11 +168,84 @@ Page({
       this.data.keyword,
       category
     );
-    this.setData({ loading: false, loadFailed: false, ...snapshot });
+    this.applySnapshot(snapshot);
   },
 
-  selectRoot(event: WechatMiniprogram.BaseEvent) {
-    this.applyProjection(String(event.currentTarget.dataset.id));
+  toggleRootSidebar() {
+    this.setData({ sidebarCollapsed: !this.data.sidebarCollapsed });
+  },
+  onItemViewChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
+    const value = String(event.detail.value);
+    if ((value !== 'list' && value !== 'grid') || value === this.data.itemViewMode) return;
+    this.setData({ itemViewMode: value as ItemViewMode }, () => this.measureGroupOffsets());
+  },
+  onRootCategoryClick(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+    const value = event.detail.value;
+    if (value === ADD_ROOT_CATEGORY_VALUE) {
+      this.openRootEditor();
+      return;
+    }
+    if (value === this.data.selectedRootId) return;
+    this.setData({
+      activeGroupId: '',
+      batchMode: false,
+      selectedChildIds: [],
+      targetPickerValue: [],
+      targetPickerVisible: false,
+      promoteDialogVisible: false
+    });
+    this.applyProjection(value);
+  },
+  onGroupTabClick(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+    const value = event.detail.value;
+    if (value === ADD_CHILD_CATEGORY_VALUE) {
+      this.openChildEditor();
+      return;
+    }
+    if (!this.data.groups.some((group) => group.id === value)) return;
+    this.lockGroupScrollSync();
+    this.setData({ activeGroupId: value, scrollIntoView: groupAnchorId(value) });
+  },
+  lockGroupScrollSync() {
+    this.scrollSyncLocked = true;
+    if (this.scrollUnlockTimer !== undefined) clearTimeout(this.scrollUnlockTimer);
+    this.scrollUnlockTimer = setTimeout(() => {
+      this.scrollSyncLocked = false;
+      this.scrollUnlockTimer = undefined;
+    }, 400);
+  },
+  onGroupScroll(event: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
+    this.lastGroupScrollTop = event.detail.scrollTop;
+    if (this.scrollSyncLocked) return;
+    const activeGroupId = findActiveGroupId(this.groupOffsets, event.detail.scrollTop, 16);
+    if (activeGroupId && activeGroupId !== this.data.activeGroupId) {
+      this.setData({ activeGroupId, scrollIntoView: '' });
+    }
+  },
+  measureGroupOffsets() {
+    if (typeof wx.createSelectorQuery !== 'function' || this.data.groups.length === 0) {
+      this.groupOffsets = [];
+      return;
+    }
+    const query = wx.createSelectorQuery().in(this);
+    query.select('.group-scroll').boundingClientRect();
+    query.selectAll('.category-group').boundingClientRect();
+    query.exec((results: unknown[]) => {
+      const scrollRect = results[0] as
+        WechatMiniprogram.BoundingClientRectCallbackResult | undefined;
+      const groupRects = results[1] as
+        WechatMiniprogram.BoundingClientRectCallbackResult[] | undefined;
+      if (!scrollRect || !groupRects || groupRects.length !== this.data.groups.length) {
+        this.groupOffsets = [];
+        return;
+      }
+      this.groupOffsets = groupRects
+        .map((rect, index) => ({
+          id: this.data.groups[index]?.id ?? '',
+          top: rect.top - scrollRect.top + this.lastGroupScrollTop
+        }))
+        .filter((offset) => Boolean(offset.id));
+    });
   },
   onSearchChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
     this.applyProjection(this.data.selectedRootId, event.detail.value);
@@ -135,6 +258,111 @@ Page({
     this.setData({ [String(event.currentTarget.dataset.field)]: event.detail.value });
   },
   noop() {},
+
+  enterBatchMode() {
+    if (this.data.selectableChildCount === 0) return;
+    this.setData({ batchMode: true, selectedChildIds: [], targetPickerValue: [] });
+  },
+  cancelBatchMode() {
+    if (this.data.batchSubmitting) return;
+    this.setData({
+      batchMode: false,
+      selectedChildIds: [],
+      targetPickerValue: [],
+      targetPickerVisible: false,
+      promoteDialogVisible: false
+    });
+  },
+  onBatchSelectionChange(
+    event: WechatMiniprogram.CustomEvent<{ value: Array<string | number | boolean> }>
+  ) {
+    const selectableIds = new Set(
+      this.data.groups.flatMap((group) => (group.category ? [group.id] : []))
+    );
+    const selectedChildIds = event.detail.value.map(String).filter((id) => selectableIds.has(id));
+    this.setData({ selectedChildIds });
+  },
+  openTargetPicker() {
+    if (this.data.selectedChildIds.length === 0) {
+      void wx.showToast({ title: '请先选择二级分类', icon: 'none' });
+      return;
+    }
+    const targetRootOptions = this.data.roots
+      .filter((root) => root.id !== this.data.selectedRootId)
+      .map((root) => ({ label: root.name, value: root.id }));
+    if (targetRootOptions.length === 0) {
+      void wx.showToast({ title: '没有其他一级分类', icon: 'none' });
+      return;
+    }
+    this.setData({
+      targetRootOptions,
+      targetPickerValue: [targetRootOptions[0]?.value ?? ''],
+      targetPickerVisible: true
+    });
+  },
+  onTargetPickerChange(event: WechatMiniprogram.CustomEvent<{ value: Array<string | number> }>) {
+    this.setData({ targetPickerValue: event.detail.value.map(String) });
+  },
+  onTargetPickerConfirm(event: WechatMiniprogram.CustomEvent<{ value: Array<string | number> }>) {
+    this.setData(
+      { targetPickerValue: event.detail.value.map(String), targetPickerVisible: false },
+      () => void this.submitBatchReparent()
+    );
+  },
+  closeTargetPicker() {
+    if (!this.data.batchSubmitting) this.setData({ targetPickerVisible: false });
+  },
+  openPromoteDialog() {
+    if (this.data.selectedChildIds.length === 0) {
+      void wx.showToast({ title: '请先选择二级分类', icon: 'none' });
+      return;
+    }
+    this.setData({ promoteDialogVisible: true });
+  },
+  closePromoteDialog() {
+    if (!this.data.batchSubmitting) this.setData({ promoteDialogVisible: false });
+  },
+  confirmPromoteSelectedCategories() {
+    this.setData({ promoteDialogVisible: false, targetPickerValue: [] });
+    void this.submitBatchReparent();
+  },
+
+  async submitBatchReparent() {
+    if (this.data.batchSubmitting || this.data.selectedChildIds.length === 0) return;
+    const selected = this.data.selectedChildIds
+      .map((id) => this.data.allCategories.find((category) => category.id === id))
+      .filter((category): category is Category => Boolean(category));
+    if (selected.length !== this.data.selectedChildIds.length) {
+      void wx.showToast({ title: '分类数据已变化，请刷新', icon: 'none' });
+      return;
+    }
+    this.setData({ batchSubmitting: true });
+    try {
+      const result = await callApi<
+        { categories: Array<{ id: string; expectedVersion: number }>; parentId: string },
+        Category[]
+      >('categories.reparentMany', {
+        categories: selected.map((category) => ({
+          id: category.id,
+          expectedVersion: category.version
+        })),
+        parentId: this.data.targetPickerValue[0] ?? ''
+      });
+      if (!result.ok) {
+        showApiError(result.error);
+        return;
+      }
+      await this.load(false);
+      this.setData({
+        batchMode: false,
+        selectedChildIds: [],
+        targetPickerValue: [],
+        targetPickerVisible: false
+      });
+    } finally {
+      this.setData({ batchSubmitting: false });
+    }
+  },
 
   setItemBusy(id: string, active: boolean) {
     this.setData({ busyItems: setKeyedFlag(this.data.busyItems, id, active) });
@@ -229,7 +457,7 @@ Page({
     this.closeEditor();
   },
 
-  async removeCategory(event: WechatMiniprogram.BaseEvent) {
+  async disableCategory(event: WechatMiniprogram.BaseEvent) {
     const id = String(event.currentTarget.dataset.id);
     const category = this.data.allCategories.find((value) => value.id === id);
     if (!category || this.data.busyCategories[id] || this.data.confirmingCategories[id]) {
@@ -262,6 +490,55 @@ Page({
       }
     } finally {
       this.setCategoryConfirming(id, false);
+    }
+  },
+
+  openDeleteDialog(event: WechatMiniprogram.BaseEvent) {
+    const id = String(event.currentTarget.dataset.id);
+    const category = this.data.allCategories.find((entry) => entry.id === id);
+    if (!category || this.data.busyCategories[id] || this.data.confirmingCategories[id]) return;
+    this.setData({
+      deleteDialogVisible: true,
+      pendingDeleteId: id,
+      deleteDialogTitle: `永久删除${category.parentId ? '二级' : '一级'}分类？`,
+      deleteDialogContent: category.parentId
+        ? '仅没有任何关联物品时可以删除，此操作无法恢复。'
+        : '仅没有任何二级分类时可以删除，此操作无法恢复。'
+    });
+  },
+  closeDeleteDialog() {
+    const id = this.data.pendingDeleteId;
+    if (id && this.data.busyCategories[id]) return;
+    this.setData({
+      deleteDialogVisible: false,
+      pendingDeleteId: '',
+      deleteDialogTitle: '',
+      deleteDialogContent: ''
+    });
+  },
+  async confirmDeleteCategory() {
+    const id = this.data.pendingDeleteId;
+    const category = this.data.allCategories.find((entry) => entry.id === id);
+    if (!category || this.data.busyCategories[id]) return;
+    this.setData({
+      deleteDialogVisible: false,
+      pendingDeleteId: '',
+      deleteDialogTitle: '',
+      deleteDialogContent: ''
+    });
+    this.setCategoryBusy(id, true);
+    try {
+      const result = await callApi<{ id: string; expectedVersion: number }, { id: string }>(
+        'categories.delete',
+        { id, expectedVersion: category.version }
+      );
+      if (!result.ok) {
+        showApiError(result.error);
+        return;
+      }
+      await this.load(false);
+    } finally {
+      this.setCategoryBusy(id, false);
     }
   },
 

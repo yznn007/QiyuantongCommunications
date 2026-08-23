@@ -116,6 +116,10 @@ class MemoryRepository implements InventoryRepository {
           }
         : null;
       const result = await handler({
+        listCategories: (includeDisabled = false) =>
+          Promise.resolve(
+            [...categories.values()].filter((category) => includeDisabled || category.enabled)
+          ),
         getCategory: (id) => {
           this.transactionCategoryGets += 1;
           return Promise.resolve(categories.get(id) ?? null);
@@ -123,6 +127,10 @@ class MemoryRepository implements InventoryRepository {
         saveCategory: (category) => {
           this.transactionCategorySaves += 1;
           categories.set(category.id, category);
+          return Promise.resolve();
+        },
+        deleteCategory: (id) => {
+          categories.delete(id);
           return Promise.resolve();
         },
         getCatalogRegistry: () => {
@@ -134,6 +142,8 @@ class MemoryRepository implements InventoryRepository {
           catalogRegistry = registry;
           return Promise.resolve();
         },
+        listItems: (includeDisabled = false) =>
+          Promise.resolve([...items.values()].filter((item) => includeDisabled || item.enabled)),
         getItem: (id) => Promise.resolve(items.get(id) ?? null),
         saveItem: (item) => {
           items.set(item.id, item);
@@ -648,5 +658,125 @@ describe('分类层级', () => {
     await expect(
       service.saveCategory({ id: child.id, name: child.name, parentId: '', sortOrder: 0 })
     ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+  });
+});
+
+describe('分类永久删除', () => {
+  it('删除空二级分类并释放名称占用', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '器材', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '工具', parentId: root.id, sortOrder: 0 });
+
+    await expect(
+      service.deleteCategory({ id: child.id, expectedVersion: child.version })
+    ).resolves.toEqual({ id: child.id });
+    await expect(repository.getCategory(child.id)).resolves.toBeNull();
+    await expect(
+      service.saveCategory({ name: '工具', parentId: root.id, sortOrder: 0 })
+    ).resolves.toMatchObject({ name: '工具', parentId: root.id });
+  });
+
+  it('阻止删除仍有二级分类或关联物品的分类', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '器材', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '工具', parentId: root.id, sortOrder: 0 });
+
+    await expect(
+      service.deleteCategory({ id: root.id, expectedVersion: root.version })
+    ).rejects.toMatchObject({
+      code: 'STATE_CONFLICT',
+      message: '请先处理该一级分类下的二级分类'
+    });
+
+    const item = await service.saveItem({
+      name: '螺丝刀',
+      categoryId: child.id,
+      trackingMode: 'quantity',
+      unit: '把',
+      imageFileIds: [],
+      note: ''
+    });
+    await service.toggleItem({ id: item.id, enabled: false, expectedVersion: item.version });
+    await expect(
+      service.deleteCategory({ id: child.id, expectedVersion: child.version })
+    ).rejects.toMatchObject({
+      code: 'STATE_CONFLICT',
+      message: '请先处理该二级分类下的物品'
+    });
+  });
+});
+
+describe('二级分类批量归属', () => {
+  it('整批移动到另一个一级分类并保留物品关联', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const source = await service.saveCategory({ name: '原分类', sortOrder: 0 });
+    const target = await service.saveCategory({ name: '目标分类', sortOrder: 1 });
+    const first = await service.saveCategory({ name: '工具', parentId: source.id, sortOrder: 0 });
+    const second = await service.saveCategory({ name: '耗材', parentId: source.id, sortOrder: 1 });
+    const item = await service.saveItem({
+      name: '螺丝刀',
+      categoryId: first.id,
+      trackingMode: 'quantity',
+      unit: '把',
+      imageFileIds: [],
+      note: ''
+    });
+
+    await expect(
+      service.reparentCategories({
+        categories: [
+          { id: first.id, expectedVersion: first.version },
+          { id: second.id, expectedVersion: second.version }
+        ],
+        parentId: target.id
+      })
+    ).resolves.toEqual([
+      expect.objectContaining({ id: first.id, parentId: target.id }),
+      expect.objectContaining({ id: second.id, parentId: target.id })
+    ]);
+    await expect(repository.getItem(item.id)).resolves.toMatchObject({ categoryId: first.id });
+  });
+
+  it('提升时含物品或目标重名会整批回滚', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const source = await service.saveCategory({ name: '原分类', sortOrder: 0 });
+    const target = await service.saveCategory({ name: '目标分类', sortOrder: 1 });
+    const empty = await service.saveCategory({ name: '工具', parentId: source.id, sortOrder: 0 });
+    const used = await service.saveCategory({ name: '耗材', parentId: source.id, sortOrder: 1 });
+    await service.saveItem({
+      name: '扎带',
+      categoryId: used.id,
+      trackingMode: 'quantity',
+      unit: '包',
+      imageFileIds: [],
+      note: ''
+    });
+
+    await expect(
+      service.reparentCategories({
+        categories: [
+          { id: empty.id, expectedVersion: empty.version },
+          { id: used.id, expectedVersion: used.version }
+        ],
+        parentId: ''
+      })
+    ).rejects.toMatchObject({
+      code: 'STATE_CONFLICT',
+      message: '含物品的二级分类不能提升为一级分类'
+    });
+    await expect(repository.getCategory(empty.id)).resolves.toMatchObject({ parentId: source.id });
+
+    await service.saveCategory({ name: '工具', parentId: target.id, sortOrder: 0 });
+    await expect(
+      service.reparentCategories({
+        categories: [{ id: empty.id, expectedVersion: empty.version }],
+        parentId: target.id
+      })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT', message: '目标层级已存在同名分类' });
+    await expect(repository.getCategory(empty.id)).resolves.toMatchObject({ parentId: source.id });
   });
 });
