@@ -149,14 +149,30 @@ class MemoryRepository implements InventoryRepository {
           items.set(item.id, item);
           return Promise.resolve();
         },
+        deleteItem: (id) => {
+          items.delete(id);
+          return Promise.resolve();
+        },
+        listInstances: (itemId) =>
+          Promise.resolve([...instances.values()].filter((instance) => instance.itemId === itemId)),
         getInstance: (id) => Promise.resolve(instances.get(id) ?? null),
         saveInstance: (instance) => {
           instances.set(instance.id, instance);
           return Promise.resolve();
         },
+        deleteInstance: (id) => {
+          instances.delete(id);
+          return Promise.resolve();
+        },
+        listMovements: (itemId) =>
+          Promise.resolve([...movements.values()].filter((movement) => movement.itemId === itemId)),
         getMovement: (id) => Promise.resolve(movements.get(id) ?? null),
         saveMovement: (movement) => {
           movements.set(movement.id, movement);
+          return Promise.resolve();
+        },
+        deleteMovement: (id) => {
+          movements.delete(id);
           return Promise.resolve();
         }
       });
@@ -705,6 +721,99 @@ describe('分类永久删除', () => {
       code: 'STATE_CONFLICT',
       message: '请先处理该二级分类下的物品'
     });
+  });
+});
+
+describe('停用物品永久删除', () => {
+  it('事务内级联删除物品、设备与库存记录并返回图片文件', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '器材', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '手机', parentId: root.id, sortOrder: 0 });
+    const created = await service.saveItem({
+      name: '测试手机',
+      categoryId: child.id,
+      trackingMode: 'serialized',
+      unit: '台',
+      imageFileIds: ['cloud://item.jpg'],
+      note: ''
+    });
+    const item = await service.toggleItem({
+      id: created.id,
+      enabled: false,
+      expectedVersion: created.version
+    });
+    const now = new Date('2026-08-23T00:00:00Z');
+    for (const id of ['device-a', 'device-b']) {
+      repository.instances.set(id, {
+        id,
+        itemId: item.id,
+        internalCode: `QYT-${id}`,
+        status: 'out_of_stock',
+        imageFileIds: [id === 'device-a' ? 'cloud://device.jpg' : 'cloud://item.jpg'],
+        note: '',
+        version: 1,
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+    for (const id of ['movement-a', 'movement-b']) {
+      repository.movements.set(id, {
+        id,
+        requestId: `request-${id}`,
+        itemId: item.id,
+        type: 'outbound',
+        quantity: 1,
+        beforeQuantity: 1,
+        afterQuantity: 0,
+        note: '',
+        occurredAt: now
+      });
+    }
+
+    const result = await service.deleteItem({ id: item.id, expectedVersion: item.version });
+
+    expect(repository.items.has(item.id)).toBe(false);
+    expect([...repository.instances.values()].filter((value) => value.itemId === item.id)).toEqual(
+      []
+    );
+    expect([...repository.movements.values()].filter((value) => value.itemId === item.id)).toEqual(
+      []
+    );
+    expect(result).toMatchObject({
+      id: item.id,
+      deletedInstanceCount: 2,
+      deletedMovementCount: 2
+    });
+    expect(result.fileIds).toEqual(['cloud://item.jpg', 'cloud://device.jpg']);
+  });
+
+  it('拒绝删除启用物品与过期版本', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '器材', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '手机', parentId: root.id, sortOrder: 0 });
+    const item = await service.saveItem({
+      name: '测试手机',
+      categoryId: child.id,
+      trackingMode: 'quantity',
+      unit: '台',
+      imageFileIds: [],
+      note: ''
+    });
+
+    await expect(
+      service.deleteItem({ id: item.id, expectedVersion: item.version })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT', message: '请先停用物品' });
+    const disabled = await service.toggleItem({
+      id: item.id,
+      enabled: false,
+      expectedVersion: item.version
+    });
+    await expect(
+      service.deleteItem({ id: item.id, expectedVersion: item.version })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+    expect(repository.items.get(item.id)?.version).toBe(disabled.version);
   });
 });
 

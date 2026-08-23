@@ -26,6 +26,17 @@ const router = createRouter(
     'items.get': (payload) => query.getItemDetail(payload),
     'items.save': (payload) => catalog.saveItem(payload),
     'items.toggle': (payload) => catalog.toggleItem(payload),
+    'items.delete': async (payload) => {
+      const { fileIds, ...result } = await catalog.deleteItem(payload);
+      if (fileIds.length > 0) {
+        try {
+          await cloud.deleteFile({ fileList: fileIds });
+        } catch (error) {
+          console.error('物品已删除，但云存储图片清理失败', { itemId: result.id, error });
+        }
+      }
+      return result;
+    },
     'stock.quantity': (payload, requestId) => stock.changeQuantity(payload, requestId),
     'devices.add': (payload, requestId) => stock.addDevice(payload, requestId),
     'devices.move': (payload, requestId) => stock.moveDevice(payload, requestId),

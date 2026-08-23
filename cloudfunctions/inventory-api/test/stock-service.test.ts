@@ -64,13 +64,18 @@ class MemoryRepository implements InventoryRepository {
         Promise.resolve([...this.items.values()].filter((item) => includeDisabled || item.enabled)),
       getItem: (id) => this.getItem(id),
       saveItem: (item) => this.saveItem(item),
+      deleteItem: () => Promise.resolve(),
+      listInstances: (itemId) => this.listInstances(itemId),
       getInstance: (id) => this.getInstance(id),
       saveInstance: (instance) => this.saveInstance(instance),
+      deleteInstance: () => Promise.resolve(),
+      listMovements: (itemId) => this.listMovements(itemId),
       getMovement: (id) => Promise.resolve(this.movements.get(id) ?? null),
       saveMovement: (movement) => {
         this.movements.set(movement.id, movement);
         return Promise.resolve();
-      }
+      },
+      deleteMovement: () => Promise.resolve()
     });
   }
 }

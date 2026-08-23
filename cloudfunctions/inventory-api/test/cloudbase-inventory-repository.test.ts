@@ -490,6 +490,37 @@ describe('CloudBase 仓储事务适配', () => {
     ).toHaveLength(2);
   });
 
+  it('物品关联数据查询与删除全部使用事务句柄', async () => {
+    const database = new AtomicRootDatabase({
+      items: [{ id: 'item-1', enabled: false }],
+      item_instances: [
+        { id: 'instance-1', itemId: 'item-1' },
+        { id: 'instance-other', itemId: 'item-other' }
+      ],
+      stock_movements: [
+        { id: 'movement-1', itemId: 'item-1' },
+        { id: 'movement-other', itemId: 'item-other' }
+      ]
+    });
+    const repository = new CloudbaseInventoryRepository(database);
+
+    await repository.runTransaction(async (handle) => {
+      const instances = await handle.listInstances('item-1');
+      const movements = await handle.listMovements('item-1');
+      for (const movement of movements) await handle.deleteMovement(movement.id);
+      for (const instance of instances) await handle.deleteInstance(instance.id);
+      await handle.deleteItem('item-1');
+    });
+
+    expect(database.collections.items).toEqual([]);
+    expect(database.collections.item_instances).toEqual([
+      expect.objectContaining({ id: 'instance-other' })
+    ]);
+    expect(database.collections.stock_movements).toEqual([
+      expect.objectContaining({ id: 'movement-other' })
+    ]);
+  });
+
   it('连续事务冲突最多重试三次并返回可操作的状态冲突', async () => {
     const database = new AtomicRootDatabase({});
     database.setHook = (collection, id) => {

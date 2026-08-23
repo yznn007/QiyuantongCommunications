@@ -10,10 +10,15 @@ export interface InventoryTransaction {
   listItems(includeDisabled?: boolean): Promise<Item[]>;
   getItem(id: string): Promise<Item | null>;
   saveItem(item: Item): Promise<void>;
+  deleteItem(id: string): Promise<void>;
+  listInstances(itemId: string): Promise<ItemInstance[]>;
   getInstance(id: string): Promise<ItemInstance | null>;
   saveInstance(instance: ItemInstance): Promise<void>;
+  deleteInstance(id: string): Promise<void>;
+  listMovements(itemId: string): Promise<StockMovement[]>;
   getMovement(id: string): Promise<StockMovement | null>;
   saveMovement(movement: StockMovement): Promise<void>;
+  deleteMovement(id: string): Promise<void>;
 }
 
 export interface InventoryRepository {

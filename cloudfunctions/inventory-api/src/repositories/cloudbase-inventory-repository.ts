@@ -242,12 +242,23 @@ export class CloudbaseInventoryRepository implements InventoryRepository {
               listItems: (includeDisabled = false) => listItemsFrom(database, includeDisabled),
               getItem: (id) => getDocument<Item>(database, COLLECTIONS.items, id),
               saveItem: (item) => saveDocument(database, COLLECTIONS.items, item.id, item),
+              deleteItem: (id) => deleteDocument(database, COLLECTIONS.items, id),
+              listInstances: (itemId) =>
+                queryDocuments<ItemInstance>(
+                  database.collection(COLLECTIONS.instances).where({ itemId })
+                ),
               getInstance: (id) => getDocument<ItemInstance>(database, COLLECTIONS.instances, id),
               saveInstance: (instance) =>
                 saveDocument(database, COLLECTIONS.instances, instance.id, instance),
+              deleteInstance: (id) => deleteDocument(database, COLLECTIONS.instances, id),
+              listMovements: (itemId) =>
+                queryDocuments<StockMovement>(
+                  database.collection(COLLECTIONS.movements).where({ itemId })
+                ),
               getMovement: (id) => getDocument<StockMovement>(database, COLLECTIONS.movements, id),
               saveMovement: (movement) =>
-                saveDocument(database, COLLECTIONS.movements, movement.id, movement)
+                saveDocument(database, COLLECTIONS.movements, movement.id, movement),
+              deleteMovement: (id) => deleteDocument(database, COLLECTIONS.movements, id)
             }),
           0 // 统一由外层控制整笔事务的三次重放预算。
         );

@@ -476,4 +476,37 @@ export class CatalogService {
       return serializeItem(item);
     });
   }
+
+  async deleteItem(payload: unknown) {
+    const input = asRecord(payload);
+    const id = requiredString(input.id, '缺少物品 ID', 64);
+    const requiredVersion = expectedVersion(input.expectedVersion);
+    return this.repository.runTransaction(async (transaction) => {
+      const current = await transaction.getItem(id);
+      if (!current) throw new DomainError('NOT_FOUND', '物品不存在');
+      assertVersion(current.version, requiredVersion);
+      if (current.enabled) throw new DomainError('STATE_CONFLICT', '请先停用物品');
+      const [instances, movements] = await Promise.all([
+        transaction.listInstances(id),
+        transaction.listMovements(id)
+      ]);
+      const fileIds = [
+        ...new Set(
+          [
+            ...current.imageFileIds,
+            ...instances.flatMap((instance) => instance.imageFileIds)
+          ].filter(Boolean)
+        )
+      ];
+      for (const movement of movements) await transaction.deleteMovement(movement.id);
+      for (const instance of instances) await transaction.deleteInstance(instance.id);
+      await transaction.deleteItem(current.id);
+      return {
+        id: current.id,
+        deletedInstanceCount: instances.length,
+        deletedMovementCount: movements.length,
+        fileIds
+      };
+    });
+  }
 }
