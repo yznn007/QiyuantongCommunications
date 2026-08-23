@@ -1,5 +1,5 @@
 <view wx:if="{{!hidden}}" class="floating-tab-shell">
-  <t-tab-bar value="{{value}}" shape="round" theme="tag" fixed="{{false}}" split="{{false}}" bordered="{{false}}" safe-area-inset-bottom="{{false}}" bindchange="onChange">
+  <t-tab-bar t-class="floating-tab-bar" value="{{value}}" shape="round" theme="tag" fixed="{{false}}" split="{{false}}" bordered="{{false}}" safe-area-inset-bottom="{{false}}" bindchange="onChange">
     <t-tab-bar-item wx:for="{{items}}" wx:key="value" value="{{item.value}}" icon="{{item.icon}}">{{item.label}}</t-tab-bar-item>
   </t-tab-bar>
 </view>

@@ -217,6 +217,20 @@ describe('TDesign 悬浮胶囊底部导航', () => {
     expect(template).toMatch(/<t-tab-bar-item\b[^>]*>\s*\{\{item\.label\}\}\s*<\/t-tab-bar-item>/);
   });
 
+  it('只由 TDesign 绘制一层悬浮胶囊表面', () => {
+    const template = readFileSync(templatePath, 'utf8');
+    const style = readFileSync(componentStylePath, 'utf8');
+    const tabBarTag = getOpeningTag(template, 't-tab-bar');
+
+    expect(tabBarTag).toContain('t-class="floating-tab-bar"');
+    expect(getCssDeclaration(style, '.floating-tab-shell', 'background')).toBe('transparent');
+    expect(getCssDeclaration(style, '.floating-tab-shell', 'border')).toBe('0');
+    expect(getCssDeclaration(style, '.floating-tab-shell', 'border-radius')).toBe('0');
+    expect(getCssDeclaration(style, '.floating-tab-shell', 'box-shadow')).toBe('none');
+    expect(getCssDeclaration(style, '.floating-tab-shell', 'overflow')).toBe('visible');
+    expect(getCssDeclaration(style, '.floating-tab-bar', 'margin')).toBe('0 !important');
+  });
+
   it('集中导航数据与 app.json 的三个 Tab 路径和文字交叉一致', () => {
     const appConfig = JSON.parse(readFileSync(appConfigPath, 'utf8')) as {
       tabBar?: { list: Array<{ pagePath: string; text: string }> };
