@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 const pageDirectory = resolve(import.meta.dirname, '../miniprogram/pages/categories');
 const template = readFileSync(resolve(pageDirectory, 'index.wxml'), 'utf8');
 const style = readFileSync(resolve(pageDirectory, 'index.wxss'), 'utf8');
+const source = readFileSync(resolve(pageDirectory, 'index.ts'), 'utf8');
 const config = JSON.parse(readFileSync(resolve(pageDirectory, 'index.json'), 'utf8')) as {
   navigationBarTitleText: string;
   navigationStyle?: string;
@@ -28,6 +29,7 @@ describe('分类工作台模板', () => {
       't-tabs': 'tdesign-miniprogram/tabs/tabs',
       't-tab-panel': 'tdesign-miniprogram/tab-panel/tab-panel',
       't-segmented': 'tdesign-miniprogram/segmented/segmented',
+      't-action-sheet': 'tdesign-miniprogram/action-sheet/action-sheet',
       't-popover': 'tdesign-miniprogram/popover/popover',
       't-checkbox': 'tdesign-miniprogram/checkbox/checkbox',
       't-checkbox-group': 'tdesign-miniprogram/checkbox-group/checkbox-group',
@@ -44,20 +46,20 @@ describe('分类工作台模板', () => {
       /<view class="sidebar-toggle-row">([\s\S]*?)<\/view>\s*<t-side-bar/
     );
     expect(toggleRow).not.toBeNull();
-    const toggleRowContent = toggleRow?.[1];
-    expect(toggleRowContent).toBeDefined();
-    if (!toggleRowContent) return;
-    expect(toggleRowContent).toContain('<t-popover');
+    const toggleRowContent = toggleRow?.[1] ?? '';
+    expect(toggleRowContent).not.toBe('');
+    expect(toggleRowContent).not.toContain('<t-popover');
     expect(toggleRowContent).toContain('aria-label="管理一级分类"');
-    expect(toggleRowContent).toContain('bind:tap="openRootMenu"');
+    expect(toggleRowContent).toContain('bind:tap="openRootActionSheet"');
     expect(toggleRowContent).toContain('bind:tap="toggleRootSidebar"');
     expect(toggleRowContent).not.toContain('aria-label="新增一级分类"');
     const sidebar = template.match(/<t-side-bar\b[\s\S]*?<\/t-side-bar>/)?.[0] ?? '';
-    expect(sidebar).not.toMatch(/\bvalue\s*=\s*"__add_root__"/);
-    expect(sidebar).toContain('class="root-add-skeleton"');
+    expect(sidebar).toContain('value="__add_root__"');
+    expect(sidebar).toContain('label="＋"');
     expect(sidebar).toContain('aria-label="新增一级分类"');
-    expect(sidebar).toContain('bind:tap="openRootEditor"');
-    expect(sidebar.indexOf('class="root-add-skeleton"')).toBeGreaterThan(
+    expect(sidebar).not.toContain('class="root-add-skeleton"');
+    expect(style).not.toContain('.root-add-skeleton');
+    expect(sidebar.indexOf('value="__add_root__"')).toBeGreaterThan(
       sidebar.indexOf('wx:for="{{roots}}"')
     );
     expect(template).not.toContain('<text wx:if="{{!sidebarCollapsed}}">一级分类</text>');
@@ -100,10 +102,13 @@ describe('分类工作台模板', () => {
     expect(style).toContain('--td-segmented-item-active-bg: var(--qyt-brand)');
   });
 
-  it('一级分类摘要与视图切换位于同一行，管理操作回到左侧一级栏', () => {
+  it('一级分类摘要与视图切换位于同一行，一级管理使用 TDesign 操作面板', () => {
     expect(template).toContain('group-toolbar-main');
-    expect(template).toContain('<t-popover');
-    expect(template).toContain('bind:tap="openRootMenu"');
+    expect(template).toContain('<t-action-sheet');
+    expect(template).toContain('items="{{rootActionItems}}"');
+    expect(template).toContain('bind:selected="onRootActionSelected"');
+    expect(source).toContain('rootActionSheetVisible');
+    expect(source).toContain('if (this.data.rootActionItems[actionIndex]?.disabled) return;');
     const toolbarStart = template.indexOf('<view class="group-toolbar group-toolbar-main">');
     const tabsStart = template.indexOf('<t-tabs', toolbarStart);
     const toolbar = template.slice(toolbarStart, tabsStart);
@@ -127,7 +132,7 @@ describe('分类工作台模板', () => {
     expect(template).not.toContain('class="inventory-tile"');
   });
 
-  it('新增物品入口位于列表或宫格末尾，不占用一级分类工具栏', () => {
+  it('新增物品入口位于全部和二级分类的列表或宫格末尾，不占用一级分类工具栏', () => {
     expect(template).toContain('aria-label="管理二级分类"');
     expect(template).toContain('bind:tap="openGroupMenu"');
     expect(template).toContain('wx:if="{{selectedGroup && selectedGroup.category && !batchMode}}"');
@@ -137,10 +142,23 @@ describe('分类工作台模板', () => {
     const toolbar = template.slice(toolbarStart, tabsStart);
     expect(toolbar).not.toContain('aria-label="新增物品"');
     expect(template.match(/aria-label="新增物品"/g)).toHaveLength(2);
+    expect(template.match(/wx:if="\{\{selectableChildCount > 0 && !batchMode\}\}"/g)).toHaveLength(
+      2
+    );
+    expect(
+      template.match(
+        /data-category-id="\{\{selectedGroup && selectedGroup.category \? selectedGroup.id : ''\}\}"/g
+      )
+    ).toHaveLength(2);
     expect(template).toMatch(/class="[^"]*item-add-shell[^"]*list-item-icon"/);
     expect(template).toMatch(/class="[^"]*item-add-shell[^"]*grid-item-icon"/);
-    expect(template).toContain(
-      'visibleItems.length === 0 && !(selectedGroup && selectedGroup.category)'
+    expect(template).toContain('visibleItems.length === 0 && selectableChildCount === 0');
+    expect(source).toContain(
+      "const categoryId = String(event.currentTarget.dataset.categoryId ?? '');"
+    );
+    expect(source).toContain("void wx.navigateTo({ url: '/pages/item-form/index' });");
+    expect(source).toContain(
+      'url: `/pages/item-form/index?categoryId=${encodeURIComponent(categoryId)}`'
     );
     expect(style).toContain('.item-add-shell');
     expect(style).toContain('border: 2rpx dashed var(--qyt-border)');
@@ -150,7 +168,7 @@ describe('分类工作台模板', () => {
   });
 
   it('分类操作菜单使用视口定位，避免在滚动区域中越界裁剪', () => {
-    expect(template.match(/<t-popover[\s\S]*?fixed="\{\{true\}\}"[\s\S]*?>/g)).toHaveLength(2);
+    expect(template.match(/<t-popover[\s\S]*?fixed="\{\{true\}\}"[\s\S]*?>/g)).toHaveLength(1);
   });
 
   it('不覆盖 TDesign 组件内部结构样式', () => {

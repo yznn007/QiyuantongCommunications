@@ -147,22 +147,6 @@
   flex: 1;
 }
 
-.root-add-skeleton {
-  display: flex;
-  min-height: 76rpx;
-  margin: 12rpx 12rpx 18rpx;
-  align-items: center;
-  justify-content: center;
-  border: 2rpx dashed var(--qyt-border);
-  border-radius: 14rpx;
-  background: var(--qyt-surface);
-  box-sizing: border-box;
-}
-
-.root-add-skeleton:active {
-  background: var(--qyt-brand-soft);
-}
-
 .group-pane {
   display: flex;
   min-width: 0;
@@ -222,16 +206,6 @@
   min-width: 0;
   align-items: center;
   gap: 2rpx;
-}
-
-.root-menu-actions {
-  display: flex;
-  min-width: 220rpx;
-  padding: 8rpx;
-  flex-direction: column;
-  align-items: stretch;
-  border-radius: var(--qyt-card-radius);
-  background: var(--qyt-surface);
 }
 
 .selected-root-name {

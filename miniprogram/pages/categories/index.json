@@ -17,6 +17,7 @@
     "t-tabs": "tdesign-miniprogram/tabs/tabs",
     "t-tab-panel": "tdesign-miniprogram/tab-panel/tab-panel",
     "t-segmented": "tdesign-miniprogram/segmented/segmented",
+    "t-action-sheet": "tdesign-miniprogram/action-sheet/action-sheet",
     "t-popover": "tdesign-miniprogram/popover/popover",
     "t-checkbox": "tdesign-miniprogram/checkbox/checkbox",
     "t-checkbox-group": "tdesign-miniprogram/checkbox-group/checkbox-group",
