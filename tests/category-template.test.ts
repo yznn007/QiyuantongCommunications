@@ -47,22 +47,19 @@ describe('分类工作台模板', () => {
     const toggleRowContent = toggleRow?.[1];
     expect(toggleRowContent).toBeDefined();
     if (!toggleRowContent) return;
-    const toggleButtons = [...toggleRowContent.matchAll(/<t-button\b[\s\S]*?\/>/g)].map(
-      ([button]) => button
-    );
-    expect(toggleButtons).toHaveLength(2);
-    const [addButton, collapseButton] = toggleButtons;
-    expect(addButton).toBeDefined();
-    expect(collapseButton).toBeDefined();
-    if (!addButton || !collapseButton) return;
-    expect(addButton).toContain('wx:if="{{!sidebarCollapsed}}"');
-    expect(addButton).toContain('icon="add"');
-    expect(addButton).toContain('aria-label="新增一级分类"');
-    expect(addButton).toContain('bind:tap="openRootEditor"');
-    expect(collapseButton).toContain('bind:tap="toggleRootSidebar"');
-    expect(toggleButtons.indexOf(addButton)).toBeLessThan(toggleButtons.indexOf(collapseButton));
+    expect(toggleRowContent).toContain('<t-popover');
+    expect(toggleRowContent).toContain('aria-label="管理一级分类"');
+    expect(toggleRowContent).toContain('bind:tap="openRootMenu"');
+    expect(toggleRowContent).toContain('bind:tap="toggleRootSidebar"');
+    expect(toggleRowContent).not.toContain('aria-label="新增一级分类"');
     const sidebar = template.match(/<t-side-bar\b[\s\S]*?<\/t-side-bar>/)?.[0] ?? '';
     expect(sidebar).not.toMatch(/\bvalue\s*=\s*"__add_root__"/);
+    expect(sidebar).toContain('class="root-add-skeleton"');
+    expect(sidebar).toContain('aria-label="新增一级分类"');
+    expect(sidebar).toContain('bind:tap="openRootEditor"');
+    expect(sidebar.indexOf('class="root-add-skeleton"')).toBeGreaterThan(
+      sidebar.indexOf('wx:for="{{roots}}"')
+    );
     expect(template).not.toContain('<text wx:if="{{!sidebarCollapsed}}">一级分类</text>');
     expect(template).toContain('<t-tabs');
     expect(template).toContain('wx:if="{{tabsVisible}}"');
@@ -103,10 +100,14 @@ describe('分类工作台模板', () => {
     expect(style).toContain('--td-segmented-item-active-bg: var(--qyt-brand)');
   });
 
-  it('一级分类摘要与视图切换位于同一行，管理操作收进 Popover', () => {
+  it('一级分类摘要与视图切换位于同一行，管理操作回到左侧一级栏', () => {
     expect(template).toContain('group-toolbar-main');
     expect(template).toContain('<t-popover');
     expect(template).toContain('bind:tap="openRootMenu"');
+    const toolbarStart = template.indexOf('<view class="group-toolbar group-toolbar-main">');
+    const tabsStart = template.indexOf('<t-tabs', toolbarStart);
+    const toolbar = template.slice(toolbarStart, tabsStart);
+    expect(toolbar).not.toContain('aria-label="管理一级分类"');
     expect(template).not.toContain('class="group-toolbar-controls"');
     expect(template).not.toContain('class="root-manage-actions"');
     expect(style).not.toContain('.group-toolbar-controls');
@@ -126,12 +127,23 @@ describe('分类工作台模板', () => {
     expect(template).not.toContain('class="inventory-tile"');
   });
 
-  it('选中二级分类时只保留新增与更多两个可见操作，不重复渲染标题', () => {
-    expect(template).toContain('aria-label="新增物品"');
+  it('新增物品入口位于列表或宫格末尾，不占用一级分类工具栏', () => {
     expect(template).toContain('aria-label="管理二级分类"');
     expect(template).toContain('bind:tap="openGroupMenu"');
     expect(template).toContain('wx:if="{{selectedGroup && selectedGroup.category && !batchMode}}"');
     expect(template).toContain('<t-checkbox-group\n          wx:elif="{{batchMode}}"');
+    const toolbarStart = template.indexOf('<view class="group-toolbar-actions">');
+    const tabsStart = template.indexOf('<t-tabs', toolbarStart);
+    const toolbar = template.slice(toolbarStart, tabsStart);
+    expect(toolbar).not.toContain('aria-label="新增物品"');
+    expect(template.match(/aria-label="新增物品"/g)).toHaveLength(2);
+    expect(template).toMatch(/class="[^"]*item-add-shell[^"]*list-item-icon"/);
+    expect(template).toMatch(/class="[^"]*item-add-shell[^"]*grid-item-icon"/);
+    expect(template).toContain(
+      'visibleItems.length === 0 && !(selectedGroup && selectedGroup.category)'
+    );
+    expect(style).toContain('.item-add-shell');
+    expect(style).toContain('border: 2rpx dashed var(--qyt-border)');
     expect(template).not.toContain('aria-label="编辑二级分类"');
     expect(template).not.toContain('aria-label="停用二级分类"');
     expect(template).not.toContain('aria-label="删除二级分类"');

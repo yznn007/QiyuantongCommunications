@@ -147,6 +147,22 @@
   flex: 1;
 }
 
+.root-add-skeleton {
+  display: flex;
+  min-height: 76rpx;
+  margin: 12rpx 12rpx 18rpx;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx dashed var(--qyt-border);
+  border-radius: 14rpx;
+  background: var(--qyt-surface);
+  box-sizing: border-box;
+}
+
+.root-add-skeleton:active {
+  background: var(--qyt-brand-soft);
+}
+
 .group-pane {
   display: flex;
   min-width: 0;
@@ -339,6 +355,17 @@
   border-radius: 16rpx;
   background: var(--qyt-surface-muted);
   box-sizing: border-box;
+}
+
+.item-add-shell {
+  border: 2rpx dashed var(--qyt-border);
+  background: var(--qyt-surface);
+}
+
+.item-add-copy {
+  color: var(--qyt-brand);
+  font-size: var(--qyt-body-size);
+  font-weight: 650;
 }
 
 .list-item-icon {
