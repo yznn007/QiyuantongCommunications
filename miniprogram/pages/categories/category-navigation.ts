@@ -1,20 +1,17 @@
 import type { CategoryGroup } from '../../utils/category-tree';
 
+export const ALL_GROUP_VALUE = '__all__';
 export const ADD_ROOT_CATEGORY_VALUE = '__add_root__';
 export const ADD_CHILD_CATEGORY_VALUE = '__add_child__';
-
-export interface GroupOffset {
-  id: string;
-  top: number;
-}
 
 export interface GroupTab {
   id: string;
   name: string;
 }
 
-export function buildGroupTabs(groups: CategoryGroup[]): GroupTab[] {
+export function buildGroupTabs(groups: readonly CategoryGroup[]): GroupTab[] {
   return [
+    { id: ALL_GROUP_VALUE, name: '全部' },
     ...groups.map((group) => ({ id: group.id, name: group.name })),
     { id: ADD_CHILD_CATEGORY_VALUE, name: '＋' }
   ];
@@ -24,22 +21,16 @@ export function resolveActiveGroupId(
   groups: readonly CategoryGroup[],
   preferredId: string
 ): string {
-  return groups.some((group) => group.id === preferredId) ? preferredId : (groups[0]?.id ?? '');
-}
-
-export function groupAnchorId(groupId: string): string {
-  return `category-group-${groupId}`;
-}
-
-export function findActiveGroupId(
-  offsets: readonly GroupOffset[],
-  scrollTop: number,
-  threshold = 16
-): string {
-  let activeId = offsets[0]?.id ?? '';
-  for (const offset of offsets) {
-    if (offset.top > scrollTop + threshold) break;
-    activeId = offset.id;
+  if (preferredId === ALL_GROUP_VALUE || groups.some((group) => group.id === preferredId)) {
+    return preferredId;
   }
-  return activeId;
+  return ALL_GROUP_VALUE;
+}
+
+export function selectVisibleGroups(
+  groups: readonly CategoryGroup[],
+  activeGroupId: string
+): CategoryGroup[] {
+  if (activeGroupId === ALL_GROUP_VALUE) return [...groups];
+  return groups.filter((group) => group.id === activeGroupId);
 }

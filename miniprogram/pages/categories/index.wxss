@@ -194,6 +194,13 @@
   flex: 1;
 }
 
+.group-toolbar-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2rpx;
+}
+
 .selected-root-line {
   display: flex;
   min-width: 0;
@@ -303,13 +310,6 @@
   font-size: var(--qyt-small-size);
 }
 
-.group-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: flex-end;
-}
-
 .group-menu-actions {
   display: flex;
   min-width: 210rpx;
@@ -323,17 +323,6 @@
   padding-right: 8rpx;
   color: var(--qyt-warning);
   font-size: var(--qyt-small-size);
-}
-
-.group-empty {
-  display: flex;
-  min-height: 112rpx;
-  padding: 16rpx 20rpx;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--qyt-muted);
-  font-size: var(--qyt-small-size);
-  box-sizing: border-box;
 }
 
 .item-list,

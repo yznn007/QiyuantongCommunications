@@ -37,7 +37,7 @@ describe('分类工作台模板', () => {
     });
   });
 
-  it('使用可折叠一级侧栏、二级选项卡和滚动锚点', () => {
+  it('使用可折叠一级侧栏、全部优先的二级选项卡和筛选内容区', () => {
     expect(template).toContain('<t-side-bar');
     expect(template).toContain('bind:change="onRootCategoryClick"');
     const toggleRow = template.match(
@@ -71,8 +71,9 @@ describe('分类工作台模板', () => {
     expect(template).not.toContain('>新增一级分类</t-button>');
     expect(template).not.toContain('>新增第一件</view>');
     expect(template.indexOf('<t-tabs')).toBeLessThan(template.indexOf('<scroll-view'));
-    expect(template).toContain('scroll-into-view="{{scrollIntoView}}"');
-    expect(template).toContain('id="category-group-{{group.id}}"');
+    expect(template).not.toContain('scroll-into-view="{{scrollIntoView}}"');
+    expect(template).not.toContain('id="category-group-{{group.id}}"');
+    expect(template).toContain('wx:for="{{visibleItems}}"');
     expect(template).toContain('bind:tap="toggleRootSidebar"');
   });
 
@@ -92,12 +93,12 @@ describe('分类工作台模板', () => {
     expect(template).toContain('<t-segmented');
     expect(template).toContain('value="{{itemViewMode}}"');
     expect(template).toContain('bind:change="onItemViewChange"');
-    expect(template).toContain('<t-cell-group wx:if="{{itemViewMode === \'list\'}}"');
+    expect(template).toContain('<t-cell-group wx:elif="{{itemViewMode === \'list\'}}"');
     expect(template).toContain('<t-grid wx:else column="3"');
     expect(template).not.toContain('stockItem.imageFileIds');
     expect(template).toContain('name="{{stockItem.iconName || \'layers\'}}"');
     expect(template).toContain('text="{{stockItem.name}}"');
-    expect(template.match(/wx:for="{{group\.items}}"/g)).toHaveLength(2);
+    expect(template.match(/wx:for="{{visibleItems}}"/g)).toHaveLength(2);
     expect(style).toContain('--td-segmented-bg-color: var(--qyt-surface-muted)');
     expect(style).toContain('--td-segmented-item-active-bg: var(--qyt-brand)');
   });
@@ -125,10 +126,12 @@ describe('分类工作台模板', () => {
     expect(template).not.toContain('class="inventory-tile"');
   });
 
-  it('二级分类标题只保留新增与更多两个可见操作', () => {
+  it('选中二级分类时只保留新增与更多两个可见操作，不重复渲染标题', () => {
     expect(template).toContain('aria-label="新增物品"');
     expect(template).toContain('aria-label="管理二级分类"');
     expect(template).toContain('bind:tap="openGroupMenu"');
+    expect(template).toContain('wx:if="{{selectedGroup && selectedGroup.category && !batchMode}}"');
+    expect(template).toContain('<t-checkbox-group\n          wx:elif="{{batchMode}}"');
     expect(template).not.toContain('aria-label="编辑二级分类"');
     expect(template).not.toContain('aria-label="停用二级分类"');
     expect(template).not.toContain('aria-label="删除二级分类"');

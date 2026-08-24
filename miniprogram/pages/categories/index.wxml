@@ -95,12 +95,41 @@
           </view>
           <view class="selected-root-meta">{{visibleItemCount}} 件匹配物品</view>
         </view>
-        <t-segmented
-          class="item-view-switch"
-          value="{{itemViewMode}}"
-          options="{{itemViewOptions}}"
-          bind:change="onItemViewChange"
-        />
+        <view class="group-toolbar-actions">
+          <t-button
+            wx:if="{{selectedGroup && selectedGroup.category && !batchMode}}"
+            size="small"
+            shape="circle"
+            variant="text"
+            icon="add"
+            aria-label="新增物品"
+            data-category-id="{{selectedGroup.id}}"
+            bind:tap="createItem"
+          />
+          <t-popover
+            wx:if="{{selectedGroup && selectedGroup.category && !batchMode}}"
+            visible="{{groupMenuVisibleId === selectedGroup.id}}"
+            fixed="{{true}}"
+            placement="bottom-right"
+            theme="light"
+            show-arrow="{{false}}"
+            data-id="{{selectedGroup.id}}"
+            bind:visible-change="onGroupMenuVisibleChange"
+          >
+            <t-button size="small" shape="circle" variant="text" icon="more" aria-label="管理二级分类" data-id="{{selectedGroup.id}}" bind:tap="openGroupMenu" />
+            <view slot="content" class="group-menu-actions">
+              <t-button size="small" variant="text" icon="edit" data-id="{{selectedGroup.id}}" bind:tap="editCategory">编辑</t-button>
+              <t-button size="small" variant="text" icon="poweroff" data-id="{{selectedGroup.id}}" bind:tap="disableCategory">停用</t-button>
+              <t-button size="small" theme="danger" variant="text" icon="delete" data-id="{{selectedGroup.id}}" bind:tap="openDeleteDialog">永久删除</t-button>
+            </view>
+          </t-popover>
+          <t-segmented
+            class="item-view-switch"
+            value="{{itemViewMode}}"
+            options="{{itemViewOptions}}"
+            bind:change="onItemViewChange"
+          />
+        </view>
       </view>
 
       <t-tabs
@@ -123,11 +152,8 @@
         scroll-y
         enhanced
         show-scrollbar="{{false}}"
-        scroll-with-animation
-        scroll-into-view="{{scrollIntoView}}"
-        bind:scroll="onGroupScroll"
       >
-        <view wx:if="{{keyword && visibleItemCount === 0}}" class="search-empty-note">
+        <view wx:if="{{keyword && visibleItems.length === 0}}" class="search-empty-note">
           没有匹配“{{keyword}}”的物品；二级分类仍可继续管理。
         </view>
         <view wx:if="{{groups.length === 0}}" class="content-empty">
@@ -136,7 +162,7 @@
           <text>点击上方“＋”继续建立分类。</text>
         </view>
         <t-checkbox-group
-          wx:else
+          wx:elif="{{batchMode}}"
           value="{{selectedChildIds}}"
           bind:change="onBatchSelectionChange"
         >
@@ -144,7 +170,6 @@
             wx:for="{{groups}}"
             wx:key="id"
             wx:for-item="group"
-            id="category-group-{{group.id}}"
             class="category-group {{group.id === '__legacy__' ? 'legacy' : ''}}"
           >
             <view class="group-heading">
@@ -153,84 +178,52 @@
                 <view class="group-title">{{group.name}}</view>
                 <view class="group-count">{{group.items.length}} 件物品</view>
               </view>
-              <view wx:if="{{group.category && !batchMode}}" class="group-actions">
-                <t-button size="small" shape="circle" variant="text" icon="add" aria-label="新增物品" data-category-id="{{group.id}}" bind:tap="createItem" />
-                <t-popover
-                  visible="{{groupMenuVisibleId === group.id}}"
-                  fixed="{{true}}"
-                  placement="bottom-right"
-                  theme="light"
-                  show-arrow="{{false}}"
-                  data-id="{{group.id}}"
-                  bind:visible-change="onGroupMenuVisibleChange"
-                >
-                  <t-button size="small" shape="circle" variant="text" icon="more" aria-label="管理二级分类" data-id="{{group.id}}" bind:tap="openGroupMenu" />
-                  <view slot="content" class="group-menu-actions">
-                    <t-button size="small" variant="text" icon="edit" data-id="{{group.id}}" bind:tap="editCategory">编辑</t-button>
-                    <t-button size="small" variant="text" icon="poweroff" data-id="{{group.id}}" bind:tap="disableCategory">停用</t-button>
-                    <t-button size="small" theme="danger" variant="text" icon="delete" data-id="{{group.id}}" bind:tap="openDeleteDialog">永久删除</t-button>
-                  </view>
-                </t-popover>
-              </view>
-              <view wx:elif="{{!group.category}}" class="legacy-note">编辑物品后迁移</view>
+              <view wx:if="{{!group.category}}" class="legacy-note">编辑物品后迁移</view>
             </view>
-
-            <view wx:if="{{group.items.length === 0}}" class="group-empty">
-              <text>此分类暂无物品</text>
-              <t-button
-                wx:if="{{group.category}}"
-                size="small"
-                shape="circle"
-                variant="text"
-                icon="add"
-                aria-label="新增物品"
-                data-category-id="{{group.id}}"
-                bind:tap="createItem"
-              />
-            </view>
-            <block wx:else>
-              <t-cell-group wx:if="{{itemViewMode === 'list'}}" class="item-list">
-                <t-cell
-                  wx:for="{{group.items}}"
-                  wx:key="id"
-                  wx:for-item="stockItem"
-                  hover="{{true}}"
-                  data-id="{{stockItem.id}}"
-                  bind:click="openItem"
-                >
-                  <view slot="image" class="item-icon-shell list-item-icon">
-                    <t-icon name="{{stockItem.iconName || 'layers'}}" size="48rpx" color="var(--qyt-brand)" />
-                  </view>
-                  <view slot="title" class="item-list-copy">
-                    <text class="item-list-name">{{stockItem.name}}</text>
-                    <text class="item-list-stock" wx:if="{{stockItem.trackingMode === 'quantity'}}">{{stockItem.quantity}}{{stockItem.unit}}</text>
-                    <text class="item-list-stock" wx:else>{{stockItem.inStockCount}} 台在库</text>
-                  </view>
-                </t-cell>
-              </t-cell-group>
-
-              <t-grid wx:else column="3" gutter="0" align="center" hover="{{true}}" border="{{false}}" class="item-grid">
-                <t-grid-item
-                  wx:for="{{group.items}}"
-                  wx:key="id"
-                  wx:for-item="stockItem"
-                  image="slot"
-                  text="{{stockItem.name}}"
-                  data-id="{{stockItem.id}}"
-                  bind:click="openItem"
-                >
-                  <view slot="image" class="item-icon-shell grid-item-icon">
-                    <t-icon name="{{stockItem.iconName || 'layers'}}" size="56rpx" color="var(--qyt-brand)" />
-                  </view>
-                  <view slot="description" class="grid-stock-value">
-                    <text wx:if="{{stockItem.trackingMode === 'quantity'}}">{{stockItem.quantity}}{{stockItem.unit}}</text>
-                    <text wx:else>{{stockItem.inStockCount}} 台在库</text>
-                  </view>
-                </t-grid-item>
-              </t-grid>
-            </block>
           </view>
         </t-checkbox-group>
+        <view wx:elif="{{visibleItems.length === 0}}" class="content-empty">
+          <t-icon name="folder" size="56rpx" color="var(--qyt-muted)" />
+          <view>{{activeGroupId === '__all__' ? '暂无物品' : '此分类暂无物品'}}</view>
+        </view>
+        <t-cell-group wx:elif="{{itemViewMode === 'list'}}" class="item-list">
+          <t-cell
+            wx:for="{{visibleItems}}"
+            wx:key="id"
+            wx:for-item="stockItem"
+            hover="{{true}}"
+            data-id="{{stockItem.id}}"
+            bind:click="openItem"
+          >
+            <view slot="image" class="item-icon-shell list-item-icon">
+              <t-icon name="{{stockItem.iconName || 'layers'}}" size="48rpx" color="var(--qyt-brand)" />
+            </view>
+            <view slot="title" class="item-list-copy">
+              <text class="item-list-name">{{stockItem.name}}</text>
+              <text class="item-list-stock" wx:if="{{stockItem.trackingMode === 'quantity'}}">{{stockItem.quantity}}{{stockItem.unit}}</text>
+              <text class="item-list-stock" wx:else>{{stockItem.inStockCount}} 台在库</text>
+            </view>
+          </t-cell>
+        </t-cell-group>
+        <t-grid wx:else column="3" gutter="0" align="center" hover="{{true}}" border="{{false}}" class="item-grid">
+          <t-grid-item
+            wx:for="{{visibleItems}}"
+            wx:key="id"
+            wx:for-item="stockItem"
+            image="slot"
+            text="{{stockItem.name}}"
+            data-id="{{stockItem.id}}"
+            bind:click="openItem"
+          >
+            <view slot="image" class="item-icon-shell grid-item-icon">
+              <t-icon name="{{stockItem.iconName || 'layers'}}" size="56rpx" color="var(--qyt-brand)" />
+            </view>
+            <view slot="description" class="grid-stock-value">
+              <text wx:if="{{stockItem.trackingMode === 'quantity'}}">{{stockItem.quantity}}{{stockItem.unit}}</text>
+              <text wx:else>{{stockItem.inStockCount}} 台在库</text>
+            </view>
+          </t-grid-item>
+        </t-grid>
         <view class="content-safe" />
       </scroll-view>
     </view>

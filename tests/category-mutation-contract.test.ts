@@ -39,13 +39,10 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 
 interface CategoryPageDefinition {
   data: Record<string, unknown>;
-  groupOffsets: Array<{ id: string; top: number }>;
-  scrollSyncLocked: boolean;
   toggleRootSidebar(): void;
   onItemViewChange(event: { detail: { value: string } }): void;
   onRootCategoryClick(event: { detail: { value: string } }): void;
   onGroupTabClick(event: { detail: { value: string } }): void;
-  onGroupScroll(event: { detail: { scrollTop: number } }): void;
   openDeleteDialog(event: { currentTarget: { dataset: { id: string } } }): void;
   confirmDeleteCategory(): Promise<void>;
   submitBatchReparent(): Promise<void>;
@@ -164,25 +161,23 @@ describe('分类工作台 mutation 契约', () => {
     expect(page.data.activeGroupId).toBe('child-a');
   });
 
-  it('二级选项卡点击定位锚点，滚动时反向同步选项卡', async () => {
+  it('二级选项卡筛选物品，全部标签恢复完整列表', async () => {
     const page = await createCategoryPage();
     Object.assign(page.data, {
       groups: [
-        { id: 'child-a', name: 'A', category: null, items: [] },
-        { id: 'child-b', name: 'B', category: null, items: [] }
+        { id: 'child-a', name: 'A', category: null, items: [{ id: 'item-a' }] },
+        { id: 'child-b', name: 'B', category: null, items: [{ id: 'item-b' }] }
       ],
       activeGroupId: 'child-a'
     });
 
     page.onGroupTabClick({ detail: { value: 'child-b' } });
-    expect(page.data.scrollIntoView).toBe('category-group-child-b');
-    page.scrollSyncLocked = false;
-    page.groupOffsets = [
-      { id: 'child-a', top: 0 },
-      { id: 'child-b', top: 260 }
-    ];
-    page.onGroupScroll({ detail: { scrollTop: 250 } });
     expect(page.data.activeGroupId).toBe('child-b');
+    expect(page.data.visibleItems).toEqual([{ id: 'item-b' }]);
+
+    page.onGroupTabClick({ detail: { value: '__all__' } });
+    expect(page.data.activeGroupId).toBe('__all__');
+    expect(page.data.visibleItems).toEqual([{ id: 'item-a' }, { id: 'item-b' }]);
   });
 
   it('物品视图默认列表并可切换宫格且保留分类状态', async () => {

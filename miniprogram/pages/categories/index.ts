@@ -15,11 +15,10 @@ import { currentAppearancePresentation, syncAppearance } from '../../utils/appea
 import {
   ADD_CHILD_CATEGORY_VALUE,
   ADD_ROOT_CATEGORY_VALUE,
+  ALL_GROUP_VALUE,
   buildGroupTabs,
-  findActiveGroupId,
-  groupAnchorId,
   resolveActiveGroupId,
-  type GroupOffset,
+  selectVisibleGroups,
   type GroupTab
 } from './category-navigation';
 
@@ -34,10 +33,6 @@ const initialAppearance = currentAppearancePresentation();
 
 Page({
   loadEpoch: 0,
-  groupOffsets: [] as GroupOffset[],
-  lastGroupScrollTop: 0,
-  scrollSyncLocked: false,
-  scrollUnlockTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   data: {
     appearanceStyle: initialAppearance.style,
     topInsetPx: initialAppearance.topInsetPx,
@@ -48,6 +43,8 @@ Page({
     selectedRootName: '',
     selectedRootIsVirtual: false,
     groups: [] as CategoryGroup[],
+    visibleItems: [] as Item[],
+    selectedGroup: null as CategoryGroup | null,
     groupTabs: [] as GroupTab[],
     tabsVisible: false,
     allCategories: [] as Category[],
@@ -56,8 +53,7 @@ Page({
     visibleItemCount: 0,
     selectableChildCount: 0,
     sidebarCollapsed: false,
-    activeGroupId: '',
-    scrollIntoView: '',
+    activeGroupId: ALL_GROUP_VALUE,
     itemViewMode: 'list' as ItemViewMode,
     itemViewOptions: ITEM_VIEW_OPTIONS,
     rootMenuVisible: false,
@@ -95,9 +91,6 @@ Page({
   onPullDownRefresh() {
     void this.load(false).finally(() => wx.stopPullDownRefresh());
   },
-  onUnload() {
-    if (this.scrollUnlockTimer !== undefined) clearTimeout(this.scrollUnlockTimer);
-  },
 
   async load(showLoading = true) {
     const requestEpoch = ++this.loadEpoch;
@@ -131,26 +124,31 @@ Page({
   applySnapshot(snapshot: CategoryWorkbenchSnapshot, keyword?: string) {
     const nextKeyword = keyword ?? this.data.keyword;
     const activeGroupId = resolveActiveGroupId(snapshot.groups, this.data.activeGroupId);
+    const visibleGroups = selectVisibleGroups(snapshot.groups, activeGroupId);
+    const selectedGroup =
+      activeGroupId === ALL_GROUP_VALUE
+        ? null
+        : (snapshot.groups.find((group) => group.id === activeGroupId) ?? null);
+    const visibleItems = visibleGroups.flatMap((group) => group.items);
     const groupTabs = buildGroupTabs(snapshot.groups);
     const tabsChanged =
       groupTabs.map((tab) => tab.id).join('|') !==
       this.data.groupTabs.map((tab) => tab.id).join('|');
     const apply = () =>
-      this.setData(
-        {
-          loading: false,
-          loadFailed: false,
-          ...snapshot,
-          selectedRootIsVirtual: snapshot.selectedRootId === UNASSIGNED_ROOT_ID,
-          groupTabs,
-          tabsVisible: true,
-          keyword: nextKeyword,
-          activeGroupId,
-          scrollIntoView: activeGroupId ? groupAnchorId(activeGroupId) : '',
-          selectableChildCount: snapshot.groups.filter((group) => Boolean(group.category)).length
-        },
-        () => this.measureGroupOffsets()
-      );
+      this.setData({
+        loading: false,
+        loadFailed: false,
+        ...snapshot,
+        selectedRootIsVirtual: snapshot.selectedRootId === UNASSIGNED_ROOT_ID,
+        groupTabs,
+        tabsVisible: true,
+        keyword: nextKeyword,
+        activeGroupId,
+        selectedGroup,
+        visibleItems,
+        visibleItemCount: visibleItems.length,
+        selectableChildCount: snapshot.groups.filter((group) => Boolean(group.category)).length
+      });
     if (tabsChanged && this.data.tabsVisible) {
       this.setData({ tabsVisible: false }, apply);
     } else {
@@ -202,7 +200,7 @@ Page({
   onItemViewChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
     const value = String(event.detail.value);
     if ((value !== 'list' && value !== 'grid') || value === this.data.itemViewMode) return;
-    this.setData({ itemViewMode: value as ItemViewMode }, () => this.measureGroupOffsets());
+    this.setData({ itemViewMode: value as ItemViewMode });
   },
   onRootCategoryClick(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
     const value = event.detail.value;
@@ -212,7 +210,7 @@ Page({
     }
     if (value === this.data.selectedRootId) return;
     this.setData({
-      activeGroupId: '',
+      activeGroupId: ALL_GROUP_VALUE,
       batchMode: false,
       selectedChildIds: [],
       targetPickerValue: [],
@@ -228,49 +226,21 @@ Page({
       this.openChildEditor();
       return;
     }
-    if (!this.data.groups.some((group) => group.id === value)) return;
-    this.lockGroupScrollSync();
-    this.setData({ activeGroupId: value, scrollIntoView: groupAnchorId(value) });
-  },
-  lockGroupScrollSync() {
-    this.scrollSyncLocked = true;
-    if (this.scrollUnlockTimer !== undefined) clearTimeout(this.scrollUnlockTimer);
-    this.scrollUnlockTimer = setTimeout(() => {
-      this.scrollSyncLocked = false;
-      this.scrollUnlockTimer = undefined;
-    }, 400);
-  },
-  onGroupScroll(event: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
-    this.lastGroupScrollTop = event.detail.scrollTop;
-    if (this.scrollSyncLocked) return;
-    const activeGroupId = findActiveGroupId(this.groupOffsets, event.detail.scrollTop, 16);
-    if (activeGroupId && activeGroupId !== this.data.activeGroupId) {
-      this.setData({ activeGroupId, scrollIntoView: '' });
-    }
-  },
-  measureGroupOffsets() {
-    if (typeof wx.createSelectorQuery !== 'function' || this.data.groups.length === 0) {
-      this.groupOffsets = [];
+    if (value !== ALL_GROUP_VALUE && !this.data.groups.some((group) => group.id === value)) {
       return;
     }
-    const query = wx.createSelectorQuery().in(this);
-    query.select('.group-scroll').boundingClientRect();
-    query.selectAll('.category-group').boundingClientRect();
-    query.exec((results: unknown[]) => {
-      const scrollRect = results[0] as
-        WechatMiniprogram.BoundingClientRectCallbackResult | undefined;
-      const groupRects = results[1] as
-        WechatMiniprogram.BoundingClientRectCallbackResult[] | undefined;
-      if (!scrollRect || !groupRects || groupRects.length !== this.data.groups.length) {
-        this.groupOffsets = [];
-        return;
-      }
-      this.groupOffsets = groupRects
-        .map((rect, index) => ({
-          id: this.data.groups[index]?.id ?? '',
-          top: rect.top - scrollRect.top + this.lastGroupScrollTop
-        }))
-        .filter((offset) => Boolean(offset.id));
+    const visibleGroups = selectVisibleGroups(this.data.groups, value);
+    const selectedGroup =
+      value === ALL_GROUP_VALUE
+        ? null
+        : (this.data.groups.find((group) => group.id === value) ?? null);
+    const visibleItems = visibleGroups.flatMap((group) => group.items);
+    this.setData({
+      activeGroupId: value,
+      selectedGroup,
+      visibleItems,
+      visibleItemCount: visibleItems.length,
+      groupMenuVisibleId: ''
     });
   },
   onSearchChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
