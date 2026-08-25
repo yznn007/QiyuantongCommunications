@@ -50,7 +50,7 @@
 
 | 集合 | 关键字段 | 不变量 |
 | --- | --- | --- |
-| `part_categories` | `name`、`parentId?`、`description`、`imageFileId?` | 任意层级；不得形成环；归档前必须没有活动子分类和活动 Part。 |
+| `part_categories` | `name`、`parentId?`、`description`、`imageFileId?`、活动关系计数 | 任意层级；不得形成环；归档前必须没有活动子分类、Part 或分类默认参数。 |
 | `parts` | `ipn`、`name`、`description`、`revision`、`categoryId?`、`unit`、`quantityPrecision`、`trackingMode`、`variantOfPartId?`、`barcode?`、`flags`、`activeVariantCount`、`imageFileId?` | `ipn` 全局唯一；`quantityPrecision` 为 0–6；模板自身不持有库存，`activeVariantCount` 防止模板降级或归档，变体各自持有库存。 |
 | `parameter_templates` | `name`、`modelType`、`description`、`unit?`、`choices?`、`isCheckbox`、`uniqueScope`、活动引用计数 | 参数只存元数据，不能驱动库存业务规则；有活动默认值或 Part 参数时不能归档或改变结构。 |
 | `category_parameter_defaults` | `categoryId`、`templateId`、`defaultValue` | 新建 Part 时从本分类及祖先分类应用非唯一模板默认值。 |
@@ -114,7 +114,7 @@ CloudBase 事务仅支持服务端、事务内按文档 ID 操作，且单笔最
 
 `scan.resolve` 按以下顺序解析：带版本的内部 `StockItem` 码、库存实体条码、可唯一定位的序列号、带版本的内部 `Part` 码、Part 外部条码与 IPN。成功结果为 `stockItem` 或 `part`；无法唯一定位时必须返回明确错误，而不是猜测扣减对象。
 
-归档不是删除。Part、分类、地点、状态、参数模板、用户组、用户、库存实体和邀请均通过状态或归档字段退出日常操作。归档前必须拒绝会遗留活动关系的操作：例如非零库存或活动变体的 Part、含活动库存或子地点的地点、含活动子类或 Part 的分类、仍被分类默认值或 Part 参数引用的参数模板、当前默认库存状态。库存追踪、库存命令和完成的盘点永远保留。
+归档不是删除。Part、分类、地点、状态、参数模板、用户组、用户、库存实体和邀请均通过状态或归档字段退出日常操作。归档前必须拒绝会遗留活动关系的操作：例如非零库存或活动变体的 Part、含活动库存或子地点的地点、含活动子类、Part 或分类默认参数的分类、仍被分类默认值或 Part 参数引用的参数模板、当前默认库存状态。库存追踪、库存命令和完成的盘点永远保留。
 
 ## 7. API 与前端边界
 

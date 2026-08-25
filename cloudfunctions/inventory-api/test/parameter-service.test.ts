@@ -236,6 +236,40 @@ describe('ParameterService 模板', () => {
     ).resolves.toMatchObject({ archivedAt: expect.any(Date) });
   });
 
+  it('分类有活动参数默认值时不能归档', async () => {
+    const { repository, ownerActor } = await createOwnerFixture();
+    const parameters = new ParameterService(repository);
+    const catalog = new PartCatalogService(repository, parameters);
+    const category = await catalog.saveCategory(ownerActor, { id: 'tools', name: '工具' });
+    const template = await parameters.saveTemplate(ownerActor, {
+      id: 'material',
+      name: '材质',
+      uniqueScope: 'none'
+    });
+    const parameterDefault = await parameters.saveCategoryDefault(ownerActor, {
+      categoryId: category.id,
+      templateId: template.id,
+      defaultValue: '钢'
+    });
+    const referencedCategory = await repository.get('partCategories', category.id);
+    if (!referencedCategory) throw new Error('分类缺失');
+
+    await expect(
+      catalog.archiveCategory(ownerActor, category.id, referencedCategory.version, '停用分类')
+    ).rejects.toMatchObject({ code: 'ARCHIVE_CONFLICT' });
+    await parameters.archiveCategoryDefault(
+      ownerActor,
+      parameterDefault.id,
+      parameterDefault.version,
+      '清理默认值'
+    );
+    const unreferencedCategory = await repository.get('partCategories', category.id);
+    if (!unreferencedCategory) throw new Error('分类缺失');
+    await expect(
+      catalog.archiveCategory(ownerActor, category.id, unreferencedCategory.version, '停用分类')
+    ).resolves.toMatchObject({ archivedAt: expect.any(Date) });
+  });
+
   it('默认值计划会拒绝分类或默认值在执行前发生变化', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     const parameters = new ParameterService(repository);

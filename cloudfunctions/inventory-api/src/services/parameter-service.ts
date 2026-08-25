@@ -285,7 +285,13 @@ export class ParameterService {
         currentActor.userId,
         now
       );
-      await this.touchCategory(transaction, category, currentActor.userId, now);
+      await this.adjustCategoryDefaultCount(
+        transaction,
+        category.id,
+        1,
+        currentActor.userId,
+        now
+      );
       return parameterDefault;
     });
   }
@@ -358,10 +364,13 @@ export class ParameterService {
         currentActor.userId,
         now
       );
-      const category = await transaction.get('partCategories', parameterDefault.categoryId);
-      if (category && !isArchived(category)) {
-        await this.touchCategory(transaction, category, currentActor.userId, now);
-      }
+      await this.adjustCategoryDefaultCount(
+        transaction,
+        parameterDefault.categoryId,
+        -1,
+        currentActor.userId,
+        now
+      );
       return archived;
     });
   }
@@ -682,6 +691,36 @@ export class ParameterService {
   ): Promise<void> {
     await transaction.set('partCategories', category.id, {
       ...category,
+      version: category.version + 1,
+      updatedAt: now,
+      updatedByUserId: actorUserId
+    });
+  }
+
+  private async adjustCategoryDefaultCount(
+    transaction: CoreTransaction,
+    categoryId: string,
+    delta: number,
+    actorUserId: string,
+    now: Date
+  ): Promise<void> {
+    const category = await transaction.get('partCategories', categoryId);
+    if (!category || isArchived(category)) {
+      throw new DomainError('STATE_CONFLICT', '分类不可用');
+    }
+    if (
+      !Number.isSafeInteger(category.activeParameterDefaultCount) ||
+      category.activeParameterDefaultCount < 0
+    ) {
+      throw new DomainError('STATE_CONFLICT', '分类活动参数默认值计数异常');
+    }
+    const nextCount = category.activeParameterDefaultCount + delta;
+    if (!Number.isSafeInteger(nextCount) || nextCount < 0) {
+      throw new DomainError('STATE_CONFLICT', '分类活动参数默认值计数不一致');
+    }
+    await transaction.set('partCategories', category.id, {
+      ...category,
+      activeParameterDefaultCount: nextCount,
       version: category.version + 1,
       updatedAt: now,
       updatedByUserId: actorUserId

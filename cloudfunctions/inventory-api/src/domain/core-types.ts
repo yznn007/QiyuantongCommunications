@@ -76,6 +76,7 @@ export interface PartCategory extends AuditedRecord, ArchivedRecord {
   imageFileId?: string;
   activeChildCount: number;
   activePartCount: number;
+  activeParameterDefaultCount: number;
 }
 
 export interface Part extends AuditedRecord, ArchivedRecord {

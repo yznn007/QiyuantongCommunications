@@ -139,6 +139,7 @@ export class PartCatalogService {
         ...(input.imageFileId?.trim() ? { imageFileId: input.imageFileId.trim() } : {}),
         activeChildCount: 0,
         activePartCount: 0,
+        activeParameterDefaultCount: 0,
         version: 1,
         createdAt: now,
         createdByUserId: currentActor.userId,
@@ -217,8 +218,13 @@ export class PartCatalogService {
       assertExpectedVersion(category.version, expectedVersion);
       assertActiveCount(category.activeChildCount, '分类活动子级');
       assertActiveCount(category.activePartCount, '分类活动物料');
-      if (category.activeChildCount > 0 || category.activePartCount > 0) {
-        throw new DomainError('ARCHIVE_CONFLICT', '分类仍有活动子分类或物料，不能归档');
+      assertActiveCount(category.activeParameterDefaultCount, '分类活动参数默认值');
+      if (
+        category.activeChildCount > 0 ||
+        category.activePartCount > 0 ||
+        category.activeParameterDefaultCount > 0
+      ) {
+        throw new DomainError('ARCHIVE_CONFLICT', '分类仍有活动子分类、物料或参数默认值，不能归档');
       }
       const now = new Date();
       if (category.parentId) {
