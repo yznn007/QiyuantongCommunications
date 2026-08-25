@@ -44,6 +44,10 @@ class HandlerFailure {
   constructor(readonly cause: unknown) {}
 }
 
+class DatabaseFailure {
+  constructor(readonly cause: unknown) {}
+}
+
 function errorText(error: unknown): string[] {
   if (!error || typeof error !== 'object') return [String(error)];
   const record = error as Record<string, unknown>;
@@ -139,17 +143,30 @@ export class CloudbaseCoreInventoryRepository implements CoreInventoryRepository
         return await this.database.runTransaction(async (database) => {
           try {
             return await handler({
-              get: (collection, id) => getDocument(database, physicalName(collection), id),
-              set: (collection, id, value) =>
-                setDocument(database, physicalName(collection), id, value)
+              get: async (collection, id) => {
+                try {
+                  return await getDocument(database, physicalName(collection), id);
+                } catch (error) {
+                  throw new DatabaseFailure(error);
+                }
+              },
+              set: async (collection, id, value) => {
+                try {
+                  await setDocument(database, physicalName(collection), id, value);
+                } catch (error) {
+                  throw new DatabaseFailure(error);
+                }
+              }
             });
           } catch (error) {
+            if (error instanceof DatabaseFailure) throw error;
             throw new HandlerFailure(error);
           }
         }, 0);
       } catch (error) {
         if (error instanceof HandlerFailure) throw error.cause;
-        if (!isTransactionConflict(error)) throw error;
+        const databaseError = error instanceof DatabaseFailure ? error.cause : error;
+        if (!isTransactionConflict(databaseError)) throw databaseError;
         if (attempt === TRANSACTION_ATTEMPTS) {
           throw new DomainError('STATE_CONFLICT', '数据正在被其他操作更新，请重试');
         }

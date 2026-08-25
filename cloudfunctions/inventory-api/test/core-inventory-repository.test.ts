@@ -62,6 +62,22 @@ describe('核心库存仓储事务', () => {
     }
   });
 
+  it('tx.set 直接抛出的真实数据库冲突会被重放并在下一次成功', async () => {
+    const database = new AtomicFakeDatabase();
+    database.failWithConflictOnSetForRuns = 1;
+    const repository = new CloudbaseCoreInventoryRepository(database);
+    let calls = 0;
+
+    await repository.runTransaction(async (transaction) => {
+      calls += 1;
+      await transaction.set('parts', 'part-1', partFixture('part-1'));
+    });
+
+    expect(calls).toBe(2);
+    expect(database.transactionRuns).toBe(2);
+    expect(database.rows('parts')).toContainEqual(expect.objectContaining({ id: 'part-1' }));
+  });
+
   it('非事务查询按条件和排序分页读取全部库存实体', async () => {
     const parts = Array.from({ length: 205 }, (_, index) => {
       const sequence = String(204 - index).padStart(3, '0');

@@ -91,7 +91,7 @@ class FakeQuery implements QueryLike {
   }
 }
 
-function documentFor(rows: Row[], id: string): DocumentLike {
+function documentFor(rows: Row[], id: string, beforeSet?: () => void): DocumentLike {
   return {
     async get(): Promise<{ data: unknown }> {
       const row = rows.find((entry) => entry.id === id || entry._id === id);
@@ -99,6 +99,7 @@ function documentFor(rows: Row[], id: string): DocumentLike {
       return { data: clone(row) };
     },
     async set({ data }: { data: Row }): Promise<void> {
+      beforeSet?.();
       const next = { id, ...clone(data) };
       const index = rows.findIndex((entry) => entry.id === id || entry._id === id);
       if (index < 0) rows.push(next);
@@ -110,6 +111,7 @@ function documentFor(rows: Row[], id: string): DocumentLike {
 export class AtomicFakeDatabase {
   transactionRuns = 0;
   failWithConflictForRuns = 0;
+  failWithConflictOnSetForRuns = 0;
   readonly retryBudgets: Array<number | undefined> = [];
   private revision = 0;
 
@@ -132,7 +134,15 @@ export class AtomicFakeDatabase {
     const startRevision = this.revision;
     const working = clone(this.collections);
     const transaction: TransactionDatabaseLike = {
-      collection: (name) => ({ doc: (id) => documentFor((working[name] ??= []), id) })
+      collection: (name) => ({
+        doc: (id) =>
+          documentFor((working[name] ??= []), id, () => {
+            if (this.failWithConflictOnSetForRuns > 0) {
+              this.failWithConflictOnSetForRuns -= 1;
+              throw conflict();
+            }
+          })
+      })
     };
     const result = await handler(transaction);
     if (this.failWithConflictForRuns > 0) {
