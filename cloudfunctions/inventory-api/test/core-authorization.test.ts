@@ -45,6 +45,43 @@ describe('OpenID 身份初始化', () => {
     await expect(repository.get('users', hashOpenid('owner-openid'))).resolves.toBeNull();
   });
 
+  it('停用用户不能消耗有效邀请', async () => {
+    const { repository, ownerActor } = await createOwnerFixture();
+    const admin = new AdminService(repository);
+    const openid = 'disabled-member-openid';
+    const userId = hashOpenid(openid);
+    const now = new Date('2026-08-25T00:00:00.000Z');
+    await repository.runTransaction(async (transaction) => {
+      await transaction.set('users', userId, {
+        id: userId,
+        displayName: '已停用用户',
+        active: false,
+        version: 1,
+        createdAt: now,
+        createdByUserId: ownerActor.userId,
+        updatedAt: now,
+        updatedByUserId: ownerActor.userId
+      });
+    });
+    await admin.saveGroup(ownerActor, {
+      id: 'part-viewer',
+      name: '物料查看员',
+      rolePermissions: { part: ['view'] }
+    });
+    const invite = await admin.createInvite(ownerActor, {
+      targetOpenid: openid,
+      groupIds: ['part-viewer']
+    });
+
+    await expect(new BootstrapService(repository).bootstrap(openid)).rejects.toMatchObject({
+      code: 'AUTH_FORBIDDEN'
+    });
+    await expect(repository.get('userInvites', invite.id)).resolves.toMatchObject({
+      state: 'pending',
+      version: invite.version
+    });
+  });
+
   it('多个用户组的同一角色权限取并集，停用用户立即失权', async () => {
     const { repository, authorization, ownerActor } = await createOwnerFixture();
     const admin = new AdminService(repository);
@@ -93,10 +130,11 @@ describe('OpenID 身份初始化', () => {
     await new BootstrapService(repository).bootstrap('member-openid');
     const member = await authorization.require('member-openid', 'part', 'view');
 
-    await admin.setMembership(ownerActor, {
+    const disabledMembership = await admin.setMembership(ownerActor, {
       userId: member.userId,
       groupId: 'part-viewer',
-      enabled: false
+      enabled: false,
+      expectedVersion: 1
     });
     await expect(authorization.require('member-openid', 'part', 'view')).rejects.toMatchObject({
       code: 'AUTH_FORBIDDEN'
@@ -104,7 +142,8 @@ describe('OpenID 身份初始化', () => {
     await admin.setMembership(ownerActor, {
       userId: member.userId,
       groupId: 'part-viewer',
-      enabled: true
+      enabled: true,
+      expectedVersion: disabledMembership.version
     });
     await admin.archiveGroup(ownerActor, 'part-viewer', 1, '职责调整');
     await expect(authorization.require('member-openid', 'part', 'view')).rejects.toMatchObject({

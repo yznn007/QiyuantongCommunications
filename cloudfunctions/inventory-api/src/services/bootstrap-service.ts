@@ -202,6 +202,9 @@ export class BootstrapService {
       throw new DomainError('STATE_CONFLICT', '邀请包含不可用用户组');
     }
     const existingUser = await transaction.get('users', userId);
+    if (existingUser && (!existingUser.active || isArchived(existingUser))) {
+      throw new DomainError('AUTH_FORBIDDEN', '当前用户没有访问权限');
+    }
     if (!existingUser) {
       await transaction.set('users', userId, userRecord(userId, now));
       await ensureOpenidClaim(transaction, userId, now);

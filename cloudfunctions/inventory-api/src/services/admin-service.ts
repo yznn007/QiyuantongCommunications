@@ -103,7 +103,9 @@ export class AdminService {
     const id = `invite:${targetOpenidHash}`;
     return this.repository.runTransaction(async (transaction) => {
       const existing = await transaction.get('userInvites', id);
-      if (existing) throw new DomainError('STATE_CONFLICT', '该用户已有邀请记录');
+      if (existing && (existing.state !== 'cancelled' || isArchived(existing))) {
+        throw new DomainError('STATE_CONFLICT', '该用户已有邀请记录');
+      }
       const groups = await Promise.all(
         groupIds.map((groupId) => transaction.get('userGroups', groupId))
       );
@@ -111,6 +113,18 @@ export class AdminService {
         throw new DomainError('NOT_FOUND', '邀请的用户组不存在或已归档');
       }
       const now = new Date();
+      if (existing) {
+        const reinvited: UserInvite = {
+          ...existing,
+          groupIds,
+          state: 'pending',
+          version: existing.version + 1,
+          updatedAt: now,
+          updatedByUserId: currentActor.userId
+        };
+        await transaction.set('userInvites', id, reinvited);
+        return reinvited;
+      }
       const invite: UserInvite = {
         id,
         targetOpenidHash,
@@ -221,7 +235,7 @@ export class AdminService {
 
   async setMembership(
     actor: Actor,
-    input: { userId: string; groupId: string; enabled: boolean }
+    input: { userId: string; groupId: string; enabled: boolean; expectedVersion?: number }
   ): Promise<UserGroupMembership> {
     const id = membershipIdFor(input.userId, input.groupId);
     const before = await this.repository.get('userGroupMemberships', id);
@@ -235,25 +249,32 @@ export class AdminService {
       if (!user || isArchived(user)) throw new DomainError('NOT_FOUND', '用户不存在或已归档');
       if (!group || isArchived(group)) throw new DomainError('NOT_FOUND', '用户组不存在或已归档');
       const now = new Date();
-      const membership: UserGroupMembership = existing
-        ? {
-            ...existing,
-            enabled: input.enabled,
-            version: existing.version + 1,
-            updatedAt: now,
-            updatedByUserId: currentActor.userId
-          }
-        : {
-            id,
-            userId: input.userId,
-            groupId: input.groupId,
-            enabled: input.enabled,
-            version: 1,
-            createdAt: now,
-            createdByUserId: currentActor.userId,
-            updatedAt: now,
-            updatedByUserId: currentActor.userId
-          };
+      let membership: UserGroupMembership;
+      if (existing) {
+        assertExpectedVersion(existing.version, input.expectedVersion);
+        membership = {
+          ...existing,
+          enabled: input.enabled,
+          version: existing.version + 1,
+          updatedAt: now,
+          updatedByUserId: currentActor.userId
+        };
+      } else {
+        if (input.expectedVersion !== undefined) {
+          throw new DomainError('STATE_CONFLICT', '新成员关系不能指定版本');
+        }
+        membership = {
+          id,
+          userId: input.userId,
+          groupId: input.groupId,
+          enabled: input.enabled,
+          version: 1,
+          createdAt: now,
+          createdByUserId: currentActor.userId,
+          updatedAt: now,
+          updatedByUserId: currentActor.userId
+        };
+      }
       await transaction.set('userGroupMemberships', id, membership);
       return membership;
     });
