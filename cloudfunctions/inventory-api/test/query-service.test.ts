@@ -9,6 +9,7 @@ import { QueryService } from '../src/services/query-service';
 class MemoryRepository implements InventoryRepository {
   readonly categories = new Map<string, Category>();
   readonly items = new Map<string, Item>();
+  readonly instances = new Map<string, ItemInstance>();
 
   listCategories(includeDisabled = false): Promise<Category[]> {
     return Promise.resolve(
@@ -40,15 +41,18 @@ class MemoryRepository implements InventoryRepository {
     return Promise.resolve();
   }
 
-  listInstances(): Promise<ItemInstance[]> {
-    return Promise.resolve([]);
+  listInstances(itemId?: string): Promise<ItemInstance[]> {
+    return Promise.resolve(
+      [...this.instances.values()].filter((instance) => !itemId || instance.itemId === itemId)
+    );
   }
 
-  getInstance(): Promise<ItemInstance | null> {
-    return Promise.resolve(null);
+  getInstance(id: string): Promise<ItemInstance | null> {
+    return Promise.resolve(this.instances.get(id) ?? null);
   }
 
-  saveInstance(): Promise<void> {
+  saveInstance(instance: ItemInstance): Promise<void> {
+    this.instances.set(instance.id, instance);
     return Promise.resolve();
   }
 
@@ -94,7 +98,6 @@ function item(id: string, categoryId: string, enabled = true): Item {
     id,
     name: id,
     categoryId,
-    trackingMode: 'quantity',
     unit: '件',
     internalCode: `QYT-${id}`,
     quantity: 0,
@@ -107,7 +110,31 @@ function item(id: string, categoryId: string, enabled = true): Item {
   };
 }
 
+function instance(id: string, itemId: string, status: ItemInstance['status']): ItemInstance {
+  const now = new Date('2026-08-23T00:00:00Z');
+  return {
+    id,
+    itemId,
+    internalCode: `QYT-${id}`,
+    status,
+    imageFileIds: [],
+    note: '',
+    version: 1,
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
 describe('物品查询分类范围', () => {
+  it('不再将系统内部二维码载荷解析为物品详情', async () => {
+    const repository = new MemoryRepository();
+    repository.items.set('item_1', item('item_1', 'category'));
+
+    await expect(
+      new QueryService(repository).resolveScan({ code: 'qyt:v1:item:item_1' })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
   it('按一级分类返回二级分类物品和直接关联的旧物品', async () => {
     const repository = new MemoryRepository();
     repository.categories.set('root', category('root'));
@@ -153,5 +180,31 @@ describe('物品查询分类范围', () => {
       { id: 'disabled-child-item' },
       { id: 'disabled-item' }
     ]);
+  });
+
+  it('列表、详情和看板只读取物品数量', async () => {
+    const repository = new MemoryRepository();
+    repository.categories.set('root', category('root'));
+    repository.categories.set('child', category('child', true, 'root'));
+    repository.items.set('legacy-item', {
+      ...item('legacy-item', 'child'),
+      unit: '台',
+      quantity: 2
+    });
+    repository.instances.set('instance-a', instance('instance-a', 'legacy-item', 'in_stock'));
+    repository.instances.set('instance-b', instance('instance-b', 'legacy-item', 'in_stock'));
+    repository.instances.set('instance-c', instance('instance-c', 'legacy-item', 'out_of_stock'));
+    const service = new QueryService(repository);
+
+    await expect(service.listItems({})).resolves.toMatchObject([
+      { id: 'legacy-item', quantity: 2 }
+    ]);
+    await expect(service.getItemDetail({ id: 'legacy-item' })).resolves.toMatchObject({
+      item: { quantity: 2 }
+    });
+    await expect(service.getDashboard()).resolves.toMatchObject({
+      quantityTotal: 2,
+      stockedItemTypes: 1
+    });
   });
 });

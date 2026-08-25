@@ -1,4 +1,3 @@
-export type TrackingMode = 'quantity' | 'serialized';
 export type InstanceStatus = 'in_stock' | 'out_of_stock';
 export type MovementType = 'inbound' | 'outbound' | 'adjustment';
 
@@ -26,7 +25,6 @@ export interface Item {
   name: string;
   iconName?: string;
   categoryId: string;
-  trackingMode: TrackingMode;
   unit: string;
   internalCode: string;
   barcode?: string;
@@ -66,13 +64,12 @@ export interface StockMovement {
 }
 
 export interface ScanTarget {
-  kind: 'item' | 'instance';
+  kind: 'item';
   id: string;
-  itemId?: string;
 }
 
 export interface DashboardSummary {
   itemTypes: number;
   quantityTotal: number;
-  devicesInStock: number;
+  stockedItemTypes: number;
 }

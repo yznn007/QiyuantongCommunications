@@ -83,13 +83,12 @@ class MemoryRepository implements InventoryRepository {
   }
 }
 
-function quantityItem(quantity = 5): Item {
+function quantityItem(quantity = 5, id = 'item-1', name = '网线'): Item {
   const now = new Date('2026-08-23T00:00:00Z');
   return {
-    id: 'item-1',
-    name: '网线',
+    id,
+    name,
     categoryId: 'category-1',
-    trackingMode: 'quantity',
     unit: '条',
     internalCode: 'QYT-ITEM-1',
     quantity,
@@ -150,5 +149,98 @@ describe('数量库存事务', () => {
         'request-3'
       )
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+});
+
+describe('批量库存事务', () => {
+  it('在同一事务中批量入库并返回每项前后库存', async () => {
+    const repository = new MemoryRepository();
+    repository.items.set('item-1', quantityItem(2));
+    repository.items.set('item-2', quantityItem(7, 'item-2', '交换机'));
+    const service = new StockService(repository);
+
+    const result = await service.changeBatchQuantity(
+      {
+        type: 'inbound',
+        entries: [
+          { itemId: 'item-1', quantity: 3, expectedVersion: 1 },
+          { itemId: 'item-2', quantity: 2, expectedVersion: 1 }
+        ],
+        note: '到货'
+      },
+      'batch-inbound-1'
+    );
+
+    expect(repository.items.get('item-1')).toMatchObject({ quantity: 5, version: 2 });
+    expect(repository.items.get('item-2')).toMatchObject({ quantity: 9, version: 2 });
+    expect(result).toMatchObject({
+      type: 'inbound',
+      entries: [
+        { movement: { beforeQuantity: 2, afterQuantity: 5, quantity: 3, note: '到货' } },
+        { movement: { beforeQuantity: 7, afterQuantity: 9, quantity: 2, note: '到货' } }
+      ]
+    });
+  });
+
+  it('任一物品库存不足时整批不写入', async () => {
+    const repository = new MemoryRepository();
+    repository.items.set('item-1', quantityItem(8));
+    repository.items.set('item-2', quantityItem(1, 'item-2', '交换机'));
+    const service = new StockService(repository);
+
+    await expect(
+      service.changeBatchQuantity(
+        {
+          type: 'outbound',
+          entries: [
+            { itemId: 'item-1', quantity: 2, expectedVersion: 1 },
+            { itemId: 'item-2', quantity: 2, expectedVersion: 1 }
+          ]
+        },
+        'batch-outbound-fail'
+      )
+    ).rejects.toMatchObject({ code: 'STOCK_INSUFFICIENT' });
+
+    expect(repository.items.get('item-1')).toMatchObject({ quantity: 8, version: 1 });
+    expect(repository.items.get('item-2')).toMatchObject({ quantity: 1, version: 1 });
+    expect(repository.movements).toHaveLength(0);
+  });
+
+  it('同一批次流水只执行一次', async () => {
+    const repository = new MemoryRepository();
+    repository.items.set('item-1', quantityItem(5));
+    const service = new StockService(repository);
+    const payload = {
+      type: 'outbound',
+      entries: [{ itemId: 'item-1', quantity: 2, expectedVersion: 1 }]
+    };
+
+    await service.changeBatchQuantity(payload, 'batch-idempotent');
+    await service.changeBatchQuantity(payload, 'batch-idempotent');
+
+    expect(repository.items.get('item-1')).toMatchObject({ quantity: 3, version: 2 });
+    expect(repository.movements).toHaveLength(1);
+  });
+
+  it.each([
+    [{ type: 'adjustment', entries: [{ itemId: 'item-1', quantity: 1 }] }, '库存操作类型错误'],
+    [{ type: 'inbound', entries: [] }, '请选择物品'],
+    [
+      {
+        type: 'inbound',
+        entries: [
+          { itemId: 'item-1', quantity: 1 },
+          { itemId: 'item-1', quantity: 2 }
+        ]
+      },
+      '不能重复选择同一物品'
+    ],
+    [{ type: 'inbound', entries: [{ itemId: 'item-1', quantity: 0 }] }, '数量必须大于 0']
+  ])('拒绝无效批量参数', async (payload, message) => {
+    const repository = new MemoryRepository();
+    repository.items.set('item-1', quantityItem());
+    const service = new StockService(repository);
+
+    await expect(service.changeBatchQuantity(payload, 'batch-invalid')).rejects.toThrow(message);
   });
 });

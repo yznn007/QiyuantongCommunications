@@ -6,6 +6,8 @@ import { CatalogService } from './services/catalog-service';
 import { QueryService } from './services/query-service';
 import { StockService } from './services/stock-service';
 import { cleanupCloudFiles } from './services/cloud-file-cleanup';
+import { BackupService } from './services/backup-service';
+import { InventoryMigrationService } from './services/inventory-migration-service';
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV as unknown as string });
 
@@ -13,6 +15,8 @@ const repository = new CloudbaseInventoryRepository(cloud.database() as never);
 const catalog = new CatalogService(repository);
 const query = new QueryService(repository);
 const stock = new StockService(repository);
+const backup = new BackupService(repository);
+const migration = new InventoryMigrationService(repository);
 
 const router = createRouter(
   () => cloud.getWXContext().OPENID ?? '',
@@ -40,11 +44,14 @@ const router = createRouter(
       return result;
     },
     'stock.quantity': (payload, requestId) => stock.changeQuantity(payload, requestId),
-    'devices.add': (payload, requestId) => stock.addDevice(payload, requestId),
-    'devices.move': (payload, requestId) => stock.moveDevice(payload, requestId),
-    'devices.update': (payload) => stock.updateDevice(payload),
+    'stock.batchQuantity': (payload, requestId) => stock.changeBatchQuantity(payload, requestId),
     'scan.resolve': (payload) => query.resolveScan(payload),
-    'dashboard.summary': () => query.getDashboard()
+    'dashboard.summary': () => query.getDashboard(),
+    'backup.export': () => backup.exportBackup(),
+    'backup.compare': (payload) => backup.compareBackup(payload),
+    'backup.import': (payload) => backup.importBackup(payload),
+    'maintenance.inventoryMigrationPreview': () => migration.preview(),
+    'maintenance.inventoryMigrationRun': () => migration.migrate()
   }
 );
 

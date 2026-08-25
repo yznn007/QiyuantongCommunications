@@ -15,12 +15,11 @@ export function serializeCategory(category: Category) {
   };
 }
 
-export function serializeItem(item: Item, categoryName?: string, inStockCount = 0) {
+export function serializeItem(item: Item, categoryName?: string) {
   return {
     ...item,
     iconName: isItemIconName(item.iconName) ? item.iconName : DEFAULT_ITEM_ICON_NAME,
     ...(categoryName ? { categoryName } : {}),
-    inStockCount,
     createdAt: serializeDate(item.createdAt),
     updatedAt: serializeDate(item.updatedAt)
   };

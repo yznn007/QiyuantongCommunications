@@ -13,8 +13,7 @@ import {
   optionalCode,
   optionalString,
   requiredString,
-  stringArray,
-  trackingMode
+  stringArray
 } from '../domain/validation';
 import type {
   InventoryRepository,
@@ -96,7 +95,7 @@ function reserveCategoryClaim(
   ]);
 }
 
-function initializeCatalogRegistry(categories: Category[], now: Date): CatalogRegistry {
+export function initializeCatalogRegistry(categories: Category[], now: Date): CatalogRegistry {
   let state: CategoryClaimState = {
     activeCategoryClaims: {},
     conflictingCategoryClaims: {}
@@ -471,13 +470,6 @@ export class CatalogService {
     if (!category.enabled && current?.categoryId !== categoryId) {
       throw new DomainError('STATE_CONFLICT', '该分类已停用，请选择其他分类');
     }
-    const mode = trackingMode(input.trackingMode);
-    if (current && current.trackingMode !== mode) {
-      const instances = await this.repository.listInstances(current.id);
-      if (current.quantity !== 0 || instances.length > 0) {
-        throw new DomainError('STATE_CONFLICT', '已有库存记录，不能切换管理模式');
-      }
-    }
     const barcode = optionalCode(input.barcode);
     if (barcode) {
       const [itemMatch, instanceMatch] = await Promise.all([
@@ -493,7 +485,6 @@ export class CatalogService {
       name: requiredString(input.name, '请输入物品名称', 80),
       iconName: itemIconName(input.iconName),
       categoryId,
-      trackingMode: mode,
       unit: requiredString(input.unit, '请输入计量单位', 16),
       internalCode: current?.internalCode ?? createInternalCode('ITEM'),
       ...(barcode ? { barcode } : {}),

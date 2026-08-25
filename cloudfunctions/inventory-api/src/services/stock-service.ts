@@ -1,25 +1,33 @@
-import { createId, createInternalCode } from '../domain/codes';
 import { DomainError } from '../domain/errors';
-import type { ItemInstance, StockMovement } from '../domain/types';
+import type { Item, StockMovement } from '../domain/types';
 import {
   asRecord,
   assertVersion,
   expectedVersion,
   integer,
   movementType,
-  optionalCode,
   optionalString,
-  requiredString,
-  stringArray
+  requiredString
 } from '../domain/validation';
 import type { InventoryRepository } from '../repositories/inventory-repository';
-import { serializeInstance, serializeItem, serializeMovement } from './serializers';
+import { serializeItem, serializeMovement } from './serializers';
 
 function requireRequestId(requestId: string | undefined): string {
   if (!requestId || requestId.length > 128) {
     throw new DomainError('VALIDATION_FAILED', '缺少有效的请求流水号');
   }
   return requestId;
+}
+
+interface BatchQuantityEntry {
+  itemId: string;
+  quantity: number;
+  expectedVersion?: number;
+}
+
+interface BatchQuantityMutation {
+  item: Item;
+  movement: StockMovement;
 }
 
 export class StockService {
@@ -48,8 +56,6 @@ export class StockService {
       const item = await transaction.getItem(itemId);
       if (!item) throw new DomainError('NOT_FOUND', '物品不存在');
       if (!item.enabled) throw new DomainError('STATE_CONFLICT', '物品已停用');
-      if (item.trackingMode !== 'quantity')
-        throw new DomainError('STATE_CONFLICT', '该物品按单台设备管理');
       assertVersion(item.version, expectedVersion(input.expectedVersion));
       const before = item.quantity;
       const after =
@@ -80,149 +86,111 @@ export class StockService {
     return { item: item ? serializeItem(item) : null, movement: serializeMovement(result) };
   }
 
-  async addDevice(payload: unknown, requestId: string | undefined) {
+  async changeBatchQuantity(payload: unknown, requestId: string | undefined) {
     const input = asRecord(payload);
     const safeRequestId = requireRequestId(requestId);
-    const itemId = requiredString(input.itemId, '缺少物品 ID', 64);
-    const externalBarcode = optionalCode(input.externalBarcode);
-    if (externalBarcode) {
-      const [itemMatch, instanceMatch] = await Promise.all([
-        this.repository.findItemByCode(externalBarcode),
-        this.repository.findInstanceByCode(externalBarcode)
-      ]);
-      if (itemMatch || instanceMatch) throw new DomainError('BARCODE_CONFLICT', '条码已被使用');
+    if (safeRequestId.length > 120) {
+      throw new DomainError('VALIDATION_FAILED', '请求流水号过长');
     }
-    const instanceId = createId();
-    const result = await this.repository.runTransaction(async (transaction) => {
-      const duplicate = await transaction.getMovement(safeRequestId);
-      if (duplicate) {
-        if (duplicate.itemId !== itemId || duplicate.type !== 'inbound' || !duplicate.instanceId) {
-          throw new DomainError('STATE_CONFLICT', '请求流水号已被其他库存操作使用');
-        }
-        return duplicate;
-      }
-      const item = await transaction.getItem(itemId);
-      if (!item) throw new DomainError('NOT_FOUND', '物品不存在');
-      if (!item.enabled) throw new DomainError('STATE_CONFLICT', '物品已停用');
-      if (item.trackingMode !== 'serialized')
-        throw new DomainError('STATE_CONFLICT', '该物品按数量管理');
-      const now = new Date();
-      const instance: ItemInstance = {
-        id: instanceId,
-        itemId,
-        internalCode: createInternalCode('DEVICE'),
-        ...(externalBarcode ? { externalBarcode } : {}),
-        status: 'in_stock',
-        imageFileIds: stringArray(input.imageFileIds),
-        note: optionalString(input.note, 500),
-        version: 1,
-        createdAt: now,
-        updatedAt: now
-      };
-      await transaction.saveInstance(instance);
-      const movement: StockMovement = {
-        id: safeRequestId,
-        requestId: safeRequestId,
-        itemId,
-        instanceId,
-        type: 'inbound',
-        quantity: 1,
-        beforeQuantity: 0,
-        afterQuantity: 1,
-        note: instance.note,
-        occurredAt: now
-      };
-      await transaction.saveMovement(movement);
-      return movement;
-    });
-    const instance = result.instanceId
-      ? await this.repository.getInstance(result.instanceId)
-      : null;
-    return {
-      instance: instance ? serializeInstance(instance) : null,
-      movement: serializeMovement(result)
-    };
-  }
-
-  async moveDevice(payload: unknown, requestId: string | undefined) {
-    const input = asRecord(payload);
-    const safeRequestId = requireRequestId(requestId);
-    const instanceId = requiredString(input.instanceId, '缺少设备 ID', 64);
     const type = movementType(input.type);
-    if (type === 'adjustment')
-      throw new DomainError('VALIDATION_FAILED', '单台设备仅支持入库或出库');
-    const result = await this.repository.runTransaction(async (transaction) => {
-      const duplicate = await transaction.getMovement(safeRequestId);
-      if (duplicate) {
-        if (duplicate.instanceId !== instanceId || duplicate.type !== type) {
-          throw new DomainError('STATE_CONFLICT', '请求流水号已被其他库存操作使用');
-        }
-        return duplicate;
-      }
-      const instance = await transaction.getInstance(instanceId);
-      if (!instance) throw new DomainError('NOT_FOUND', '设备不存在');
-      assertVersion(instance.version, expectedVersion(input.expectedVersion));
-      const nextStatus = type === 'inbound' ? 'in_stock' : 'out_of_stock';
-      if (instance.status === nextStatus)
-        throw new DomainError('STATE_CONFLICT', `设备已经${type === 'inbound' ? '在库' : '出库'}`);
-      const now = new Date();
-      await transaction.saveInstance({
-        ...instance,
-        status: nextStatus,
-        version: instance.version + 1,
-        updatedAt: now
-      });
-      const movement: StockMovement = {
-        id: safeRequestId,
-        requestId: safeRequestId,
-        itemId: instance.itemId,
-        instanceId,
-        type,
-        quantity: 1,
-        beforeQuantity: type === 'inbound' ? 0 : 1,
-        afterQuantity: type === 'inbound' ? 1 : 0,
-        note: optionalString(input.note, 300),
-        occurredAt: now
-      };
-      await transaction.saveMovement(movement);
-      return movement;
-    });
-    const instance = await this.repository.getInstance(instanceId);
-    return {
-      instance: instance ? serializeInstance(instance) : null,
-      movement: serializeMovement(result)
-    };
-  }
-
-  async updateDevice(payload: unknown) {
-    const input = asRecord(payload);
-    const id = requiredString(input.id, '缺少设备 ID', 64);
-    const current = await this.repository.getInstance(id);
-    if (!current) throw new DomainError('NOT_FOUND', '设备不存在');
-    assertVersion(current.version, expectedVersion(input.expectedVersion));
-    const externalBarcode = optionalCode(input.externalBarcode);
-    if (externalBarcode) {
-      const [itemMatch, instanceMatch] = await Promise.all([
-        this.repository.findItemByCode(externalBarcode),
-        this.repository.findInstanceByCode(externalBarcode)
-      ]);
-      if (itemMatch || (instanceMatch && instanceMatch.id !== id)) {
-        throw new DomainError('BARCODE_CONFLICT', '条码已被使用');
-      }
+    if (type === 'adjustment') {
+      throw new DomainError('VALIDATION_FAILED', '库存操作类型错误');
     }
-    const instance: ItemInstance = {
-      id: current.id,
-      itemId: current.itemId,
-      internalCode: current.internalCode,
-      ...(externalBarcode ? { externalBarcode } : {}),
-      status: current.status,
-      imageFileIds: stringArray(input.imageFileIds),
-      note: optionalString(input.note, 500),
-      version: current.version + 1,
-      createdAt: current.createdAt,
-      updatedAt: new Date()
-    };
-    await this.repository.saveInstance(instance);
-    return serializeInstance(instance);
+    if (!Array.isArray(input.entries) || input.entries.length === 0) {
+      throw new DomainError('VALIDATION_FAILED', '请选择物品');
+    }
+    if (input.entries.length > 50) {
+      throw new DomainError('VALIDATION_FAILED', '单次最多操作 50 个物品');
+    }
+    const entries: BatchQuantityEntry[] = input.entries.map((value) => {
+      const entry = asRecord(value);
+      const version = expectedVersion(entry.expectedVersion);
+      return {
+        itemId: requiredString(entry.itemId, '缺少物品 ID', 64),
+        quantity: integer(entry.quantity, '数量必须大于 0', 1),
+        ...(version === undefined ? {} : { expectedVersion: version })
+      };
+    });
+    if (new Set(entries.map(({ itemId }) => itemId)).size !== entries.length) {
+      throw new DomainError('VALIDATION_FAILED', '不能重复选择同一物品');
+    }
+    const note = optionalString(input.note, 300);
+    const movementIds = entries.map((_, index) => `${safeRequestId}:${String(index + 1)}`);
+
+    const movements = await this.repository.runTransaction(async (transaction) => {
+      const duplicates: Array<StockMovement | null> = [];
+      for (const movementId of movementIds) {
+        duplicates.push(await transaction.getMovement(movementId));
+      }
+      if (duplicates.some(Boolean)) {
+        if (duplicates.some((movement) => !movement)) {
+          throw new DomainError('STATE_CONFLICT', '批次流水状态不完整，请刷新后重试');
+        }
+        return duplicates.map((movement, index) => {
+          const entry = entries[index];
+          if (
+            !movement ||
+            !entry ||
+            movement.itemId !== entry.itemId ||
+            movement.type !== type ||
+            movement.quantity !== entry.quantity ||
+            movement.instanceId
+          ) {
+            throw new DomainError('STATE_CONFLICT', '请求流水号已被其他库存操作使用');
+          }
+          return movement;
+        });
+      }
+
+      const now = new Date();
+      const mutations: BatchQuantityMutation[] = [];
+      for (const [index, entry] of entries.entries()) {
+        const item = await transaction.getItem(entry.itemId);
+        if (!item) throw new DomainError('NOT_FOUND', '物品不存在');
+        if (!item.enabled) throw new DomainError('STATE_CONFLICT', '物品已停用');
+        assertVersion(item.version, entry.expectedVersion);
+        const before = item.quantity;
+        const after = type === 'inbound' ? before + entry.quantity : before - entry.quantity;
+        if (after < 0) throw new DomainError('STOCK_INSUFFICIENT', '库存不足，无法出库');
+        const movementId = movementIds[index];
+        if (!movementId) throw new DomainError('INTERNAL_ERROR', '批次流水生成失败');
+        mutations.push({
+          item: {
+            ...item,
+            quantity: after,
+            version: item.version + 1,
+            updatedAt: now
+          },
+          movement: {
+            id: movementId,
+            requestId: movementId,
+            itemId: item.id,
+            type,
+            quantity: entry.quantity,
+            beforeQuantity: before,
+            afterQuantity: after,
+            note,
+            occurredAt: now
+          }
+        });
+      }
+      for (const mutation of mutations) {
+        await transaction.saveItem(mutation.item);
+        await transaction.saveMovement(mutation.movement);
+      }
+      return mutations.map(({ movement }) => movement);
+    });
+
+    const resultEntries = await Promise.all(
+      movements.map(async (movement) => {
+        const item = await this.repository.getItem(movement.itemId);
+        if (!item) throw new DomainError('NOT_FOUND', '物品不存在');
+        return {
+          item: serializeItem(item),
+          movement: serializeMovement(movement)
+        };
+      })
+    );
+    return { type, entries: resultEntries };
   }
 }

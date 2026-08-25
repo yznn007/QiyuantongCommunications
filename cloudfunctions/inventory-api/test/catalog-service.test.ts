@@ -214,6 +214,23 @@ describe('分类层级', () => {
     expect(repository.transactionRegistrySaves).toBe(1);
   });
 
+  it('新建物品不需要选择管理方式，统一从零库存开始', async () => {
+    const repository = new MemoryRepository();
+    const service = new CatalogService(repository);
+    const root = await service.saveCategory({ name: '设备', sortOrder: 0 });
+    const child = await service.saveCategory({ name: '终端', parentId: root.id, sortOrder: 0 });
+
+    await expect(
+      service.saveItem({
+        name: '测试终端',
+        categoryId: child.id,
+        unit: '台',
+        imageFileIds: [],
+        note: ''
+      })
+    ).resolves.toMatchObject({ quantity: 0 });
+  });
+
   it('二级分类可保留为无一级归属且不改变层级', async () => {
     const repository = new MemoryRepository();
     const service = new CatalogService(repository);
@@ -222,7 +239,6 @@ describe('分类层级', () => {
     const item = await service.saveItem({
       name: '测试终端',
       categoryId: child.id,
-      trackingMode: 'quantity',
       unit: '台',
       imageFileIds: [],
       note: ''
@@ -242,7 +258,6 @@ describe('分类层级', () => {
         id: item.id,
         name: item.name,
         categoryId: child.id,
-        trackingMode: item.trackingMode,
         unit: item.unit,
         imageFileIds: [],
         note: '',
@@ -263,7 +278,6 @@ describe('分类层级', () => {
     await service.saveItem({
       name: '物品',
       categoryId: occupied.id,
-      trackingMode: 'quantity',
       unit: '件',
       imageFileIds: [],
       note: ''
@@ -520,7 +534,6 @@ describe('分类层级', () => {
       service.saveItem({
         name: '旧网线',
         categoryId: root.id,
-        trackingMode: 'quantity',
         unit: '条',
         imageFileIds: [],
         note: ''
@@ -544,7 +557,6 @@ describe('分类层级', () => {
       service.saveItem({
         name: '历史三级物品',
         categoryId: 'legacy-grandchild',
-        trackingMode: 'quantity',
         unit: '条',
         imageFileIds: [],
         note: ''
@@ -559,7 +571,6 @@ describe('分类层级', () => {
     const payload = {
       name: '六类网线',
       categoryId: child.id,
-      trackingMode: 'quantity' as const,
       unit: '条',
       imageFileIds: [],
       note: ''
@@ -577,7 +588,6 @@ describe('分类层级', () => {
     const payload = {
       name: '测试终端',
       categoryId: child.id,
-      trackingMode: 'quantity' as const,
       unit: '台',
       imageFileIds: [],
       note: ''
@@ -609,7 +619,6 @@ describe('分类层级', () => {
       id: 'legacy-item',
       name: '旧物品',
       categoryId: 'legacy-root',
-      trackingMode: 'quantity',
       unit: '件',
       internalCode: 'QYT-LEGACY-ITEM',
       quantity: 0,
@@ -661,7 +670,6 @@ describe('分类层级', () => {
       id: 'item',
       name: '六类线',
       categoryId: 'child',
-      trackingMode: 'quantity',
       unit: '条',
       internalCode: 'QYT-ITEM',
       quantity: 0,
@@ -759,7 +767,6 @@ describe('分类层级', () => {
     await service.saveItem({
       name: '六角螺丝',
       categoryId: child.id,
-      trackingMode: 'quantity',
       unit: '包',
       imageFileIds: [],
       note: ''
@@ -803,7 +810,6 @@ describe('分类永久删除', () => {
     const item = await service.saveItem({
       name: '螺丝刀',
       categoryId: child.id,
-      trackingMode: 'quantity',
       unit: '把',
       imageFileIds: [],
       note: ''
@@ -827,7 +833,6 @@ describe('停用物品永久删除', () => {
     const created = await service.saveItem({
       name: '测试手机',
       categoryId: child.id,
-      trackingMode: 'serialized',
       unit: '台',
       imageFileIds: ['cloud://item.jpg'],
       note: ''
@@ -890,7 +895,6 @@ describe('停用物品永久删除', () => {
     const item = await service.saveItem({
       name: '测试手机',
       categoryId: child.id,
-      trackingMode: 'quantity',
       unit: '台',
       imageFileIds: [],
       note: ''
@@ -918,7 +922,6 @@ describe('停用物品永久删除', () => {
     const created = await service.saveItem({
       name: '历史记录很多的物品',
       categoryId: child.id,
-      trackingMode: 'quantity',
       unit: '台',
       imageFileIds: [],
       note: ''
@@ -967,7 +970,6 @@ describe('二级分类批量归属', () => {
     const item = await service.saveItem({
       name: '螺丝刀',
       categoryId: first.id,
-      trackingMode: 'quantity',
       unit: '把',
       imageFileIds: [],
       note: ''

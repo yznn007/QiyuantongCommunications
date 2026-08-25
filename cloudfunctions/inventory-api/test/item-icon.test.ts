@@ -9,7 +9,6 @@ function item(iconName?: string): Item {
     name: '测试物品',
     ...(iconName ? { iconName } : {}),
     categoryId: 'category-1',
-    trackingMode: 'quantity',
     unit: '件',
     internalCode: 'ITEM-1',
     quantity: 0,

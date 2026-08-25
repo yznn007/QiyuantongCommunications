@@ -1,5 +1,5 @@
 import { DomainError } from './errors';
-import type { MovementType, TrackingMode } from './types';
+import type { MovementType } from './types';
 import { normalizeCode } from './codes';
 import { DEFAULT_ITEM_ICON_NAME, isItemIconName, type ItemIconName } from './item-icons';
 
@@ -72,13 +72,6 @@ export function integer(value: unknown, message: string, minimum = 0): number {
 export function expectedVersion(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   return integer(value, '数据版本无效', 1);
-}
-
-export function trackingMode(value: unknown): TrackingMode {
-  if (value !== 'quantity' && value !== 'serialized') {
-    throw new DomainError('VALIDATION_FAILED', '请选择正确的库存管理模式');
-  }
-  return value;
 }
 
 export function movementType(value: unknown): MovementType {
