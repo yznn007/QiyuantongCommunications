@@ -5,7 +5,12 @@ import {
   normalizeIdentityValue,
   stablePayloadHash
 } from '../src/domain/identity';
-import type { IdentityClaim, StockCommand, StockTracking } from '../src/domain/core-types';
+import type {
+  DeepReadonly,
+  IdentityClaim,
+  StockCommand,
+  StockTracking
+} from '../src/domain/core-types';
 import { DomainError, type ErrorCode } from '../src/domain/errors';
 import { formatQuantityAtomic, parseQuantityAtomic } from '../src/domain/quantity';
 import { mergeRolePermissions } from '../src/domain/permissions';
@@ -39,6 +44,22 @@ function expectDomainErrorCode(action: () => void, expectedCode: ErrorCode): voi
 function expectTrackingRuleViolation(input: StockQuantityInput): void {
   expectDomainErrorCode(() => assertStockQuantity(input), 'TRACKING_RULE_VIOLATION');
 }
+
+type NestedCommandResult = {
+  nested: {
+    stockItemId: string;
+    observedAt: Date;
+  };
+  stockItemIds: string[];
+};
+
+const nestedResultShape: DeepReadonly<NestedCommandResult> = {
+  nested: {
+    stockItemId: 'stock-1',
+    observedAt: new Date('2026-08-25T00:00:00.000Z')
+  },
+  stockItemIds: ['stock-1']
+};
 
 describe('核心数量规则', () => {
   it('将十进制字符串转换为原子整数并固定格式化', () => {
@@ -139,23 +160,36 @@ describe('不可变库存审计类型', () => {
   it('禁止改写不可变实体的审计及业务字段', () => {
     if (false) {
       const command = {} as StockCommand;
+      const nestedCommand = {} as StockCommand<NestedCommandResult>;
       const tracking = {} as StockTracking;
       const identityClaim = {} as IdentityClaim;
 
       // @ts-expect-error StockCommand 写入后不可改写审计字段
       command.createdAt = new Date();
+      // @ts-expect-error StockCommand 写入后不可调用 Date 变异方法
+      command.createdAt.setTime(0);
       // @ts-expect-error StockCommand 写入后不可改写业务字段
       command.kind = 'add';
       // @ts-expect-error StockCommand 写入后不可改写结果字段内容
       command.result.stockItemId = 'stock-2';
       // @ts-expect-error StockTracking 写入后不可改写审计字段
       tracking.updatedByUserId = 'user-2';
+      // @ts-expect-error StockTracking 写入后不可调用 Date 变异方法
+      tracking.occurredAt.setTime(0);
       // @ts-expect-error StockTracking 写入后不可改写业务字段
       tracking.deltaAtomic = 1;
       // @ts-expect-error IdentityClaim 写入后不可改写审计字段
       identityClaim.version = 1;
       // @ts-expect-error IdentityClaim 写入后不可改写业务字段
       identityClaim.ownerId = 'part-2';
+      // @ts-expect-error DeepReadonly 禁止改写独立嵌套对象字段
+      nestedResultShape.nested.stockItemId = 'stock-2';
+      // @ts-expect-error DeepReadonly 禁止改写独立嵌套数组元素
+      nestedResultShape.stockItemIds[0] = 'stock-2';
+      // @ts-expect-error StockCommand.result 禁止改写嵌套对象字段
+      nestedCommand.result.nested.stockItemId = 'stock-2';
+      // @ts-expect-error StockCommand.result 禁止改写嵌套数组元素
+      nestedCommand.result.stockItemIds[0] = 'stock-2';
     }
 
     expect(true).toBe(true);
@@ -163,20 +197,23 @@ describe('不可变库存审计类型', () => {
 
   it('允许将新构造的不可变命令写入仓储容器', () => {
     const now = new Date('2026-08-25T00:00:00.000Z');
-    const command: StockCommand = {
+    const command: StockCommand<NestedCommandResult> = {
       id: 'request-1',
       version: 1,
       kind: 'add',
       payloadHash: 'payload-hash',
       actorUserId: 'user-1',
-      result: { stockItemId: 'stock-1' },
+      result: {
+        nested: { stockItemId: 'stock-1', observedAt: now },
+        stockItemIds: ['stock-1']
+      },
       occurredAt: now,
       createdAt: now,
       createdByUserId: 'user-1',
       updatedAt: now,
       updatedByUserId: 'user-1'
     };
-    const commands = new Map<string, StockCommand>();
+    const commands = new Map<string, StockCommand<NestedCommandResult>>();
 
     commands.set(command.id, command);
 

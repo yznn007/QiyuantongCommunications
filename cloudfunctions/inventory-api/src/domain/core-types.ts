@@ -40,8 +40,25 @@ export interface AuditedRecord {
   updatedByUserId: string;
 }
 
-export interface ImmutableAuditedRecord extends Readonly<AuditedRecord> {
+export type ImmutableDate = Omit<Date, Extract<keyof Date, `set${string}`>>;
+
+export type DeepReadonly<T> = T extends Date
+  ? ImmutableDate
+  : T extends (...arguments_: never[]) => unknown
+    ? T
+    : T extends readonly (infer Item)[]
+      ? readonly DeepReadonly<Item>[]
+      : T extends object
+        ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
+        : T;
+
+export interface ImmutableAuditedRecord {
+  readonly id: string;
   readonly version: 1;
+  readonly createdAt: ImmutableDate;
+  readonly createdByUserId: string;
+  readonly updatedAt: ImmutableDate;
+  readonly updatedByUserId: string;
 }
 
 export type RolePermissions = Partial<Record<Role, CrudPermission[]>>;
@@ -143,12 +160,24 @@ export interface StockItem extends AuditedRecord, ArchivedRecord {
   mergedFromStockItemIds?: string[];
 }
 
-export interface StockCommand extends ImmutableAuditedRecord {
+export type StockCommandResultValue =
+  | string
+  | number
+  | boolean
+  | null
+  | Date
+  | { [key: string]: StockCommandResultValue }
+  | StockCommandResultValue[];
+
+export type StockCommandResult = Record<string, StockCommandResultValue>;
+
+export interface StockCommand<Result extends StockCommandResult = StockCommandResult>
+  extends ImmutableAuditedRecord {
   readonly kind: StockCommandKind;
   readonly payloadHash: string;
   readonly actorUserId: string;
-  readonly result: Readonly<Record<string, unknown>>;
-  readonly occurredAt: Date;
+  readonly result: DeepReadonly<Result>;
+  readonly occurredAt: ImmutableDate;
 }
 
 export interface StockTracking extends ImmutableAuditedRecord {
@@ -164,7 +193,7 @@ export interface StockTracking extends ImmutableAuditedRecord {
   readonly toLocationId?: string;
   readonly note: string;
   readonly actorUserId: string;
-  readonly occurredAt: Date;
+  readonly occurredAt: ImmutableDate;
 }
 
 export interface Stocktake extends AuditedRecord {
