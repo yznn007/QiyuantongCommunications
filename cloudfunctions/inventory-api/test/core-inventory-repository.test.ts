@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { CloudbaseCoreInventoryRepository } from '../src/repositories/cloudbase-core-inventory-repository';
+import { partFixture, stockItemFixture } from './support/core-fixtures';
+import { AtomicFakeDatabase } from './support/fake-cloudbase';
+import { InMemoryCoreRepository } from './support/in-memory-core-repository';
+
+describe('核心库存仓储事务', () => {
+  it('事务句柄只暴露按文档 ID 的 get 和 set，冲突最多重放三次', async () => {
+    const database = new AtomicFakeDatabase({ parts: [] });
+    database.failWithConflictForRuns = 2;
+    const repository = new CloudbaseCoreInventoryRepository(database);
+
+    await repository.runTransaction(async (transaction) => {
+      expect('list' in transaction).toBe(false);
+      expect('where' in transaction).toBe(false);
+      expect('orderBy' in transaction).toBe(false);
+      await transaction.set('parts', 'part-1', partFixture('part-1'));
+    });
+
+    expect(database.transactionRuns).toBe(3);
+    expect(database.retryBudgets).toEqual([0, 0, 0]);
+    expect(database.rows('parts')).toContainEqual(expect.objectContaining({ id: 'part-1' }));
+  });
+
+  it('非事务查询按条件和排序分页读取全部库存实体', async () => {
+    const parts = Array.from({ length: 205 }, (_, index) => {
+      const sequence = String(204 - index).padStart(3, '0');
+      return partFixture(`part-${sequence}`, {
+        ipn: `IPN-${sequence}`,
+        trackingMode: index % 2 === 0 ? 'batch' : 'none'
+      });
+    });
+    const repository = new CloudbaseCoreInventoryRepository(
+      new AtomicFakeDatabase({ parts: parts as unknown as Record<string, unknown>[] })
+    );
+
+    const result = await repository.list('parts', {
+      where: { trackingMode: 'batch' },
+      orderBy: [['ipn', 'asc']]
+    });
+
+    expect(result).toHaveLength(103);
+    expect(result.map((part) => part.ipn)).toEqual(
+      [...result].map((part) => part.ipn).sort((left, right) => left.localeCompare(right))
+    );
+  });
+
+  it('事务 handler 抛错时不会提交部分库存实体或追踪记录', async () => {
+    const repository = new InMemoryCoreRepository();
+
+    await expect(
+      repository.runTransaction(async (transaction) => {
+        await transaction.set('stockItems', 'stock-1', stockItemFixture('stock-1'));
+        throw new Error('rollback');
+      })
+    ).rejects.toThrow('rollback');
+
+    await expect(repository.get('stockItems', 'stock-1')).resolves.toBeNull();
+  });
+
+  it('内存仓储对事务工作副本和读取结果均作深拷贝隔离', async () => {
+    const repository = new InMemoryCoreRepository({ parts: [partFixture('part-1')] });
+
+    await expect(
+      repository.runTransaction(async (transaction) => {
+        const part = await transaction.get('parts', 'part-1');
+        if (!part) throw new Error('fixture missing');
+        part.flags.active = false;
+        throw new Error('rollback');
+      })
+    ).rejects.toThrow('rollback');
+
+    const externalCopy = await repository.get('parts', 'part-1');
+    if (!externalCopy) throw new Error('fixture missing');
+    externalCopy.flags.active = false;
+
+    await expect(repository.get('parts', 'part-1')).resolves.toMatchObject({
+      flags: { active: true }
+    });
+  });
+
+  it('读取不存在的文档返回 null，且 Fake 事务集合不暴露查询能力', async () => {
+    const database = new AtomicFakeDatabase();
+    const repository = new CloudbaseCoreInventoryRepository(database);
+
+    await expect(repository.get('parts', 'missing')).resolves.toBeNull();
+    await database.runTransaction(async (transaction) => {
+      const collection = transaction.collection('parts');
+      expect('where' in collection).toBe(false);
+      expect('orderBy' in collection).toBe(false);
+      expect('delete' in collection.doc('part-1')).toBe(false);
+    }, 0);
+  });
+
+  it('第三次真实冲突后归一化为状态冲突且不提交数据', async () => {
+    const database = new AtomicFakeDatabase({ parts: [] });
+    database.failWithConflictForRuns = 3;
+    const repository = new CloudbaseCoreInventoryRepository(database);
+
+    await expect(
+      repository.runTransaction(async (transaction) => {
+        await transaction.set('parts', 'part-1', partFixture('part-1'));
+      })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+
+    expect(database.transactionRuns).toBe(3);
+    expect(database.rows('parts')).toEqual([]);
+  });
+});
