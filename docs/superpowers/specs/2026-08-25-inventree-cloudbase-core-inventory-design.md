@@ -51,8 +51,8 @@
 | 集合 | 关键字段 | 不变量 |
 | --- | --- | --- |
 | `part_categories` | `name`、`parentId?`、`description`、`imageFileId?` | 任意层级；不得形成环；归档前必须没有活动子分类和活动 Part。 |
-| `parts` | `ipn`、`name`、`description`、`revision`、`categoryId?`、`unit`、`quantityPrecision`、`trackingMode`、`variantOfPartId?`、`flags`、`imageFileId?` | `ipn` 全局唯一；`quantityPrecision` 为 0–6；模板自身不持有库存，变体各自持有库存。 |
-| `parameter_templates` | `name`、`modelType`、`description`、`unit?`、`choices?`、`isCheckbox`、`uniqueScope` | 参数只存元数据，不能驱动库存业务规则。 |
+| `parts` | `ipn`、`name`、`description`、`revision`、`categoryId?`、`unit`、`quantityPrecision`、`trackingMode`、`variantOfPartId?`、`barcode?`、`flags`、`activeVariantCount`、`imageFileId?` | `ipn` 全局唯一；`quantityPrecision` 为 0–6；模板自身不持有库存，`activeVariantCount` 防止模板降级或归档，变体各自持有库存。 |
+| `parameter_templates` | `name`、`modelType`、`description`、`unit?`、`choices?`、`isCheckbox`、`uniqueScope`、活动引用计数 | 参数只存元数据，不能驱动库存业务规则；有活动默认值或 Part 参数时不能归档或改变结构。 |
 | `category_parameter_defaults` | `categoryId`、`templateId`、`defaultValue` | 新建 Part 时从本分类及祖先分类应用非唯一模板默认值。 |
 | `part_parameters` | `partId`、`templateId`、`value` | 依据模板校验选项、布尔值和唯一性；不实现单位换算。 |
 
@@ -63,7 +63,7 @@
 | 集合 | 关键字段 | 不变量 |
 | --- | --- | --- |
 | `stock_locations` | `name`、`parentId?`、`description`、`isExternal`、`isStructural` | 任意层级；`isExternal` 不向子地点继承；结构地点不能直接存放活动 `StockItem`。 |
-| `stock_statuses` | `code`、`name`、`color`、`isAvailable`、`isDefault` | 系统初始化至少提供可用与隔离状态；管理员可在管理中心维护。 |
+| `stock_statuses` | `code`、`name`、`color`、`isAvailable`、`isDefault` | 系统初始化至少提供可用与隔离状态；唯一默认状态由 `inventory_meta/stockStatusDefault` 指针维护，管理员可在管理中心切换。 |
 | `stock_items` | `partId`、`locationId`、`statusCode`、`quantityAtomic`、`batchCode?`、`serialNumber?`、`barcode?`、`note`、`sourceStockItemId?`、`mergedFromStockItemIds?` | 代表特定地点内的物理数量；批次模式必须有批次号；序列号模式数量必须恰为一个单位；数量始终大于零。 |
 | `stock_commands` | `id=requestId`、`kind`、`payloadHash`、`actorUserId`、`result`、`occurredAt` | 为一次用户提交提供幂等边界；同一请求号但内容不同必须失败。 |
 | `stock_tracking` | `commandId`、`lineNo`、`stockItemId`、`partId`、`kind`、`deltaAtomic`、`beforeAtomic`、`afterAtomic`、`fromLocationId?`、`toLocationId?`、`note`、`actorUserId`、`occurredAt` | 仅追加；每个成功的库存命令至少产生一条记录。 |
@@ -82,7 +82,7 @@
 | `user_groups` | `name`、`rolePermissions` | 一个组持有按领域角色划分的 View / Add / Change / Delete 权限。 |
 | `user_group_memberships` | `userId`、`groupId` | 一个用户可以加入多个组。 |
 | `user_invites` | `targetOpenidHash`、`groupIds`、`state`、`createdByUserId` | 管理员向指定 OpenID 发出邀请；目标用户首次进入时原子接受并建立账户和成员关系。 |
-| `inventory_meta` | `authBootstrap`、`schemaVersion`、初始化种子版本 | 保存一次性首位所有者初始化状态与系统种子版本。 |
+| `inventory_meta` | `authBootstrap`、`schemaVersion`、初始化种子版本、`defaultStockStatusCode` | 保存一次性首位所有者初始化状态、系统种子版本和唯一默认库存状态指针。 |
 
 首位所有者只在 `inventory_meta.authBootstrap` 不存在时，由环境变量 `INITIAL_OWNER_OPENID` 与当前调用者匹配后创建。该用户加入拥有全部角色权限的系统所有者组；初始化成功后部署配置应被移除，且云函数以后不再接受该变量创建第二个所有者。没有用户或有效邀请的调用者只能获得最小的未授权启动信息，不存在公开注册。
 
@@ -106,7 +106,7 @@
 
 CloudBase 事务仅支持服务端、事务内按文档 ID 操作，且单笔最多 100 次、最长 30 秒；因此批量命令必须限制到能容纳读取、实体更新、追踪行和命令记录的范围。盘点按行结算，不能试图把任意数量的盘点明细做成一笔巨型事务。业务查询、条码搜索和参数筛选必须在事务外完成，事务内只使用已经确定的文档 ID。
 
-唯一性使用 `identity_claims` 集合中的确定性哈希文档在同一事务内声明：`Part.ipn` 全局唯一；内部条码和外部库存条码全局唯一；序列号在模板族内唯一。批次号不是全局唯一键，只要求库存实体自身填写，允许不同地点或不同收货记录保留同一批号。
+唯一性使用 `identity_claims` 集合中的确定性哈希文档在同一事务内声明：`Part.ipn`、Part 条码、内部库存条码和外部库存条码全局唯一；模型唯一参数值按模板范围唯一；序列号在模板族内唯一。声明文档不可改写，因此 IPN、已声明的 Part 条码和模型唯一参数值均不可更改（缺失的 Part 条码可补充一次）。批次号不是全局唯一键，只要求库存实体自身填写，允许不同地点或不同收货记录保留同一批号。
 
 ## 6. 查询、扫码与归档规则
 
@@ -114,7 +114,7 @@ CloudBase 事务仅支持服务端、事务内按文档 ID 操作，且单笔最
 
 `scan.resolve` 按以下顺序解析：带版本的内部 `StockItem` 码、库存实体条码、可唯一定位的序列号、带版本的内部 `Part` 码、Part 外部条码与 IPN。成功结果为 `stockItem` 或 `part`；无法唯一定位时必须返回明确错误，而不是猜测扣减对象。
 
-归档不是删除。Part、分类、地点、状态、参数模板、用户组、用户、库存实体和邀请均通过状态或归档字段退出日常操作。归档前必须拒绝会遗留活动关系的操作：例如非零库存的 Part、含活动库存或子地点的地点、含活动子类或 Part 的分类。库存追踪、库存命令和完成的盘点永远保留。
+归档不是删除。Part、分类、地点、状态、参数模板、用户组、用户、库存实体和邀请均通过状态或归档字段退出日常操作。归档前必须拒绝会遗留活动关系的操作：例如非零库存或活动变体的 Part、含活动库存或子地点的地点、含活动子类或 Part 的分类、仍被分类默认值或 Part 参数引用的参数模板、当前默认库存状态。库存追踪、库存命令和完成的盘点永远保留。
 
 ## 7. API 与前端边界
 
