@@ -1,15 +1,10 @@
-import type { Category, Item, ItemDetail, TrackingMode } from '../../models/api';
+import type { Category, Item, ItemDetail } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { chooseAndUploadImages, removeCloudFiles } from '../../services/image-service';
 import { scanInventoryCode } from '../../utils/scan';
 import { buildItemCategorySelection, type ItemCategoryOption } from '../categories/workbench-state';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
-import {
-  DEFAULT_ITEM_ICON_GROUP_VALUE,
-  DEFAULT_ITEM_ICON_NAME,
-  ITEM_ICON_GROUPS,
-  ITEM_ICON_OPTIONS
-} from '../../config/item-icons';
+import { DEFAULT_ITEM_ICON_NAME, ITEM_ICON_OPTIONS } from '../../config/item-icons';
 import { itemIconWasPersisted } from './save-result';
 
 const initialAppearance = currentAppearancePresentation();
@@ -20,15 +15,13 @@ Page({
     id: '',
     name: '',
     iconName: DEFAULT_ITEM_ICON_NAME,
-    itemIconGroups: ITEM_ICON_GROUPS,
-    activeIconGroup: DEFAULT_ITEM_ICON_GROUP_VALUE,
+    itemIconOptions: ITEM_ICON_OPTIONS,
     iconPickerVisible: false,
     categoryId: '',
     categoryIndex: 0,
     categories: [] as ItemCategoryOption[],
     allCategories: [] as Category[],
     requestedCategoryId: '',
-    trackingMode: 'quantity' as TrackingMode,
     unit: '件',
     barcode: '',
     note: '',
@@ -76,7 +69,6 @@ Page({
       categories: selection.categories,
       categoryId: selection.categoryId,
       categoryIndex: selection.categoryIndex,
-      trackingMode: item.trackingMode,
       unit: item.unit,
       barcode: item.barcode ?? '',
       note: item.note,
@@ -115,30 +107,15 @@ Page({
     this.setData({ [String(event.currentTarget.dataset.field)]: event.detail.value });
   },
   openIconPicker() {
-    const selectedGroup = ITEM_ICON_GROUPS.find((group) =>
-      group.icons.some((icon) => icon.name === this.data.iconName)
-    );
-    this.setData({
-      activeIconGroup: selectedGroup?.value ?? DEFAULT_ITEM_ICON_GROUP_VALUE,
-      iconPickerVisible: true
-    });
+    this.setData({ iconPickerVisible: true });
   },
   onIconPickerVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
     this.setData({ iconPickerVisible: event.detail.visible });
-  },
-  onIconGroupChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
-    this.setData({ activeIconGroup: String(event.detail.value) });
   },
   selectItemIcon(event: WechatMiniprogram.BaseEvent) {
     const iconName = String(event.currentTarget.dataset.name);
     if (!ITEM_ICON_OPTIONS.some((option) => option.name === iconName)) return;
     this.setData({ iconName, iconPickerVisible: false });
-  },
-  onModeChange(event: WechatMiniprogram.CustomEvent<{ value: TrackingMode }>) {
-    this.setData({
-      trackingMode: event.detail.value,
-      unit: event.detail.value === 'serialized' ? '台' : this.data.unit
-    });
   },
   onCategoryChange(event: WechatMiniprogram.PickerChange) {
     const categoryIndex = Number(event.detail.value);
@@ -185,7 +162,6 @@ Page({
       name: this.data.name,
       iconName: this.data.iconName,
       categoryId: this.data.categoryId,
-      trackingMode: this.data.trackingMode,
       unit: this.data.unit,
       barcode: this.data.barcode,
       note: this.data.note,

@@ -1,12 +1,10 @@
-import type { Item, ItemDetail, ItemInstance, StockMovement } from '../../models/api';
+import type { ItemDetail, StockMovement } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { formatDateTime } from '../../utils/format';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
-import { createRequestId } from '../../utils/request-id';
 
 const initialAppearance = currentAppearancePresentation();
 
-type DisplayInstance = ItemInstance & { statusLabel: string };
 type DisplayMovement = StockMovement & { typeLabel: string; timeLabel: string };
 
 Page({
@@ -15,13 +13,7 @@ Page({
     id: '',
     loading: true,
     detail: null as ItemDetail | null,
-    instances: [] as DisplayInstance[],
     movements: [] as DisplayMovement[],
-    selectedQr: '',
-    selectedQrLabel: '',
-    quantityDraft: 0,
-    quantityInputFocused: false,
-    quantitySubmitting: false,
     toggling: false
   },
 
@@ -51,120 +43,23 @@ Page({
     this.setData({
       loading: false,
       detail: result.data,
-      instances: result.data.instances.map((instance) => ({
-        ...instance,
-        statusLabel: instance.status === 'in_stock' ? '在库' : '已出库'
-      })),
       movements: result.data.movements.map((movement) => ({
         ...movement,
         typeLabel: typeNames[movement.type],
         timeLabel: formatDateTime(movement.occurredAt)
-      })),
-      selectedQr: `qyt:v1:item:${result.data.item.id}`,
-      selectedQrLabel: result.data.item.name,
-      quantityDraft: result.data.item.quantity,
-      quantityInputFocused: false,
-      quantitySubmitting: false
+      }))
     });
   },
 
   edit() {
     void wx.navigateTo({ url: `/pages/item-form/index?id=${this.data.id}` });
   },
-  onQuantityFocus() {
-    this.setData({ quantityInputFocused: true });
-  },
-  onQuantityChange(event: WechatMiniprogram.CustomEvent<{ value: number | string }>) {
-    const quantityDraft = Number(event.detail.value);
-    if (!Number.isInteger(quantityDraft) || quantityDraft < 0) return;
-    this.setData({ quantityDraft });
-    if (!this.data.quantityInputFocused) void this.submitQuantity(quantityDraft);
-  },
-  onQuantityBlur(event: WechatMiniprogram.CustomEvent<{ value: number | string }>) {
-    const quantityDraft = Number(event.detail.value);
-    this.setData({ quantityInputFocused: false });
-    void this.submitQuantity(quantityDraft);
-  },
-  async submitQuantity(targetQuantity: number) {
-    const detail = this.data.detail;
-    const item = detail?.item;
-    if (
-      !detail ||
-      !item ||
-      item.trackingMode !== 'quantity' ||
-      !item.enabled ||
-      this.data.quantitySubmitting
-    ) {
-      return;
-    }
-    if (!Number.isInteger(targetQuantity) || targetQuantity < 0) {
-      this.setData({ quantityDraft: item.quantity });
-      void wx.showToast({ title: '数量必须是非负整数', icon: 'none' });
-      return;
-    }
-    const delta = targetQuantity - item.quantity;
-    if (delta === 0) return;
-
-    this.setData({ quantitySubmitting: true });
-    const result = await callApi<
-      {
-        itemId: string;
-        type: 'inbound' | 'outbound';
-        quantity: number;
-        expectedVersion: number;
-      },
-      { item: Item; movement: StockMovement }
-    >(
-      'stock.quantity',
-      {
-        itemId: item.id,
-        type: delta > 0 ? 'inbound' : 'outbound',
-        quantity: Math.abs(delta),
-        expectedVersion: item.version
-      },
-      createRequestId()
-    );
-    this.setData({ quantitySubmitting: false });
-    if (!result.ok) {
-      this.setData({ quantityDraft: item.quantity });
-      showApiError(result.error);
-      return;
-    }
-    const nextItem = { ...item, ...result.data.item };
-    const movement = result.data.movement;
-    const nextMovement: DisplayMovement = {
-      ...movement,
-      typeLabel: movement.type === 'inbound' ? '入库' : '出库',
-      timeLabel: formatDateTime(movement.occurredAt)
-    };
-    this.setData({
-      'detail.item': nextItem,
-      quantityDraft: nextItem.quantity,
-      movements: [nextMovement, ...this.data.movements]
-    });
-  },
-  addDevice() {
-    void wx.navigateTo({ url: `/pages/stock/index?itemId=${this.data.id}&type=inbound&create=1` });
-  },
-  moveDevice(event: WechatMiniprogram.BaseEvent) {
+  openStock(event: WechatMiniprogram.BaseEvent) {
+    const type = String(event.currentTarget.dataset.type);
+    if (type !== 'inbound' && type !== 'outbound') return;
     void wx.navigateTo({
-      url: `/pages/stock/index?itemId=${this.data.id}&instanceId=${String(event.currentTarget.dataset.id)}&type=${String(event.currentTarget.dataset.type)}`
+      url: `/pages/stock/index?itemId=${this.data.id}&type=${type}`
     });
-  },
-  editDevice(event: WechatMiniprogram.BaseEvent) {
-    void wx.navigateTo({
-      url: `/pages/stock/index?itemId=${this.data.id}&instanceId=${String(event.currentTarget.dataset.id)}&edit=1`
-    });
-  },
-  showItemQr() {
-    const item = this.data.detail?.item;
-    if (item) this.setData({ selectedQr: `qyt:v1:item:${item.id}`, selectedQrLabel: item.name });
-  },
-  showInstanceQr(event: WechatMiniprogram.BaseEvent) {
-    const id = String(event.currentTarget.dataset.id);
-    const instance = this.data.instances.find((value) => value.id === id);
-    if (instance)
-      this.setData({ selectedQr: `qyt:v1:instance:${id}`, selectedQrLabel: instance.internalCode });
   },
   preview(event: WechatMiniprogram.BaseEvent) {
     const current = String(event.currentTarget.dataset.src);

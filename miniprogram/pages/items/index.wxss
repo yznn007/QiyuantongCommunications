@@ -50,30 +50,6 @@
   font-size: var(--qyt-body-size);
 }
 
-.mode-tabs {
-  display: grid;
-  margin: 22rpx 0;
-  padding: 6rpx;
-  grid-template-columns: repeat(3, 1fr);
-  border-radius: 18rpx;
-  background: #e8edf4;
-}
-
-.mode-tab {
-  padding: 15rpx 8rpx;
-  border-radius: 14rpx;
-  color: var(--qyt-muted);
-  font-size: var(--qyt-body-size);
-  text-align: center;
-}
-
-.mode-tab.active {
-  background: var(--qyt-surface);
-  color: var(--qyt-brand);
-  font-weight: 650;
-  box-shadow: 0 4rpx 14rpx rgb(31 62 103 / 8%);
-}
-
 .item-list {
   display: flex;
   flex-direction: column;

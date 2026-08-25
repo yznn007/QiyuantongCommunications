@@ -28,23 +28,23 @@
     <view class="root-sidebar-shell {{sidebarCollapsed ? 'collapsed' : ''}}">
       <view class="sidebar-toggle-row">
         <t-button
-          wx:if="{{!sidebarCollapsed && !selectedRootIsVirtual}}"
+          wx:if="{{!sidebarCollapsed && batchMode === 'none'}}"
           variant="text"
           shape="circle"
           size="small"
           icon="more"
           aria-label="管理一级分类"
-          bind:tap="openRootActionSheet"
+          bind:tap="openRootMenu"
         />
         <t-button
           wx:elif="{{!sidebarCollapsed}}"
           variant="text"
           shape="circle"
           size="small"
-          icon="view-list"
-          aria-label="批量管理二级分类"
-          disabled="{{selectableChildCount === 0}}"
-          bind:tap="enterBatchMode"
+          icon="close"
+          disabled="{{batchSubmitting}}"
+          aria-label="退出批量模式"
+          bind:tap="exitBatchMode"
         />
         <t-button
           variant="text"
@@ -67,6 +67,7 @@
           label="{{item.name}}"
         />
         <t-side-bar-item
+          wx:if="{{batchMode === 'none'}}"
           value="__add_root__"
           label="＋"
           aria-role="button"
@@ -77,42 +78,8 @@
     </view>
 
     <view class="group-pane">
-      <view class="group-toolbar group-toolbar-main">
-        <view class="group-toolbar-copy">
-          <view class="selected-root-line">
-            <view class="selected-root-name">{{selectedRootName}}</view>
-          </view>
-          <view class="selected-root-meta">{{visibleItemCount}} 件匹配物品</view>
-        </view>
-        <view class="group-toolbar-actions">
-          <t-popover
-            wx:if="{{selectedGroup && selectedGroup.category && !batchMode}}"
-            visible="{{groupMenuVisibleId === selectedGroup.id}}"
-            fixed="{{true}}"
-            placement="bottom-right"
-            theme="light"
-            show-arrow="{{false}}"
-            data-id="{{selectedGroup.id}}"
-            bind:visible-change="onGroupMenuVisibleChange"
-          >
-            <t-button size="small" shape="circle" variant="text" icon="more" aria-label="管理二级分类" data-id="{{selectedGroup.id}}" bind:tap="openGroupMenu" />
-            <view slot="content" class="group-menu-actions">
-              <t-button size="small" variant="text" icon="edit" data-id="{{selectedGroup.id}}" bind:tap="editCategory">编辑</t-button>
-              <t-button size="small" variant="text" icon="poweroff" data-id="{{selectedGroup.id}}" bind:tap="disableCategory">停用</t-button>
-              <t-button size="small" theme="danger" variant="text" icon="delete" data-id="{{selectedGroup.id}}" bind:tap="openDeleteDialog">永久删除</t-button>
-            </view>
-          </t-popover>
-          <t-segmented
-            class="item-view-switch"
-            value="{{itemViewMode}}"
-            options="{{itemViewOptions}}"
-            bind:change="onItemViewChange"
-          />
-        </view>
-      </view>
-
       <t-tabs
-        wx:if="{{tabsVisible}}"
+        wx:if="{{tabsVisible && batchMode !== 'categories'}}"
         value="{{activeGroupId}}"
         swipeable="{{false}}"
         space-evenly="{{false}}"
@@ -132,6 +99,38 @@
         enhanced
         show-scrollbar="{{false}}"
       >
+        <view wx:if="{{batchMode === 'categories'}}" class="batch-category-content">
+          <view wx:if="{{batchVisibleCategories.length === 0}}" class="content-empty compact-empty">
+            <t-icon name="folder" size="56rpx" color="var(--qyt-muted)" />
+            <view>暂无二级分类</view>
+          </view>
+          <t-cell-group wx:else class="batch-category-list">
+            <t-cell
+              wx:for="{{batchVisibleCategories}}"
+              wx:key="id"
+              wx:for-item="childCategory"
+              class="{{childCategory.batchSelected ? 'batch-item-selected' : ''}}"
+              hover="{{!batchSubmitting}}"
+              data-id="{{childCategory.id}}"
+              bind:click="onBatchCategoryTap"
+            >
+              <view slot="image" class="batch-inline-check" catch:tap="noop">
+                <t-checkbox
+                  block="{{false}}"
+                  borderless
+                  checked="{{childCategory.batchSelected}}"
+                  disabled="{{batchSubmitting}}"
+                  data-id="{{childCategory.id}}"
+                  aria-label="选择二级分类 {{childCategory.name}}"
+                  catch:change="onBatchCategoryCheck"
+                />
+              </view>
+              <view slot="title" class="batch-category-copy">{{childCategory.name}}</view>
+            </t-cell>
+          </t-cell-group>
+        </view>
+
+        <block wx:else>
         <view wx:if="{{keyword && visibleItems.length === 0}}" class="search-empty-note">
           没有匹配“{{keyword}}”的物品；二级分类仍可继续管理。
         </view>
@@ -140,51 +139,59 @@
           <view>还没有二级分类</view>
           <text>点击上方“＋”继续建立分类。</text>
         </view>
-        <t-checkbox-group
-          wx:elif="{{batchMode}}"
-          value="{{selectedChildIds}}"
-          bind:change="onBatchSelectionChange"
-        >
-          <view
-            wx:for="{{groups}}"
-            wx:key="id"
-            wx:for-item="group"
-            class="category-group {{group.id === '__legacy__' ? 'legacy' : ''}}"
-          >
-            <view class="group-heading">
-              <t-checkbox wx:if="{{batchMode && group.category}}" value="{{group.id}}" />
-              <view class="group-title-copy">
-                <view class="group-title">{{group.name}}</view>
-                <view class="group-count">{{group.items.length}} 件物品</view>
-              </view>
-              <view wx:if="{{!group.category}}" class="legacy-note">编辑物品后迁移</view>
-            </view>
-          </view>
-        </t-checkbox-group>
         <view wx:elif="{{visibleItems.length === 0 && selectableChildCount === 0}}" class="content-empty">
           <t-icon name="folder" size="56rpx" color="var(--qyt-muted)" />
           <view>{{activeGroupId === '__all__' ? '暂无物品' : '此分类暂无物品'}}</view>
         </view>
-        <t-cell-group wx:elif="{{itemViewMode === 'list'}}" class="item-list">
+        <block wx:else>
+        <t-cell-group wx:if="{{itemViewMode === 'list'}}" class="item-list">
           <t-cell
-            wx:for="{{visibleItems}}"
+            wx:for="{{batchMode === 'items' ? batchVisibleItems : visibleItems}}"
             wx:key="id"
             wx:for-item="stockItem"
-            hover="{{true}}"
+            class="{{stockItem.batchSelected ? 'batch-item-selected' : ''}}"
+            hover="{{!batchSubmitting}}"
             data-id="{{stockItem.id}}"
-            bind:click="openItem"
+            bind:click="onWorkbenchItemTap"
           >
-            <view slot="image" class="item-icon-shell list-item-icon">
-              <t-icon name="{{stockItem.iconName || 'layers'}}" size="48rpx" color="var(--qyt-brand)" />
+            <view slot="image" class="batch-list-leading">
+              <view wx:if="{{batchMode === 'items'}}" class="batch-inline-check" catch:tap="noop">
+                <t-checkbox
+                  block="{{false}}"
+                  borderless
+                  checked="{{stockItem.batchSelected}}"
+                  disabled="{{batchSubmitting}}"
+                  data-id="{{stockItem.id}}"
+                  aria-label="选择物品 {{stockItem.name}}"
+                  catch:change="onBatchItemCheck"
+                />
+              </view>
+              <view class="item-icon-shell list-item-icon">
+                <t-icon name="{{stockItem.iconName || 'layers'}}" size="48rpx" color="var(--qyt-brand)" />
+              </view>
             </view>
             <view slot="title" class="item-list-copy">
               <text class="item-list-name">{{stockItem.name}}</text>
-              <text class="item-list-stock" wx:if="{{stockItem.trackingMode === 'quantity'}}">{{stockItem.quantity}}{{stockItem.unit}}</text>
-              <text class="item-list-stock" wx:else>{{stockItem.inStockCount}} 台在库</text>
+              <view class="item-list-meta">
+                <text class="item-list-stock">库存 {{stockItem.quantity}}{{stockItem.unit}}</text>
+                <view wx:if="{{batchMode === 'items' && stockItem.batchSelected}}" class="batch-stepper" catch:tap="noop">
+                  <t-stepper
+                    value="{{stockItem.batchQuantity}}"
+                    min="1"
+                    integer
+                    size="large"
+                    theme="outline"
+                    disabled="{{batchSubmitting}}"
+                    data-id="{{stockItem.id}}"
+                    aria-label="{{stockItem.name}}操作数量"
+                    catch:change="onBatchQuantityChange"
+                  />
+                </view>
+              </view>
             </view>
           </t-cell>
           <t-cell
-            wx:if="{{selectableChildCount > 0 && !batchMode}}"
+            wx:if="{{batchMode === 'none' && selectableChildCount > 0}}"
             hover="{{true}}"
             aria-label="新增物品"
             data-category-id="{{selectedGroup && selectedGroup.category ? selectedGroup.id : ''}}"
@@ -198,24 +205,47 @@
         </t-cell-group>
         <t-grid wx:else column="3" gutter="0" align="center" hover="{{true}}" border="{{false}}" class="item-grid">
           <t-grid-item
-            wx:for="{{visibleItems}}"
+            wx:for="{{batchMode === 'items' ? batchVisibleItems : visibleItems}}"
             wx:key="id"
             wx:for-item="stockItem"
             image="slot"
             text="{{stockItem.name}}"
             data-id="{{stockItem.id}}"
-            bind:click="openItem"
+            bind:click="onWorkbenchItemTap"
           >
-            <view slot="image" class="item-icon-shell grid-item-icon">
+            <view slot="image" class="item-icon-shell grid-item-icon {{stockItem.batchSelected ? 'batch-item-selected' : ''}}">
+              <view wx:if="{{batchMode === 'items'}}" class="batch-inline-check batch-grid-check" catch:tap="noop">
+                <t-checkbox
+                  block="{{false}}"
+                  borderless
+                  checked="{{stockItem.batchSelected}}"
+                  disabled="{{batchSubmitting}}"
+                  data-id="{{stockItem.id}}"
+                  aria-label="选择物品 {{stockItem.name}}"
+                  catch:change="onBatchItemCheck"
+                />
+              </view>
               <t-icon name="{{stockItem.iconName || 'layers'}}" size="56rpx" color="var(--qyt-brand)" />
             </view>
-            <view slot="description" class="grid-stock-value">
-              <text wx:if="{{stockItem.trackingMode === 'quantity'}}">{{stockItem.quantity}}{{stockItem.unit}}</text>
-              <text wx:else>{{stockItem.inStockCount}} 台在库</text>
+            <view slot="description" class="grid-stock-value {{stockItem.batchSelected ? 'batch-grid-selected' : ''}}">
+              <text>{{stockItem.quantity}}{{stockItem.unit}}</text>
+              <view wx:if="{{batchMode === 'items' && stockItem.batchSelected}}" class="batch-grid-stepper" catch:tap="noop">
+                <t-stepper
+                  value="{{stockItem.batchQuantity}}"
+                  min="1"
+                  integer
+                  size="small"
+                  theme="outline"
+                  disabled="{{batchSubmitting}}"
+                  data-id="{{stockItem.id}}"
+                  aria-label="{{stockItem.name}}操作数量"
+                  catch:change="onBatchQuantityChange"
+                />
+              </view>
             </view>
           </t-grid-item>
           <t-grid-item
-            wx:if="{{selectableChildCount > 0 && !batchMode}}"
+            wx:if="{{batchMode === 'none' && selectableChildCount > 0}}"
             image="slot"
             text="新增物品"
             aria-label="新增物品"
@@ -227,30 +257,76 @@
             </view>
           </t-grid-item>
         </t-grid>
-        <view class="content-safe" />
+        </block>
+        </block>
+        <view class="content-safe {{batchMode !== 'none' ? 'batch-safe' : ''}}" />
       </scroll-view>
+
+      <view wx:if="{{batchMode === 'items'}}" class="inline-batch-actions">
+        <view class="inline-batch-select">
+          <t-checkbox
+            class="batch-inline-check"
+            block="{{false}}"
+            borderless
+            checked="{{batchAllVisibleItemsSelected}}"
+            disabled="{{batchVisibleItems.length === 0 || batchSubmitting}}"
+            bind:change="onToggleVisibleBatchItems"
+          >全选</t-checkbox>
+          <text>{{batchSelectedItemCount}}项</text>
+        </view>
+        <view class="inline-batch-buttons" aria-role="group" aria-label="批量库存操作">
+          <t-button
+            size="small"
+            theme="primary"
+            data-type="inbound"
+            disabled="{{batchSelectedItemCount === 0 || batchSubmitting}}"
+            bind:tap="submitStockBatchByType"
+          >入库</t-button>
+          <t-button
+            size="small"
+            theme="primary"
+            variant="outline"
+            data-type="outbound"
+            disabled="{{batchSelectedItemCount === 0 || batchSubmitting}}"
+            bind:tap="submitStockBatchByType"
+          >出库</t-button>
+        </view>
+      </view>
+      <view wx:elif="{{batchMode === 'categories'}}" class="inline-batch-actions category-batch-actions">
+        <view class="inline-batch-select">
+          <t-checkbox
+            class="batch-inline-check"
+            block="{{false}}"
+            borderless
+            checked="{{batchAllVisibleCategoriesSelected}}"
+            disabled="{{batchVisibleCategories.length === 0 || batchSubmitting}}"
+            bind:change="onToggleVisibleBatchCategories"
+          >全选</t-checkbox>
+          <text>{{batchSelectedCategoryCount}}项</text>
+        </view>
+        <view class="inline-batch-buttons">
+          <t-button
+            size="small"
+            variant="outline"
+            disabled="{{batchSelectedCategoryCount === 0 || batchSubmitting}}"
+            bind:tap="openTargetPicker"
+          >移动</t-button>
+          <t-button
+            size="small"
+            variant="outline"
+            disabled="{{batchSelectedCategoryCount === 0 || batchSubmitting}}"
+            bind:tap="openDetachDialog"
+          >无归属</t-button>
+          <t-button
+            size="small"
+            theme="danger"
+            disabled="{{batchSelectedCategoryCount === 0 || batchSubmitting}}"
+            bind:tap="openBatchCategoryDeleteDialog"
+          >删除</t-button>
+        </view>
+      </view>
     </view>
   </view>
-
-  <view wx:if="{{batchMode}}" class="batch-action-bar">
-    <view class="batch-status"><text>已选 {{selectedChildIds.length}} 项</text><t-button size="small" variant="text" bind:tap="cancelBatchMode">取消</t-button></view>
-    <view class="batch-actions">
-      <t-button size="small" variant="outline" bind:tap="openTargetPicker">移动到一级分类</t-button>
-      <t-button size="small" variant="outline" bind:tap="openDetachDialog">保留为无一级归属</t-button>
-      <t-button size="small" theme="danger" bind:tap="openBatchDeleteDialog">直接删除</t-button>
-    </view>
-  </view>
-
-  <t-picker
-    visible="{{targetPickerVisible}}"
-    value="{{targetPickerValue}}"
-    title="移动到一级分类"
-    bind:change="onTargetPickerChange"
-    bind:confirm="onTargetPickerConfirm"
-    bind:cancel="closeTargetPicker"
-  >
-    <t-picker-item options="{{targetRootOptions}}" />
-  </t-picker>
 
   <t-dialog
     visible="{{deleteDialogVisible}}"
@@ -262,38 +338,186 @@
     bind:confirm="confirmDeleteCategory"
     bind:cancel="closeDeleteDialog"
   />
+  <t-picker
+    visible="{{targetPickerVisible}}"
+    value="{{targetPickerValue}}"
+    title="移动到一级分类"
+    bind:change="onTargetPickerChange"
+    bind:confirm="onTargetPickerConfirm"
+    bind:cancel="closeTargetPicker"
+  >
+    <t-picker-item options="{{targetRootOptions}}" />
+  </t-picker>
   <t-dialog
     visible="{{detachDialogVisible}}"
-    title="保留为无一级归属？"
-    content="所选分类仍保持为二级分类，分类内物品和库存不会变化。"
-    confirm-btn="确认保留"
+    title="保留为无归属？"
+    content="分类和物品都会保留。"
+    confirm-btn="确认"
     cancel-btn="取消"
     close-on-overlay-click="{{false}}"
-    bind:confirm="confirmDetachSelectedCategories"
+    bind:confirm="confirmDetachCategories"
     bind:cancel="closeDetachDialog"
   />
   <t-dialog
-    visible="{{batchDeleteDialogVisible}}"
-    title="直接删除所选分类？"
-    content="仅空的二级分类可以删除；只要有一项仍包含物品，整批操作都不会生效。此操作无法恢复。"
+    visible="{{batchCategoryDeleteDialogVisible}}"
+    title="删除所选二级分类？"
+    content="仅空分类可删除，且无法恢复。"
     confirm-btn="{{deleteConfirmButton}}"
     cancel-btn="取消"
     close-on-overlay-click="{{false}}"
-    bind:confirm="confirmBatchDeleteCategories"
-    bind:cancel="closeBatchDeleteDialog"
+    bind:confirm="confirmDeleteBatchCategories"
+    bind:cancel="closeBatchCategoryDeleteDialog"
   />
-  <t-action-sheet
-    visible="{{rootActionSheetVisible}}"
-    items="{{rootActionItems}}"
-    description="{{selectedRootName}}"
-    align="left"
-    show-cancel
-    cancel-text="取消"
+  <t-popup
+    visible="{{rootMenuVisible}}"
+    placement="bottom"
+    close-on-overlay-click
+    prevent-scroll-through
     using-custom-navbar
-    bind:selected="onRootActionSelected"
-    bind:cancel="closeRootActionSheet"
-    bind:visible-change="onRootActionSheetVisibleChange"
-  />
+    bind:visible-change="onRootMenuVisibleChange"
+  >
+    <view class="root-menu-sheet">
+      <view class="root-menu-header">
+        <view class="root-menu-heading">
+          <view class="root-menu-title">{{selectedRootName}}</view>
+          <view class="root-menu-context">
+            {{selectedGroup && selectedGroup.category ? '当前二级：' + selectedGroup.name : selectableChildCount + ' 个二级分类'}}
+          </view>
+        </view>
+        <t-button
+          variant="text"
+          shape="circle"
+          size="small"
+          icon="close"
+          aria-label="关闭分类操作"
+          bind:tap="closeRootMenu"
+        />
+      </view>
+
+      <view class="root-menu-view">
+        <view class="root-menu-view-copy">
+          <view class="root-menu-view-label">视图</view>
+          <view class="root-menu-view-state">{{itemViewMode === 'list' ? '列表' : '宫格'}}</view>
+        </view>
+        <view class="root-view-buttons" aria-role="group" aria-label="切换物品视图">
+          <t-button
+            wx:for="{{itemViewOptions}}"
+            wx:key="value"
+            class="root-view-button"
+            size="small"
+            shape="square"
+            theme="{{itemViewMode === item.value ? 'primary' : 'default'}}"
+            variant="{{itemViewMode === item.value ? 'base' : 'text'}}"
+            icon="{{item.icon}}"
+            aria-label="{{item.ariaLabel}}{{itemViewMode === item.value ? '，当前已选' : ''}}"
+            aria-pressed="{{itemViewMode === item.value}}"
+            data-mode="{{item.value}}"
+            bind:tap="onItemViewButtonTap"
+          />
+        </view>
+      </view>
+
+      <view class="root-menu-section root-menu-section-first">
+        <view class="root-menu-section-title">批量</view>
+        <t-cell-group class="root-menu-cells">
+          <t-cell
+            title="批量库存"
+            left-icon="check-rectangle"
+            hover="{{true}}"
+            aria-role="button"
+            aria-label="批量入库或出库"
+            data-action="batch-items"
+            bind:click="onRootMenuAction"
+          />
+          <t-cell
+            title="批量分类"
+            left-icon="folder-setting"
+            hover="{{true}}"
+            aria-role="button"
+            aria-label="批量管理二级分类"
+            data-action="batch-categories"
+            bind:click="onRootMenuAction"
+          />
+        </t-cell-group>
+      </view>
+
+      <view wx:if="{{!selectedRootIsVirtual}}" class="root-menu-section">
+        <view class="root-menu-section-title">一级 · {{selectedRootName}}</view>
+        <t-cell-group class="root-menu-cells">
+          <t-cell
+            title="编辑"
+            left-icon="edit"
+            hover="{{true}}"
+            aria-role="button"
+            aria-label="编辑一级分类 {{selectedRootName}}"
+            data-action="edit-root"
+            bind:click="onRootMenuAction"
+          />
+          <t-cell
+            title="停用"
+            left-icon="poweroff"
+            hover="{{true}}"
+            aria-role="button"
+            aria-label="停用一级分类 {{selectedRootName}}"
+            data-action="disable-root"
+            bind:click="onRootMenuAction"
+          />
+          <t-cell
+            class="danger-cell"
+            title="删除"
+            left-icon="delete"
+            hover="{{true}}"
+            aria-role="button"
+            aria-label="永久删除一级分类 {{selectedRootName}}"
+            data-action="delete-root"
+            bind:click="onRootMenuAction"
+          />
+        </t-cell-group>
+      </view>
+
+      <view
+        wx:if="{{selectableChildCount > 0 || (selectedGroup && selectedGroup.category)}}"
+        class="root-menu-section"
+      >
+        <view class="root-menu-section-title">
+          二级{{selectedGroup && selectedGroup.category ? ' · ' + selectedGroup.name : ''}}
+        </view>
+        <t-cell-group class="root-menu-cells">
+          <t-cell
+            wx:if="{{selectedGroup && selectedGroup.category}}"
+            title="编辑"
+            left-icon="edit"
+            hover="{{true}}"
+            aria-role="button"
+            aria-label="编辑二级分类 {{selectedGroup.name}}"
+            data-action="edit-child"
+            bind:click="onRootMenuAction"
+          />
+          <t-cell
+            wx:if="{{selectedGroup && selectedGroup.category}}"
+            title="停用"
+            left-icon="poweroff"
+            hover="{{true}}"
+            aria-role="button"
+            aria-label="停用二级分类 {{selectedGroup.name}}"
+            data-action="disable-child"
+            bind:click="onRootMenuAction"
+          />
+          <t-cell
+            wx:if="{{selectedGroup && selectedGroup.category}}"
+            class="danger-cell"
+            title="删除"
+            left-icon="delete"
+            hover="{{true}}"
+            aria-role="button"
+            aria-label="永久删除二级分类 {{selectedGroup.name}}"
+            data-action="delete-child"
+            bind:click="onRootMenuAction"
+          />
+        </t-cell-group>
+      </view>
+    </view>
+  </t-popup>
 
   <view
     wx:if="{{editorVisible}}"

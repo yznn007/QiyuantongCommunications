@@ -14,7 +14,7 @@ Page({
     appInfo: APP_INFO,
     loading: true,
     access: null as BootstrapData | null,
-    summary: { itemTypes: 0, quantityTotal: 0, devicesInStock: 0 }
+    summary: { itemTypes: 0, quantityTotal: 0, stockedItemTypes: 0 }
   },
 
   onShow() {
@@ -68,7 +68,7 @@ Page({
       return;
     }
     void wx.navigateTo({
-      url: `/pages/item-detail/index?id=${result.data.itemId ?? result.data.id}`
+      url: `/pages/item-detail/index?id=${result.data.id}`
     });
   }
 });

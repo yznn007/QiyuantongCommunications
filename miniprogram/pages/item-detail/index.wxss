@@ -57,8 +57,7 @@
   white-space: nowrap;
 }
 
-.detail-category,
-.quantity-unit {
+.detail-category {
   margin-top: 8rpx;
   color: var(--qyt-muted);
   font-size: var(--qyt-small-size);
@@ -70,62 +69,29 @@
   font-weight: 670;
 }
 
-.serialized-count {
+.quantity-value {
   display: flex;
+  margin-top: 8rpx;
   align-items: baseline;
-  gap: 8rpx;
+  gap: 6rpx;
 }
 
-.serialized-count strong {
+.quantity-number {
   color: var(--qyt-brand);
-  font-size: var(--qyt-number-xl);
+  font-size: var(--qyt-number-lg);
+  font-weight: 720;
+  line-height: 1;
 }
 
-.serialized-count text {
+.quantity-unit {
   color: var(--qyt-muted);
   font-size: var(--qyt-small-size);
 }
 
-.quantity-panel + t-button {
-  display: block;
-  margin-top: 16rpx;
-}
-
-.qr-ticket {
+.quantity-actions {
   display: flex;
-  padding: var(--qyt-card-padding);
-  align-items: center;
-  gap: 24rpx;
-  border: 2rpx dashed var(--qyt-border);
-  border-radius: var(--qyt-card-radius);
-  background: var(--qyt-surface);
-}
-
-.qr-copy {
-  min-width: 0;
-  flex: 1;
-}
-
-.qr-copy > view {
-  color: var(--qyt-text);
-  font-size: var(--qyt-section-size);
-  font-weight: 650;
-}
-
-.qr-copy text {
-  display: block;
-  margin-top: 10rpx;
-  overflow-wrap: anywhere;
-  color: var(--qyt-brand);
-  font-family: Menlo, monospace;
-  font-size: var(--qyt-small-size);
-}
-
-.qr-copy small {
-  display: block;
-  margin-top: 12rpx;
-  color: var(--qyt-muted);
-  font-size: var(--qyt-small-size);
+  flex-wrap: nowrap;
+  gap: 12rpx;
 }
 
 .identification-list {

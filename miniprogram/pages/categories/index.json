@@ -16,13 +16,11 @@
     "t-side-bar-item": "tdesign-miniprogram/side-bar-item/side-bar-item",
     "t-tabs": "tdesign-miniprogram/tabs/tabs",
     "t-tab-panel": "tdesign-miniprogram/tab-panel/tab-panel",
-    "t-segmented": "tdesign-miniprogram/segmented/segmented",
-    "t-action-sheet": "tdesign-miniprogram/action-sheet/action-sheet",
-    "t-popover": "tdesign-miniprogram/popover/popover",
     "t-checkbox": "tdesign-miniprogram/checkbox/checkbox",
-    "t-checkbox-group": "tdesign-miniprogram/checkbox-group/checkbox-group",
+    "t-stepper": "tdesign-miniprogram/stepper/stepper",
     "t-picker": "tdesign-miniprogram/picker/picker",
     "t-picker-item": "tdesign-miniprogram/picker-item/picker-item",
+    "t-popup": "tdesign-miniprogram/popup/popup",
     "t-dialog": "tdesign-miniprogram/dialog/dialog"
   }
 }

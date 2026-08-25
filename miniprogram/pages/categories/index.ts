@@ -1,4 +1,4 @@
-import type { Category, Item } from '../../models/api';
+import type { BatchStockResult, Category, Item } from '../../models/api';
 import { callApi, showApiError } from '../../services/cloud-api';
 import {
   applyCategoryMutation,
@@ -12,6 +12,7 @@ import { UNASSIGNED_ROOT_ID } from '../../utils/category-tree';
 import { isChildCategory } from '../../utils/category-level';
 import { setCustomTabBarHidden, syncCustomTabBar } from '../../utils/tab-bar';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
+import { createRequestId } from '../../utils/request-id';
 import {
   ADD_CHILD_CATEGORY_VALUE,
   ADD_ROOT_CATEGORY_VALUE,
@@ -21,29 +22,39 @@ import {
   selectVisibleGroups,
   type GroupTab
 } from './category-navigation';
+import {
+  buildSelectedStockEntries,
+  decorateBatchCategories,
+  decorateBatchItems,
+  selectedChildCategories,
+  setBatchItemQuantity,
+  setBatchItemSelected,
+  setVisibleItemsSelected,
+  toggleCategorySelected,
+  type BatchCategorySelection,
+  type BatchItemDrafts,
+  type BatchVisibleCategory,
+  type BatchVisibleItem,
+  type StockBatchType
+} from './batch-workbench-state';
 
 type EditorLevel = 'root' | 'child';
 type ItemViewMode = 'list' | 'grid';
-type RootActionItem = {
-  label: string;
-  icon: string;
-  color?: string;
-  disabled?: boolean;
-};
+type BatchMode = 'none' | 'items' | 'categories';
+type RootAction =
+  | 'batch-items'
+  | 'batch-categories'
+  | 'edit-root'
+  | 'disable-root'
+  | 'delete-root'
+  | 'edit-child'
+  | 'disable-child'
+  | 'delete-child';
 
-const ITEM_VIEW_OPTIONS: Array<{ value: ItemViewMode; icon: string; label: string }> = [
-  { value: 'list', icon: 'view-list', label: '' },
-  { value: 'grid', icon: 'grid-view', label: '' }
-];
-
-function buildRootActionItems(selectableChildCount: number): RootActionItem[] {
-  return [
-    { label: '编辑', icon: 'edit' },
-    { label: '停用', icon: 'poweroff' },
-    { label: '批量管理二级分类', icon: 'view-list', disabled: selectableChildCount === 0 },
-    { label: '永久删除', icon: 'delete', color: 'var(--qyt-danger)' }
-  ];
-}
+const ITEM_VIEW_OPTIONS = [
+  { value: 'list', icon: 'view-list', ariaLabel: '列表视图' },
+  { value: 'grid', icon: 'grid-view', ariaLabel: '宫格视图' }
+] as const;
 
 const initialAppearance = currentAppearancePresentation();
 
@@ -72,9 +83,22 @@ Page({
     activeGroupId: ALL_GROUP_VALUE,
     itemViewMode: 'list' as ItemViewMode,
     itemViewOptions: ITEM_VIEW_OPTIONS,
-    rootActionSheetVisible: false,
-    rootActionItems: buildRootActionItems(0),
-    groupMenuVisibleId: '',
+    rootMenuVisible: false,
+    batchMode: 'none' as BatchMode,
+    batchItemDrafts: {} as BatchItemDrafts,
+    batchCategorySelection: {} as BatchCategorySelection,
+    batchVisibleItems: [] as BatchVisibleItem[],
+    batchVisibleCategories: [] as BatchVisibleCategory[],
+    batchSelectedItemCount: 0,
+    batchSelectedCategoryCount: 0,
+    batchAllVisibleItemsSelected: false,
+    batchAllVisibleCategoriesSelected: false,
+    batchSubmitting: false,
+    targetRootOptions: [] as Array<{ label: string; value: string }>,
+    targetPickerVisible: false,
+    targetPickerValue: [] as string[],
+    detachDialogVisible: false,
+    batchCategoryDeleteDialogVisible: false,
     busyCategories: {} as Record<string, boolean>,
     confirmingCategories: {} as Record<string, boolean>,
     editorVisible: false,
@@ -85,18 +109,10 @@ Page({
     sortOrder: '0',
     expectedVersion: undefined as number | undefined,
     saving: false,
-    batchMode: false,
-    selectedChildIds: [] as string[],
-    targetRootOptions: [] as Array<{ label: string; value: string }>,
-    targetPickerValue: [] as string[],
-    targetPickerVisible: false,
-    batchSubmitting: false,
     deleteDialogVisible: false,
     pendingDeleteId: '',
     deleteDialogTitle: '',
     deleteDialogContent: '',
-    detachDialogVisible: false,
-    batchDeleteDialogVisible: false,
     deleteConfirmButton: { content: '永久删除', theme: 'danger' }
   },
 
@@ -148,16 +164,22 @@ Page({
         : (snapshot.groups.find((group) => group.id === activeGroupId) ?? null);
     const visibleItems = visibleGroups.flatMap((group) => group.items);
     const selectableChildCount = snapshot.groups.filter((group) => Boolean(group.category)).length;
+    const selectedRootIsVirtual = snapshot.selectedRootId === UNASSIGNED_ROOT_ID;
     const groupTabs = buildGroupTabs(snapshot.groups);
     const tabsChanged =
       groupTabs.map((tab) => tab.id).join('|') !==
       this.data.groupTabs.map((tab) => tab.id).join('|');
+    const batchVisibleItems = decorateBatchItems(visibleItems, this.data.batchItemDrafts);
+    const batchVisibleCategories = decorateBatchCategories(
+      snapshot.groups.flatMap((group) => (group.category ? [group.category] : [])),
+      this.data.batchCategorySelection
+    );
     const apply = () =>
       this.setData({
         loading: false,
         loadFailed: false,
         ...snapshot,
-        selectedRootIsVirtual: snapshot.selectedRootId === UNASSIGNED_ROOT_ID,
+        selectedRootIsVirtual,
         groupTabs,
         tabsVisible: true,
         keyword: nextKeyword,
@@ -166,7 +188,15 @@ Page({
         visibleItems,
         visibleItemCount: visibleItems.length,
         selectableChildCount,
-        rootActionItems: buildRootActionItems(selectableChildCount)
+        batchVisibleItems,
+        batchVisibleCategories,
+        batchSelectedItemCount: Object.keys(this.data.batchItemDrafts).length,
+        batchSelectedCategoryCount: Object.keys(this.data.batchCategorySelection).length,
+        batchAllVisibleItemsSelected:
+          batchVisibleItems.length > 0 && batchVisibleItems.every((item) => item.batchSelected),
+        batchAllVisibleCategoriesSelected:
+          batchVisibleCategories.length > 0 &&
+          batchVisibleCategories.every((category) => category.batchSelected)
       });
     if (tabsChanged && this.data.tabsVisible) {
       this.setData({ tabsVisible: false }, apply);
@@ -202,51 +232,100 @@ Page({
   toggleRootSidebar() {
     this.setData({
       sidebarCollapsed: !this.data.sidebarCollapsed,
-      rootActionSheetVisible: false
+      rootMenuVisible: false
     });
   },
-  openRootActionSheet() {
-    if (this.data.selectedRootIsVirtual) return;
-    this.setData({ rootActionSheetVisible: true });
+  openRootMenu() {
+    this.setData({ rootMenuVisible: true });
   },
-  closeRootActionSheet() {
-    this.setData({ rootActionSheetVisible: false });
+  closeRootMenu() {
+    this.setData({ rootMenuVisible: false });
   },
-  onRootActionSheetVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
-    this.setData({ rootActionSheetVisible: event.detail.visible });
+  onRootMenuVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ rootMenuVisible: event.detail.visible });
   },
-  onRootActionSelected(event: WechatMiniprogram.CustomEvent<{ index: number }>) {
-    const actionIndex = event.detail.index;
+  onRootMenuAction(event: WechatMiniprogram.BaseEvent) {
+    const action = String(event.currentTarget.dataset.action) as RootAction;
+    this.closeRootMenu();
+    if (action === 'batch-items') {
+      this.enterBatchMode('items');
+      return;
+    }
+    if (action === 'batch-categories') {
+      this.enterBatchMode('categories');
+      return;
+    }
     const rootId = this.data.selectedRootId;
-    if (this.data.rootActionItems[actionIndex]?.disabled) return;
-    this.closeRootActionSheet();
-    if (!rootId || this.data.selectedRootIsVirtual) return;
-    if (actionIndex === 0) {
+    const childId = this.data.selectedGroup?.category?.id;
+    if (action === 'edit-root' && rootId && !this.data.selectedRootIsVirtual) {
       this.openCategoryEditor(rootId);
       return;
     }
-    if (actionIndex === 1) {
+    if (action === 'disable-root' && rootId && !this.data.selectedRootIsVirtual) {
       void this.disableCategoryById(rootId);
       return;
     }
-    if (actionIndex === 2) {
-      this.enterBatchMode();
+    if (action === 'delete-root' && rootId && !this.data.selectedRootIsVirtual) {
+      this.openDeleteDialogById(rootId);
       return;
     }
-    if (actionIndex === 3) this.openDeleteDialogById(rootId);
+    if (action === 'edit-child' && childId) {
+      this.openCategoryEditor(childId);
+      return;
+    }
+    if (action === 'disable-child' && childId) {
+      void this.disableCategoryById(childId);
+      return;
+    }
+    if (action === 'delete-child' && childId) this.openDeleteDialogById(childId);
   },
-  openGroupMenu(event: WechatMiniprogram.BaseEvent) {
-    this.setData({ groupMenuVisibleId: String(event.currentTarget.dataset.id) });
+  enterBatchMode(mode: Exclude<BatchMode, 'none'>) {
+    if (this.data.batchSubmitting) return;
+    this.setData({ rootMenuVisible: false, sidebarCollapsed: false, batchMode: mode }, () =>
+      this.applyBatchProjection()
+    );
   },
-  onGroupMenuVisibleChange(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+  exitBatchMode() {
+    if (this.data.batchSubmitting) return;
     this.setData({
-      groupMenuVisibleId: event.detail.visible ? String(event.currentTarget.dataset.id) : ''
+      batchMode: 'none',
+      batchItemDrafts: {},
+      batchCategorySelection: {},
+      batchSelectedItemCount: 0,
+      batchSelectedCategoryCount: 0,
+      batchAllVisibleItemsSelected: false,
+      batchAllVisibleCategoriesSelected: false,
+      targetPickerVisible: false,
+      targetPickerValue: [],
+      detachDialogVisible: false,
+      batchCategoryDeleteDialogVisible: false
     });
   },
-  onItemViewChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
-    const value = String(event.detail.value);
+  applyBatchProjection() {
+    const batchVisibleItems = decorateBatchItems(this.data.visibleItems, this.data.batchItemDrafts);
+    const batchVisibleCategories = decorateBatchCategories(
+      this.data.groups.flatMap((group) => (group.category ? [group.category] : [])),
+      this.data.batchCategorySelection
+    );
+    this.setData({
+      batchVisibleItems,
+      batchVisibleCategories,
+      batchSelectedItemCount: Object.keys(this.data.batchItemDrafts).length,
+      batchSelectedCategoryCount: Object.keys(this.data.batchCategorySelection).length,
+      batchAllVisibleItemsSelected:
+        batchVisibleItems.length > 0 && batchVisibleItems.every((item) => item.batchSelected),
+      batchAllVisibleCategoriesSelected:
+        batchVisibleCategories.length > 0 &&
+        batchVisibleCategories.every((category) => category.batchSelected)
+    });
+  },
+  onItemViewButtonTap(event: WechatMiniprogram.BaseEvent) {
+    const value = String(event.currentTarget.dataset.mode);
     if ((value !== 'list' && value !== 'grid') || value === this.data.itemViewMode) return;
-    this.setData({ itemViewMode: value as ItemViewMode });
+    this.setItemViewMode(value as ItemViewMode);
+  },
+  setItemViewMode(itemViewMode: ItemViewMode) {
+    this.setData({ itemViewMode });
   },
   onRootCategoryClick(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
     const value = event.detail.value;
@@ -257,13 +336,7 @@ Page({
     if (value === this.data.selectedRootId) return;
     this.setData({
       activeGroupId: ALL_GROUP_VALUE,
-      rootActionSheetVisible: false,
-      batchMode: false,
-      selectedChildIds: [],
-      targetPickerValue: [],
-      targetPickerVisible: false,
-      detachDialogVisible: false,
-      batchDeleteDialogVisible: false
+      rootMenuVisible: false
     });
     this.applyProjection(value);
   },
@@ -282,13 +355,15 @@ Page({
         ? null
         : (this.data.groups.find((group) => group.id === value) ?? null);
     const visibleItems = visibleGroups.flatMap((group) => group.items);
-    this.setData({
-      activeGroupId: value,
-      selectedGroup,
-      visibleItems,
-      visibleItemCount: visibleItems.length,
-      groupMenuVisibleId: ''
-    });
+    this.setData(
+      {
+        activeGroupId: value,
+        selectedGroup,
+        visibleItems,
+        visibleItemCount: visibleItems.length
+      },
+      () => this.applyBatchProjection()
+    );
   },
   onSearchChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
     this.applyProjection(this.data.selectedRootId, event.detail.value);
@@ -297,46 +372,136 @@ Page({
     void this.load();
   },
 
-  setField(event: WechatMiniprogram.Input) {
-    this.setData({ [String(event.currentTarget.dataset.field)]: event.detail.value });
-  },
-  noop() {},
-
-  enterBatchMode() {
-    this.setData({ rootActionSheetVisible: false });
-    if (this.data.selectableChildCount === 0) return;
-    this.setData({ batchMode: true, selectedChildIds: [], targetPickerValue: [] });
-  },
-  cancelBatchMode() {
+  onBatchItemTap(event: WechatMiniprogram.BaseEvent) {
     if (this.data.batchSubmitting) return;
-    this.setData({
-      batchMode: false,
-      selectedChildIds: [],
-      targetPickerValue: [],
-      targetPickerVisible: false,
-      detachDialogVisible: false,
-      batchDeleteDialogVisible: false
-    });
-  },
-  onBatchSelectionChange(
-    event: WechatMiniprogram.CustomEvent<{ value: Array<string | number | boolean> }>
-  ) {
-    const selectableIds = new Set(
-      this.data.groups.flatMap((group) => (group.category ? [group.id] : []))
+    const id = String(event.currentTarget.dataset.id);
+    const selected = !this.data.batchItemDrafts[id]?.selected;
+    this.setData(
+      { batchItemDrafts: setBatchItemSelected(this.data.batchItemDrafts, id, selected) },
+      () => this.applyBatchProjection()
     );
-    const selectedChildIds = event.detail.value.map(String).filter((id) => selectableIds.has(id));
-    this.setData({ selectedChildIds });
+  },
+  onBatchItemCheck(event: WechatMiniprogram.CustomEvent<{ checked: boolean }>) {
+    if (this.data.batchSubmitting) return;
+    const id = String(event.currentTarget.dataset.id);
+    this.setData(
+      {
+        batchItemDrafts: setBatchItemSelected(this.data.batchItemDrafts, id, event.detail.checked)
+      },
+      () => this.applyBatchProjection()
+    );
+  },
+  onBatchQuantityChange(event: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
+    if (this.data.batchSubmitting) return;
+    const id = String(event.currentTarget.dataset.id);
+    this.setData(
+      {
+        batchItemDrafts: setBatchItemQuantity(
+          this.data.batchItemDrafts,
+          id,
+          Number(event.detail.value)
+        )
+      },
+      () => this.applyBatchProjection()
+    );
+  },
+  onToggleVisibleBatchItems(event: WechatMiniprogram.CustomEvent<{ checked: boolean }>) {
+    if (this.data.batchSubmitting) return;
+    this.setData(
+      {
+        batchItemDrafts: setVisibleItemsSelected(
+          this.data.batchItemDrafts,
+          this.data.visibleItems.map(({ id }) => id),
+          event.detail.checked
+        )
+      },
+      () => this.applyBatchProjection()
+    );
+  },
+  onBatchCategoryTap(event: WechatMiniprogram.BaseEvent) {
+    if (this.data.batchSubmitting) return;
+    const id = String(event.currentTarget.dataset.id);
+    this.setData(
+      {
+        batchCategorySelection: toggleCategorySelected(
+          this.data.batchCategorySelection,
+          id,
+          !this.data.batchCategorySelection[id]
+        )
+      },
+      () => this.applyBatchProjection()
+    );
+  },
+  onBatchCategoryCheck(event: WechatMiniprogram.CustomEvent<{ checked: boolean }>) {
+    if (this.data.batchSubmitting) return;
+    const id = String(event.currentTarget.dataset.id);
+    this.setData(
+      {
+        batchCategorySelection: toggleCategorySelected(
+          this.data.batchCategorySelection,
+          id,
+          event.detail.checked
+        )
+      },
+      () => this.applyBatchProjection()
+    );
+  },
+  onToggleVisibleBatchCategories(event: WechatMiniprogram.CustomEvent<{ checked: boolean }>) {
+    if (this.data.batchSubmitting) return;
+    const batchCategorySelection = this.data.batchVisibleCategories.reduce(
+      (selection, category) => toggleCategorySelected(selection, category.id, event.detail.checked),
+      this.data.batchCategorySelection
+    );
+    this.setData({ batchCategorySelection }, () => this.applyBatchProjection());
+  },
+  submitStockBatchByType(event: WechatMiniprogram.BaseEvent) {
+    const type = String(event.currentTarget.dataset.type);
+    if (type !== 'inbound' && type !== 'outbound') return;
+    void this.submitStockBatch(type);
+  },
+  async submitStockBatch(type: StockBatchType) {
+    if (this.data.batchSubmitting) return;
+    const payload = buildSelectedStockEntries(this.data.allItems, this.data.batchItemDrafts, type);
+    if (!payload.ok) {
+      void wx.showToast({ title: payload.message, icon: 'none' });
+      return;
+    }
+    this.setData({ batchSubmitting: true });
+    try {
+      const result = await callApi<
+        {
+          type: StockBatchType;
+          entries: Array<{ itemId: string; quantity: number; expectedVersion: number }>;
+          note: string;
+        },
+        BatchStockResult
+      >('stock.batchQuantity', { type, entries: payload.entries, note: '' }, createRequestId());
+      if (!result.ok) {
+        showApiError(result.error);
+        return;
+      }
+      this.setData({ batchItemDrafts: {}, batchSelectedItemCount: 0 }, () =>
+        this.applyBatchProjection()
+      );
+      void wx.showToast({
+        title: type === 'inbound' ? '入库完成' : '出库完成',
+        icon: 'success'
+      });
+      await this.load(false);
+    } finally {
+      this.setData({ batchSubmitting: false });
+    }
   },
   openTargetPicker() {
-    if (this.data.selectedChildIds.length === 0) {
-      void wx.showToast({ title: '请先选择二级分类', icon: 'none' });
+    if (this.data.batchSelectedCategoryCount === 0) {
+      void wx.showToast({ title: '请选择二级分类', icon: 'none' });
       return;
     }
     const targetRootOptions = this.data.roots
-      .filter((root) => root.id !== this.data.selectedRootId && root.id !== UNASSIGNED_ROOT_ID)
+      .filter((root) => root.id !== UNASSIGNED_ROOT_ID && root.enabled)
       .map((root) => ({ label: root.name, value: root.id }));
     if (targetRootOptions.length === 0) {
-      void wx.showToast({ title: '没有其他一级分类', icon: 'none' });
+      void wx.showToast({ title: '没有一级分类', icon: 'none' });
       return;
     }
     this.setData({
@@ -349,17 +514,16 @@ Page({
     this.setData({ targetPickerValue: event.detail.value.map(String) });
   },
   onTargetPickerConfirm(event: WechatMiniprogram.CustomEvent<{ value: Array<string | number> }>) {
-    this.setData(
-      { targetPickerValue: event.detail.value.map(String), targetPickerVisible: false },
-      () => void this.submitBatchReparent()
-    );
+    const target = String(event.detail.value[0] ?? '');
+    this.setData({ targetPickerValue: target ? [target] : [], targetPickerVisible: false });
+    if (target) void this.submitCategoryReparent(target);
   },
   closeTargetPicker() {
     if (!this.data.batchSubmitting) this.setData({ targetPickerVisible: false });
   },
   openDetachDialog() {
-    if (this.data.selectedChildIds.length === 0) {
-      void wx.showToast({ title: '请先选择二级分类', icon: 'none' });
+    if (this.data.batchSelectedCategoryCount === 0) {
+      void wx.showToast({ title: '请选择二级分类', icon: 'none' });
       return;
     }
     this.setData({ detachDialogVisible: true });
@@ -367,18 +531,18 @@ Page({
   closeDetachDialog() {
     if (!this.data.batchSubmitting) this.setData({ detachDialogVisible: false });
   },
-  async confirmDetachSelectedCategories() {
-    this.setData({ detachDialogVisible: false, targetPickerValue: [] });
-    await this.submitBatchReparent('');
+  async confirmDetachCategories() {
+    this.setData({ detachDialogVisible: false });
+    await this.submitCategoryReparent('');
   },
-
-  async submitBatchReparent(explicitParentId?: string) {
-    if (this.data.batchSubmitting || this.data.selectedChildIds.length === 0) return;
-    const selected = this.data.selectedChildIds
-      .map((id) => this.data.allCategories.find((category) => category.id === id))
-      .filter((category): category is Category => Boolean(category));
-    if (selected.length !== this.data.selectedChildIds.length) {
-      void wx.showToast({ title: '分类数据已变化，请刷新', icon: 'none' });
+  async submitCategoryReparent(parentId: string) {
+    if (this.data.batchSubmitting) return;
+    const selected = selectedChildCategories(
+      this.data.allCategories,
+      this.data.batchCategorySelection
+    );
+    if (selected.length === 0) {
+      void wx.showToast({ title: '请选择二级分类', icon: 'none' });
       return;
     }
     this.setData({ batchSubmitting: true });
@@ -391,69 +555,72 @@ Page({
         },
         Category[]
       >('categories.reparentMany', {
-        categories: selected.map((category) => ({
-          id: category.id,
-          expectedVersion: category.version
-        })),
-        parentId: explicitParentId ?? this.data.targetPickerValue[0] ?? '',
+        categories: selected.map(({ id, version }) => ({ id, expectedVersion: version })),
+        parentId,
         level: 2
       });
       if (!result.ok) {
         showApiError(result.error);
         return;
       }
+      this.setData(
+        {
+          batchCategorySelection: {},
+          batchSelectedCategoryCount: 0,
+          targetPickerVisible: false,
+          targetPickerValue: []
+        },
+        () => this.applyBatchProjection()
+      );
+      void wx.showToast({ title: '移动完成', icon: 'success' });
       await this.load(false);
-      this.setData({
-        batchMode: false,
-        selectedChildIds: [],
-        targetPickerValue: [],
-        targetPickerVisible: false
-      });
     } finally {
       this.setData({ batchSubmitting: false });
     }
   },
-
-  openBatchDeleteDialog() {
-    if (this.data.selectedChildIds.length === 0) {
-      void wx.showToast({ title: '请先选择二级分类', icon: 'none' });
+  openBatchCategoryDeleteDialog() {
+    if (this.data.batchSelectedCategoryCount === 0) {
+      void wx.showToast({ title: '请选择二级分类', icon: 'none' });
       return;
     }
-    this.setData({ batchDeleteDialogVisible: true });
+    this.setData({ batchCategoryDeleteDialogVisible: true });
   },
-  closeBatchDeleteDialog() {
-    if (!this.data.batchSubmitting) this.setData({ batchDeleteDialogVisible: false });
+  closeBatchCategoryDeleteDialog() {
+    if (!this.data.batchSubmitting) this.setData({ batchCategoryDeleteDialogVisible: false });
   },
-  async confirmBatchDeleteCategories() {
-    if (this.data.batchSubmitting || this.data.selectedChildIds.length === 0) return;
-    const selected = this.data.selectedChildIds
-      .map((id) => this.data.allCategories.find((category) => category.id === id))
-      .filter((category): category is Category => Boolean(category));
-    if (selected.length !== this.data.selectedChildIds.length) {
-      void wx.showToast({ title: '分类数据已变化，请刷新', icon: 'none' });
-      return;
-    }
-    this.setData({ batchDeleteDialogVisible: false, batchSubmitting: true });
+  async confirmDeleteBatchCategories() {
+    if (this.data.batchSubmitting) return;
+    const selected = selectedChildCategories(
+      this.data.allCategories,
+      this.data.batchCategorySelection
+    );
+    if (selected.length === 0) return;
+    this.setData({ batchCategoryDeleteDialogVisible: false, batchSubmitting: true });
     try {
       const result = await callApi<
         { categories: Array<{ id: string; expectedVersion: number }> },
         { ids: string[] }
       >('categories.deleteMany', {
-        categories: selected.map((category) => ({
-          id: category.id,
-          expectedVersion: category.version
-        }))
+        categories: selected.map(({ id, version }) => ({ id, expectedVersion: version }))
       });
       if (!result.ok) {
         showApiError(result.error);
         return;
       }
+      this.setData({ batchCategorySelection: {}, batchSelectedCategoryCount: 0 }, () =>
+        this.applyBatchProjection()
+      );
+      void wx.showToast({ title: '删除完成', icon: 'success' });
       await this.load(false);
-      this.setData({ batchMode: false, selectedChildIds: [] });
     } finally {
       this.setData({ batchSubmitting: false });
     }
   },
+
+  setField(event: WechatMiniprogram.Input) {
+    this.setData({ [String(event.currentTarget.dataset.field)]: event.detail.value });
+  },
+  noop() {},
 
   setCategoryBusy(id: string, active: boolean) {
     this.setData({ busyCategories: setKeyedFlag(this.data.busyCategories, id, active) });
@@ -505,10 +672,6 @@ Page({
       });
     }
   },
-  editCategory(event: WechatMiniprogram.BaseEvent) {
-    this.setData({ rootActionSheetVisible: false, groupMenuVisibleId: '' });
-    this.openCategoryEditor(String(event.currentTarget.dataset.id));
-  },
   closeEditor() {
     if (this.data.saving) return;
     this.setData({
@@ -546,10 +709,6 @@ Page({
     this.closeEditor();
   },
 
-  async disableCategory(event: WechatMiniprogram.BaseEvent) {
-    this.setData({ rootActionSheetVisible: false, groupMenuVisibleId: '' });
-    await this.disableCategoryById(String(event.currentTarget.dataset.id));
-  },
   async disableCategoryById(id: string) {
     const category = this.data.allCategories.find((value) => value.id === id);
     if (!category || this.data.busyCategories[id] || this.data.confirmingCategories[id]) {
@@ -585,10 +744,6 @@ Page({
     }
   },
 
-  openDeleteDialog(event: WechatMiniprogram.BaseEvent) {
-    this.setData({ rootActionSheetVisible: false, groupMenuVisibleId: '' });
-    this.openDeleteDialogById(String(event.currentTarget.dataset.id));
-  },
   openDeleteDialogById(id: string) {
     const category = this.data.allCategories.find((entry) => entry.id === id);
     if (!category || this.data.busyCategories[id] || this.data.confirmingCategories[id]) return;
@@ -646,6 +801,13 @@ Page({
     void wx.navigateTo({
       url: `/pages/item-form/index?categoryId=${encodeURIComponent(categoryId)}`
     });
+  },
+  onWorkbenchItemTap(event: WechatMiniprogram.BaseEvent) {
+    if (this.data.batchMode === 'items') {
+      this.onBatchItemTap(event);
+      return;
+    }
+    this.openItem(event);
   },
   openItem(event: WechatMiniprogram.BaseEvent) {
     void wx.navigateTo({

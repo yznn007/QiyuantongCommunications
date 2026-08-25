@@ -124,7 +124,7 @@ Page({
       pendingDeleteKind: 'item',
       pendingDeleteId: id,
       deleteDialogTitle: `永久删除“${item.name}”？`,
-      deleteDialogContent: '物品、设备明细、库存流水和云端图片都会一并删除，且无法恢复。'
+      deleteDialogContent: '物品、库存流水和云端图片都会一并删除，且无法恢复。'
     });
   },
 

@@ -174,12 +174,7 @@ export function buildQuantityMutation(
   item: Item | undefined,
   delta: number
 ): QuantityMutation | null {
-  if (
-    !item ||
-    item.trackingMode !== 'quantity' ||
-    delta === 0 ||
-    (delta < 0 && item.quantity === 0)
-  ) {
+  if (!item || delta === 0 || (delta < 0 && item.quantity === 0)) {
     return null;
   }
   return {

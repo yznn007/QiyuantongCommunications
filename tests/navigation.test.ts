@@ -188,6 +188,7 @@ describe('自定义底部导航', () => {
   it('注册主页、分类和我的三个自定义 Tab', () => {
     expect(config.tabBar?.custom).toBe(true);
     expect(config.pages).toContain('pages/profile/index');
+    expect(config.pages).not.toContain('pages/batch-stock/index');
     expect(config.tabBar?.list.map((item) => item.pagePath)).toEqual([
       'pages/index/index',
       'pages/categories/index',
@@ -213,7 +214,7 @@ describe('自定义底部导航', () => {
     expect(config.window.navigationBarTitleText).toBe('启源通通讯');
   });
 
-  it('三个 Tab 根页面隐藏原生标题栏，详情页保留原生导航', () => {
+  it('三个 Tab 根页面隐藏原生标题栏，普通功能页保留原生导航', () => {
     expect(homeConfig.navigationStyle).toBe('custom');
     expect(categoryConfig.navigationStyle).toBe('custom');
     expect(profileConfig.navigationStyle).toBe('custom');

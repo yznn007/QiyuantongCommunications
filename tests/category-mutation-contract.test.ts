@@ -40,14 +40,11 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 interface CategoryPageDefinition {
   data: Record<string, unknown>;
   toggleRootSidebar(): void;
-  onItemViewChange(event: { detail: { value: string } }): void;
+  onItemViewButtonTap(event: { currentTarget: { dataset: { mode: string } } }): void;
+  onRootMenuAction(event: { currentTarget: { dataset: { action: string } } }): void;
   onRootCategoryClick(event: { detail: { value: string } }): void;
   onGroupTabClick(event: { detail: { value: string } }): void;
-  openDeleteDialog(event: { currentTarget: { dataset: { id: string } } }): void;
   confirmDeleteCategory(): Promise<void>;
-  submitBatchReparent(): Promise<void>;
-  confirmDetachSelectedCategories(): Promise<void>;
-  confirmBatchDeleteCategories(): Promise<void>;
   saveCategory(): Promise<void>;
 }
 
@@ -122,12 +119,13 @@ describe('分类工作台 mutation 契约', () => {
     expect(page.data.saving).toBe(false);
   });
 
-  it('写操作使用返回实体更新快照，不再触发 loadUntilCurrent', () => {
+  it('分类单项写操作更新快照，批量库存使用幂等请求标识', () => {
     expect(pageSource).not.toContain('loadUntilCurrent');
     expect(stateSource).not.toContain('loadUntilCurrent');
     expect(pageSource).not.toContain('applyItemMutation');
     expect(pageSource).not.toContain('buildQuantityMutation');
-    expect(pageSource).not.toContain('createRequestId');
+    expect(pageSource).toContain('createRequestId');
+    expect(pageSource).toContain("'stock.batchQuantity'");
     expect(pageSource).toContain('applyCategoryMutation');
   });
 
@@ -181,19 +179,35 @@ describe('分类工作台 mutation 契约', () => {
   });
 
   it('物品视图默认列表并可切换宫格且保留分类状态', async () => {
-    expect(pageSource).toContain("{ value: 'list', icon: 'view-list', label: '' }");
-    expect(pageSource).toContain("{ value: 'grid', icon: 'grid-view', label: '' }");
-    expect(pageSource).not.toContain("{ label: '列表', value: 'list' }");
-    expect(pageSource).not.toContain("{ label: '宫格', value: 'grid' }");
+    expect(pageSource).toContain('const ITEM_VIEW_OPTIONS');
+    expect(pageSource).not.toContain("action: 'toggle-view'");
+    expect(pageSource).not.toContain('buildRootActionItems');
     const page = await createCategoryPage();
     Object.assign(page.data, { selectedRootId: 'root-a', activeGroupId: 'child-a' });
 
     expect(page.data.itemViewMode).toBe('list');
-    page.onItemViewChange({ detail: { value: 'grid' } });
+    page.onItemViewButtonTap({ currentTarget: { dataset: { mode: 'grid' } } });
 
     expect(page.data.itemViewMode).toBe('grid');
     expect(page.data.selectedRootId).toBe('root-a');
     expect(page.data.activeGroupId).toBe('child-a');
+  });
+
+  it('一级分类菜单使用显式动作名，不依赖菜单数组索引', async () => {
+    const root = category({ id: 'root-a', name: '设备', version: 3 });
+    const page = await createCategoryPage();
+    Object.assign(page.data, {
+      allCategories: [root],
+      selectedRootId: root.id,
+      selectedRootIsVirtual: false,
+      rootMenuVisible: true
+    });
+
+    page.onRootMenuAction({ currentTarget: { dataset: { action: 'edit-root' } } });
+
+    expect(page.data.editingId).toBe(root.id);
+    expect(page.data.editorLevel).toBe('root');
+    expect(page.data.rootMenuVisible).toBe(false);
   });
 
   it('永久删除携带版本并在成功后刷新工作台', async () => {
@@ -204,9 +218,14 @@ describe('分类工作台 mutation 契约', () => {
       .mockResolvedValueOnce({ ok: true, data: [] })
       .mockResolvedValueOnce({ ok: true, data: [] });
     const page = await createCategoryPage();
-    Object.assign(page.data, { allCategories: [root], selectedRootId: root.id });
+    Object.assign(page.data, {
+      allCategories: [root],
+      selectedRootId: root.id,
+      selectedRootIsVirtual: false
+    });
 
-    page.openDeleteDialog({ currentTarget: { dataset: { id: root.id } } });
+    page.onRootMenuAction({ currentTarget: { dataset: { action: 'delete-root' } } });
+    expect(page.data.deleteDialogVisible).toBe(true);
     await page.confirmDeleteCategory();
 
     expect(callApiMock).toHaveBeenNthCalledWith(1, 'categories.delete', {
@@ -217,60 +236,5 @@ describe('分类工作台 mutation 契约', () => {
       includeDisabled: true
     });
     expect(callApiMock).toHaveBeenNthCalledWith(3, 'items.list', { includeDisabled: false });
-  });
-
-  it('批量归属提交每个二级分类版本并支持保留为无一级归属', async () => {
-    callApiMock.mockReset();
-    const childA = category({ id: 'child-a', name: '路由器', parentId: 'root-a', version: 2 });
-    const childB = category({ id: 'child-b', name: '交换机', parentId: 'root-a', version: 4 });
-    callApiMock
-      .mockResolvedValueOnce({ ok: true, data: [childA, childB] })
-      .mockResolvedValueOnce({ ok: true, data: [] })
-      .mockResolvedValueOnce({ ok: true, data: [] });
-    const page = await createCategoryPage();
-    Object.assign(page.data, {
-      allCategories: [childA, childB],
-      selectedChildIds: [childA.id, childB.id],
-      targetPickerValue: [],
-      batchSubmitting: false
-    });
-
-    await page.confirmDetachSelectedCategories();
-
-    expect(callApiMock).toHaveBeenNthCalledWith(1, 'categories.reparentMany', {
-      categories: [
-        { id: childA.id, expectedVersion: 2 },
-        { id: childB.id, expectedVersion: 4 }
-      ],
-      parentId: '',
-      level: 2
-    });
-    expect(page.data.batchMode).toBe(false);
-    expect(page.data.selectedChildIds).toEqual([]);
-  });
-
-  it('批量直接删除携带每个二级分类版本', async () => {
-    callApiMock.mockReset();
-    const childA = category({ id: 'child-a', name: '路由器', parentId: 'root-a', version: 2 });
-    const childB = category({ id: 'child-b', name: '交换机', parentId: 'root-a', version: 4 });
-    callApiMock
-      .mockResolvedValueOnce({ ok: true, data: { ids: [childA.id, childB.id] } })
-      .mockResolvedValueOnce({ ok: true, data: [] })
-      .mockResolvedValueOnce({ ok: true, data: [] });
-    const page = await createCategoryPage();
-    Object.assign(page.data, {
-      allCategories: [childA, childB],
-      selectedChildIds: [childA.id, childB.id],
-      batchSubmitting: false
-    });
-
-    await page.confirmBatchDeleteCategories();
-
-    expect(callApiMock).toHaveBeenNthCalledWith(1, 'categories.deleteMany', {
-      categories: [
-        { id: childA.id, expectedVersion: 2 },
-        { id: childB.id, expectedVersion: 4 }
-      ]
-    });
   });
 });

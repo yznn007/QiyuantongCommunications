@@ -49,26 +49,18 @@
   justify-content: space-between;
 }
 
-.icon-select-field {
+.name-field-row {
   display: flex;
-  min-height: var(--qyt-control-height);
-  padding: 12rpx 18rpx 12rpx 12rpx;
   align-items: center;
   gap: 14rpx;
-  border: 1rpx solid var(--qyt-border);
-  border-radius: var(--qyt-card-radius);
-  background: var(--qyt-surface-muted);
-  box-sizing: border-box;
-  color: var(--qyt-text);
-  font-size: var(--qyt-body-size);
 }
 
-.icon-select-field > text {
+.name-field-row .text-field {
   min-width: 0;
   flex: 1;
 }
 
-.selected-icon,
+.name-icon-picker,
 .icon-option {
   display: flex;
   width: 78rpx;
@@ -81,6 +73,14 @@
   box-sizing: border-box;
 }
 
+.name-icon-picker {
+  width: var(--qyt-control-height);
+  height: var(--qyt-control-height);
+  flex: 0 0 var(--qyt-control-height);
+  border-color: var(--qyt-brand);
+  background: var(--qyt-brand-soft);
+}
+
 .field-help {
   margin: -8rpx 0 14rpx;
   color: var(--qyt-muted);
@@ -89,29 +89,11 @@
 
 .icon-picker-sheet {
   max-height: 72vh;
-  padding: 28rpx 18rpx calc(env(safe-area-inset-bottom) + 24rpx);
+  padding: 18rpx 18rpx calc(env(safe-area-inset-bottom) + 24rpx);
   overflow-y: auto;
   border-radius: var(--qyt-card-radius) var(--qyt-card-radius) 0 0;
   background: var(--qyt-surface);
   box-sizing: border-box;
-}
-
-.icon-picker-title {
-  padding: 0 14rpx;
-  color: var(--qyt-text);
-  font-size: var(--qyt-section-size);
-  font-weight: 700;
-}
-
-.icon-picker-copy {
-  padding: 6rpx 14rpx 12rpx;
-  color: var(--qyt-muted);
-  font-size: var(--qyt-small-size);
-}
-
-.icon-group-panel {
-  min-height: 500rpx;
-  padding-top: 12rpx;
 }
 
 .icon-option.active {
@@ -122,20 +104,6 @@
 .textarea-field {
   min-height: 150rpx;
   line-height: 1.55;
-}
-
-.mode-choice {
-  margin-bottom: 14rpx;
-  padding: var(--qyt-card-padding);
-  border: 1rpx solid var(--qyt-border);
-  border-radius: var(--qyt-card-radius);
-}
-
-.mode-choice > text {
-  display: block;
-  margin: 8rpx 0 0 56rpx;
-  color: var(--qyt-muted);
-  font-size: var(--qyt-small-size);
 }
 
 .scan-field {

@@ -74,21 +74,23 @@ describe('物品表单分类页导航', () => {
     expect(pageTemplate).toContain('当前表单将关闭');
   });
 
-  it('使用 TDesign 官方组件选择图标并随物品保存', () => {
+  it('使用紧凑的纯图标 TDesign 选择器，并将所选图标随物品保存', () => {
     expect(pageConfig.usingComponents).toMatchObject({
       't-popup': 'tdesign-miniprogram/popup/popup',
-      't-tabs': 'tdesign-miniprogram/tabs/tabs',
-      't-tab-panel': 'tdesign-miniprogram/tab-panel/tab-panel',
       't-grid': 'tdesign-miniprogram/grid/grid',
       't-grid-item': 'tdesign-miniprogram/grid-item/grid-item',
       't-icon': 'tdesign-miniprogram/icon/icon'
     });
     expect(pageTemplate).toContain('visible="{{iconPickerVisible}}"');
-    expect(pageTemplate).toContain('<t-tabs');
-    expect(pageTemplate).toContain('wx:for="{{itemIconGroups}}"');
-    expect(pageTemplate).toContain('wx:for="{{item.icons}}"');
+    expect(pageTemplate).toContain('class="name-field-row"');
+    expect(pageTemplate).toContain('class="name-icon-picker"');
+    expect(pageTemplate).toContain('<view class="name-field-row"><view class="name-icon-picker"');
+    expect(pageTemplate).toContain('wx:for="{{itemIconOptions}}"');
+    expect(pageTemplate).not.toContain('<t-tabs');
+    expect(pageTemplate).not.toContain('text="{{icon.label}}"');
+    expect(pageTemplate).not.toContain('选择分类页显示的图标');
     expect(pageTemplate.match(/selectItemIcon/g)).toHaveLength(1);
-    expect(pageSource).toContain('itemIconGroups: ITEM_ICON_GROUPS');
+    expect(pageSource).toContain('itemIconOptions: ITEM_ICON_OPTIONS');
     expect(pageTemplate).toContain('仅在物品详情展示');
     expect(pageSource).toContain('iconName: item.iconName || DEFAULT_ITEM_ICON_NAME');
     expect(pageSource).toContain('itemIconWasPersisted(this.data.iconName, result.data)');

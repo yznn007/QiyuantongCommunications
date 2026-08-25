@@ -25,11 +25,9 @@ const item = (
   overrides: Pick<Item, 'id' | 'name' | 'categoryId'> &
     Partial<Omit<Item, 'id' | 'name' | 'categoryId'>>
 ): Item => ({
-  trackingMode: 'quantity',
   unit: '个',
   internalCode: `QYT-${overrides.id}`,
   quantity: 1,
-  inStockCount: 0,
   imageFileIds: [],
   note: '',
   enabled: true,
@@ -139,7 +137,7 @@ describe('分类工作台状态', () => {
     expect(selection.categoryId).toBe('loose');
   });
 
-  it('把快捷加减库存映射为单件入库或出库请求', () => {
+  it('把快捷加减库存映射为数量入库或出库请求', () => {
     const available = item({ id: 'cable', name: '网线', categoryId: 'child', version: 7 });
 
     expect(buildQuantityMutation(available, 1)).toEqual({
@@ -151,7 +149,10 @@ describe('分类工作台状态', () => {
       payload: { itemId: 'cable', type: 'outbound', quantity: 1, expectedVersion: 7 }
     });
     expect(buildQuantityMutation({ ...available, quantity: 0 }, -1)).toBeNull();
-    expect(buildQuantityMutation({ ...available, trackingMode: 'serialized' }, 1)).toBeNull();
+    expect(buildQuantityMutation(available, 1)).toEqual({
+      action: 'stock.quantity',
+      payload: { itemId: 'cable', type: 'inbound', quantity: 1, expectedVersion: 7 }
+    });
   });
 
   it('按物品 ID 独立加锁和解锁，不覆盖其他请求状态', () => {

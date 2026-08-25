@@ -11,7 +11,6 @@ Page({
     keyword: '',
     categoryIndex: 0,
     categoryOptions: [{ id: '', name: '全部分类' }] as Array<Pick<Category, 'id' | 'name'>>,
-    mode: 'all',
     includeDisabled: false,
     allItems: [] as Item[],
     items: [] as Item[]
@@ -48,11 +47,7 @@ Page({
     });
     if (!result.ok) showApiError(result.error);
     const allItems = result.ok ? result.data : [];
-    const items =
-      this.data.mode === 'all'
-        ? allItems
-        : allItems.filter((item) => item.trackingMode === this.data.mode);
-    this.setData({ loading: false, allItems, items });
+    this.setData({ loading: false, allItems, items: allItems });
   },
 
   onSearchChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
@@ -68,16 +63,6 @@ Page({
   onDisabledChange(event: WechatMiniprogram.CustomEvent<{ value: boolean }>) {
     this.setData({ includeDisabled: event.detail.value });
     void this.loadItems();
-  },
-  setMode(event: WechatMiniprogram.BaseEvent) {
-    const mode = String(event.currentTarget.dataset.mode);
-    this.setData({
-      mode,
-      items:
-        mode === 'all'
-          ? this.data.allItems
-          : this.data.allItems.filter((item) => item.trackingMode === mode)
-    });
   },
   goCreate() {
     void wx.navigateTo({ url: '/pages/item-form/index' });

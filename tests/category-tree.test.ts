@@ -21,11 +21,9 @@ const item = (
   overrides: Pick<Item, 'id' | 'name' | 'categoryId'> &
     Partial<Omit<Item, 'id' | 'name' | 'categoryId'>>
 ): Item => ({
-  trackingMode: 'quantity',
   unit: '个',
   internalCode: `code-${overrides.id}`,
   quantity: 1,
-  inStockCount: 0,
   imageFileIds: [],
   note: '',
   enabled: true,

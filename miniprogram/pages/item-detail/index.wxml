@@ -24,57 +24,40 @@
     </view>
 
     <view class="quantity-panel">
-      <view><view class="panel-label">物品数量</view><view class="quantity-unit">{{detail.item.unit}}</view></view>
-      <t-stepper
-        wx:if="{{detail.item.trackingMode === 'quantity'}}"
-        value="{{quantityDraft}}"
-        min="0"
-        step="1"
-        integer
-        size="large"
-        theme="filled"
-        disabled="{{!detail.item.enabled || quantitySubmitting}}"
-        bind:focus="onQuantityFocus"
-        bind:change="onQuantityChange"
-        bind:blur="onQuantityBlur"
-      />
-      <view wx:else class="serialized-count"><strong>{{detail.item.inStockCount}}</strong><text>台在库</text></view>
+      <view class="quantity-summary">
+        <view class="panel-label">物品数量</view>
+        <view class="quantity-value">
+          <text class="quantity-number">{{detail.item.quantity}}</text>
+          <text class="quantity-unit">{{detail.item.unit}}</text>
+        </view>
+      </view>
+      <view class="quantity-actions">
+        <t-button
+          variant="outline"
+          theme="primary"
+          icon="arrow-down"
+          disabled="{{!detail.item.enabled}}"
+          data-type="inbound"
+          bind:tap="openStock"
+        >入库</t-button>
+        <t-button
+          variant="outline"
+          theme="danger"
+          icon="arrow-up"
+          disabled="{{!detail.item.enabled}}"
+          data-type="outbound"
+          bind:tap="openStock"
+        >出库</t-button>
+      </view>
     </view>
-    <t-button wx:if="{{detail.item.trackingMode === 'serialized'}}" theme="primary" block icon="add" bind:tap="addDevice">录入一台设备</t-button>
-
-    <view class="section-title">识别信息</view>
-    <view class="qr-ticket" bind:tap="showItemQr">
-      <t-qrcode value="{{selectedQr}}" size="150" />
-      <view class="qr-copy"><view>{{selectedQrLabel}}</view><text>{{selectedQr}}</text><small>点击物品或设备可切换二维码</small></view>
-    </view>
-    <t-cell-group class="identification-list">
-      <t-cell title="内部编号" note="{{detail.item.internalCode}}" left-icon="number" />
-      <t-cell title="商品条码" note="{{detail.item.barcode || '未录入'}}" left-icon="barcode" />
-      <t-cell title="管理模式" note="{{detail.item.trackingMode === 'quantity' ? '合并计数' : '独立设备'}}" left-icon="layers" />
-    </t-cell-group>
-
     <view class="section-title">物品简介</view>
     <view class="card intro-card">{{detail.item.note || '暂无简介'}}</view>
 
-    <block wx:if="{{detail.item.trackingMode === 'serialized'}}">
-      <view class="section-title">设备清单 · {{instances.length}}</view>
-      <view wx:if="{{!instances.length}}" class="card empty-inline">还没有设备，点击“录入一台设备”开始入库。</view>
-      <view class="stack">
-        <block wx:for="{{instances}}" wx:key="id">
-          <view class="device-card">
-            <view class="device-head" data-id="{{item.id}}" bind:tap="showInstanceQr">
-              <view class="device-dot {{item.status === 'in_stock' ? 'in-stock' : 'out-of-stock'}}" />
-              <view class="grow"><view class="device-code">{{item.internalCode}}</view><view class="device-meta">{{item.externalBarcode || '未录入外部条码'}} · {{item.statusLabel}}</view></view>
-              <t-icon name="qrcode" size="34rpx" color="var(--qyt-brand)" />
-            </view>
-            <view class="device-actions">
-              <t-button size="small" variant="text" data-id="{{item.id}}" bind:tap="editDevice">编辑档案</t-button>
-              <t-button size="small" variant="outline" theme="{{item.status === 'in_stock' ? 'danger' : 'primary'}}" data-id="{{item.id}}" data-type="{{item.status === 'in_stock' ? 'outbound' : 'inbound'}}" bind:tap="moveDevice">{{item.status === 'in_stock' ? '设备出库' : '重新入库'}}</t-button>
-            </view>
-          </view>
-        </block>
-      </view>
-    </block>
+    <view class="section-title">识别信息</view>
+    <t-cell-group class="identification-list">
+      <t-cell title="内部编号" note="{{detail.item.internalCode}}" left-icon="number" />
+      <t-cell title="商品条码" note="{{detail.item.barcode || '未录入'}}" left-icon="barcode" />
+    </t-cell-group>
 
     <view class="section-title">库存流水</view>
     <view wx:if="{{!movements.length}}" class="card empty-inline">暂无库存变化。</view>
@@ -86,7 +69,7 @@
 
     <view class="manage-row">
       <t-button variant="outline" theme="primary" bind:tap="edit">编辑档案</t-button>
-      <t-button variant="text" theme="{{detail.item.enabled ? 'danger' : 'primary'}}" loading="{{toggling}}" bind:tap="toggle">{{detail.item.enabled ? '停用物品' : '启用物品'}}</t-button>
+      <t-button variant="outline" theme="{{detail.item.enabled ? 'danger' : 'primary'}}" loading="{{toggling}}" bind:tap="toggle">{{detail.item.enabled ? '停用物品' : '启用物品'}}</t-button>
     </view>
     <view class="safe-bottom" />
   </block>
