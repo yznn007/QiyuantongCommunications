@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  PartCatalogService,
-  type SavePartInput
-} from '../src/services/part-catalog-service';
+import { PartCatalogService, type SavePartInput } from '../src/services/part-catalog-service';
 import { createIdentityClaimId } from '../src/domain/identity';
 import { createOwnerFixture, partFixture } from './support/core-fixtures';
 
@@ -84,9 +81,9 @@ describe('PartCatalogService 分类层级', () => {
         expectedVersion: part.version
       })
     ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
-    await expect(catalog.archivePart(ownerActor, part.id, part.version, '停用')).rejects.toMatchObject(
-      { code: 'ARCHIVE_CONFLICT' }
-    );
+    await expect(
+      catalog.archivePart(ownerActor, part.id, part.version, '停用')
+    ).rejects.toMatchObject({ code: 'ARCHIVE_CONFLICT' });
   });
 
   it('创建物料时规范化并声明 IPN，同时维护直接分类计数', async () => {
@@ -103,10 +100,7 @@ describe('PartCatalogService 分类层级', () => {
       activePartCount: 1
     });
     await expect(
-      repository.get(
-        'identityClaims',
-        createIdentityClaimId('part-ipn', 'global', 'CABLE-001')
-      )
+      repository.get('identityClaims', createIdentityClaimId('part-ipn', 'global', 'CABLE-001'))
     ).resolves.toMatchObject({ ownerId: part.id, normalizedValue: 'CABLE-001' });
     await expect(
       catalog.savePart(ownerActor, partInput('cable-002', { ipn: 'CABLE-001' }))

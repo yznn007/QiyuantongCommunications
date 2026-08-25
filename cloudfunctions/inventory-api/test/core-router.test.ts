@@ -11,26 +11,26 @@ describe('createCoreRouter', () => {
       permissions: { part: ['view'] }
     };
     const authorization = {
-      actorFor: async () => actor,
-      requireActor: async (
+      actorFor: () => Promise.resolve(actor),
+      requireActor: (
         current: Actor,
         role: keyof Actor['permissions'],
         permission: 'view' | 'add' | 'change' | 'delete'
       ) => {
         if (!current.permissions[role]?.includes(permission)) {
-          throw new DomainError('AUTH_FORBIDDEN', '当前用户没有所需权限');
+          return Promise.reject(new DomainError('AUTH_FORBIDDEN', '当前用户没有所需权限'));
         }
-        return current;
+        return Promise.resolve(current);
       }
     };
     const routes: Record<string, CoreRoute> = {
       'parts.list': {
         permission: { role: 'part', permission: 'view' },
-        handler: async (currentActor) => ({ userId: currentActor.userId })
+        handler: (currentActor) => Promise.resolve({ userId: currentActor.userId })
       },
       'parts.save': {
         permission: { role: 'part', permission: 'add' },
-        handler: async () => ({})
+        handler: () => Promise.resolve({})
       }
     };
     const router = createCoreRouter({

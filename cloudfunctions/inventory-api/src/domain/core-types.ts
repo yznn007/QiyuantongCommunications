@@ -17,13 +17,7 @@ export type Role =
 export type TrackingMode = 'none' | 'batch' | 'serial';
 
 export type StockCommandKind =
-  | 'receive'
-  | 'add'
-  | 'remove'
-  | 'transfer'
-  | 'adjust'
-  | 'merge'
-  | 'count';
+  'receive' | 'add' | 'remove' | 'transfer' | 'adjust' | 'merge' | 'count';
 
 export interface ArchivedRecord {
   archivedAt?: Date;
@@ -175,8 +169,9 @@ export type StockCommandResultValue =
 
 export type StockCommandResult = Record<string, StockCommandResultValue>;
 
-export interface StockCommand<Result extends StockCommandResult = StockCommandResult>
-  extends ImmutableAuditedRecord {
+export interface StockCommand<
+  Result extends StockCommandResult = StockCommandResult
+> extends ImmutableAuditedRecord {
   readonly kind: StockCommandKind;
   readonly payloadHash: string;
   readonly actorUserId: string;

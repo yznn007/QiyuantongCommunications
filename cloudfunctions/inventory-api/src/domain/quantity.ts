@@ -40,5 +40,5 @@ export function formatQuantityAtomic(quantityAtomic: number, precision: number):
   const scale = 10 ** precision;
   const whole = Math.floor(quantityAtomic / scale);
   const fraction = String(quantityAtomic % scale).padStart(precision, '0');
-  return `${whole}.${fraction}`;
+  return `${String(whole)}.${fraction}`;
 }

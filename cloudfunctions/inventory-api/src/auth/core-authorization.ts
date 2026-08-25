@@ -1,7 +1,7 @@
 import { DomainError } from '../domain/errors';
 import { hashOpenid } from '../domain/identity';
 import { mergeRolePermissions } from '../domain/permissions';
-import type { Actor, CrudPermission, Role, RolePermissions } from '../domain/core-types';
+import type { Actor, CrudPermission, Role } from '../domain/core-types';
 import type { CoreInventoryRepository } from '../repositories/core-inventory-repository';
 
 const SYSTEM_OWNERS_GROUP_ID = 'system-owners';

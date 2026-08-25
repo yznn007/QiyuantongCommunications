@@ -52,7 +52,11 @@ describe('ParameterService 模板', () => {
         templateId: template.id,
         defaultValue: '黑'
       })
-    ).resolves.toMatchObject({ categoryId: category.id, templateId: template.id, defaultValue: '黑' });
+    ).resolves.toMatchObject({
+      categoryId: category.id,
+      templateId: template.id,
+      defaultValue: '黑'
+    });
   });
 
   it('按模板校验并保存 Part 参数，然后只列出活动参数', async () => {
@@ -231,9 +235,13 @@ describe('ParameterService 模板', () => {
     await parameters.archivePartParameter(ownerActor, parameter.id, parameter.version, '清理参数');
     const unreferencedTemplate = await repository.get('parameterTemplates', template.id);
     if (!unreferencedTemplate) throw new Error('参数模板缺失');
-    await expect(
-      parameters.archiveTemplate(ownerActor, template.id, unreferencedTemplate.version, '停用模板')
-    ).resolves.toMatchObject({ archivedAt: expect.any(Date) });
+    const archivedTemplate = await parameters.archiveTemplate(
+      ownerActor,
+      template.id,
+      unreferencedTemplate.version,
+      '停用模板'
+    );
+    expect(archivedTemplate.archivedAt).toBeInstanceOf(Date);
   });
 
   it('分类有活动参数默认值时不能归档', async () => {
@@ -265,9 +273,13 @@ describe('ParameterService 模板', () => {
     );
     const unreferencedCategory = await repository.get('partCategories', category.id);
     if (!unreferencedCategory) throw new Error('分类缺失');
-    await expect(
-      catalog.archiveCategory(ownerActor, category.id, unreferencedCategory.version, '停用分类')
-    ).resolves.toMatchObject({ archivedAt: expect.any(Date) });
+    const archivedCategory = await catalog.archiveCategory(
+      ownerActor,
+      category.id,
+      unreferencedCategory.version,
+      '停用分类'
+    );
+    expect(archivedCategory.archivedAt).toBeInstanceOf(Date);
   });
 
   it('默认值计划会拒绝分类或默认值在执行前发生变化', async () => {

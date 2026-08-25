@@ -4,7 +4,11 @@ import type { Actor, StockItem, Stocktake, StocktakeLine } from '../domain/core-
 import { DomainError } from '../domain/errors';
 import { sha256 } from '../domain/identity';
 import type { CoreInventoryRepository } from '../repositories/core-inventory-repository';
-import { CoreStockService, type CountStockInput, type CountStockResult } from './core-stock-service';
+import {
+  CoreStockService,
+  type CountStockInput,
+  type CountStockResult
+} from './core-stock-service';
 
 const SNAPSHOT_BATCH_SIZE = 40;
 
@@ -235,13 +239,11 @@ export class StocktakeService {
         where: { locationId: initial.scopeLocationId },
         orderBy: [['id', 'asc']]
       });
-      const snapshots = stockItems
-        .filter(isActiveStockItem)
-        .map<StockSnapshot>((stockItem) => ({
-          id: stockItem.id,
-          version: stockItem.version,
-          quantityAtomic: stockItem.quantityAtomic
-        }));
+      const snapshots = stockItems.filter(isActiveStockItem).map<StockSnapshot>((stockItem) => ({
+        id: stockItem.id,
+        version: stockItem.version,
+        quantityAtomic: stockItem.quantityAtomic
+      }));
       for (const batch of batches(snapshots, SNAPSHOT_BATCH_SIZE)) {
         await this.writeMissingSnapshots(currentActor, stocktakeId, batch);
       }

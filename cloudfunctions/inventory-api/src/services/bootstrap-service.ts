@@ -54,9 +54,7 @@ function isArchived(record: { archivedAt?: Date }): boolean {
 }
 
 function fullRolePermissions(): RolePermissions {
-  return Object.fromEntries(
-    ALL_ROLES.map((role) => [role, [...CRUD_PERMISSIONS]])
-  ) as RolePermissions;
+  return Object.fromEntries(ALL_ROLES.map((role) => [role, [...CRUD_PERMISSIONS]]));
 }
 
 function userRecord(id: string, now: Date): User {

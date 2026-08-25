@@ -1,5 +1,5 @@
 import { CoreAuthorization } from '../auth/core-authorization';
-import type { Actor, Part, StockItem } from '../domain/core-types';
+import type { Actor, StockItem } from '../domain/core-types';
 import { DomainError } from '../domain/errors';
 import { normalizeIdentityValue } from '../domain/identity';
 import type { CoreInventoryRepository } from '../repositories/core-inventory-repository';
@@ -129,7 +129,9 @@ export class CoreQueryService {
       stockItems: activeStockItems.map((stockItem) =>
         serializeStockItem(stockItem, part.quantityPrecision)
       ),
-      parameters: partParameters.filter((parameter) => !isArchived(parameter)).map(serializePartParameter)
+      parameters: partParameters
+        .filter((parameter) => !isArchived(parameter))
+        .map(serializePartParameter)
     };
   }
 
@@ -148,7 +150,9 @@ export class CoreQueryService {
         ['id', 'asc']
       ]
     });
-    const visibleItems = stockItems.filter((stockItem) => input.includeArchived || !isArchived(stockItem));
+    const visibleItems = stockItems.filter(
+      (stockItem) => input.includeArchived || !isArchived(stockItem)
+    );
     const partIds = [...new Set(visibleItems.map((stockItem) => stockItem.partId))];
     const parts = await Promise.all(
       partIds.map(async (partId) => [partId, await this.repository.get('parts', partId)] as const)
@@ -181,12 +185,15 @@ export class CoreQueryService {
     const activeParts = parts.filter((part) => !isArchived(part));
     const activeStockItems = stockItems.filter((stockItem) => !isArchived(stockItem));
     const partsById = new Map(activeParts.map((part) => [part.id, part]));
-    const quantities = new Map<string, { unit: string; precision: number; quantityAtomic: number }>();
+    const quantities = new Map<
+      string,
+      { unit: string; precision: number; quantityAtomic: number }
+    >();
     for (const stockItem of activeStockItems) {
       const part = partsById.get(stockItem.partId);
       if (!part) throw new DomainError('STATE_CONFLICT', '活动库存实体所属物料不存在或已归档');
       assertActiveQuantity(stockItem.quantityAtomic);
-      const key = `${part.unit}\0${part.quantityPrecision}`;
+      const key = `${part.unit}\0${String(part.quantityPrecision)}`;
       const current = quantities.get(key) ?? {
         unit: part.unit,
         precision: part.quantityPrecision,
@@ -204,7 +211,9 @@ export class CoreQueryService {
       stockedPartCount: new Set(activeStockItems.map((stockItem) => stockItem.partId)).size,
       quantities: [...quantities.values()]
         .sort((left, right) =>
-          left.unit === right.unit ? left.precision - right.precision : left.unit.localeCompare(right.unit)
+          left.unit === right.unit
+            ? left.precision - right.precision
+            : left.unit.localeCompare(right.unit)
         )
         .map((quantity) => ({
           unit: quantity.unit,
@@ -213,7 +222,10 @@ export class CoreQueryService {
     };
   }
 
-  async resolveScan(actor: Actor, input: { code: string }): Promise<{ kind: 'stockItem' | 'part'; id: string }> {
+  async resolveScan(
+    actor: Actor,
+    input: { code: string }
+  ): Promise<{ kind: 'stockItem' | 'part'; id: string }> {
     await this.authorization.requireActor(actor, 'stockItem', 'view');
     await this.authorization.requireActor(actor, 'part', 'view');
     const code = requiredText(input.code, '扫码内容');
@@ -231,7 +243,10 @@ export class CoreQueryService {
     );
     if (barcodeStockItem) return { kind: 'stockItem', id: barcodeStockItem.id };
     const serialStockItem = scanSingle(
-      await this.repository.list('stockItems', { where: { serialNumber: normalizedCode }, limit: 2 }),
+      await this.repository.list('stockItems', {
+        where: { serialNumber: normalizedCode },
+        limit: 2
+      }),
       '库存实体'
     );
     if (serialStockItem) return { kind: 'stockItem', id: serialStockItem.id };

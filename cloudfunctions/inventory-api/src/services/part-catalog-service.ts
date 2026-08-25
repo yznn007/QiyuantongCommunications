@@ -1,12 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { CoreAuthorization } from '../auth/core-authorization';
-import type {
-  Actor,
-  IdentityClaim,
-  Part,
-  PartCategory,
-  TrackingMode
-} from '../domain/core-types';
+import type { Actor, IdentityClaim, Part, PartCategory, TrackingMode } from '../domain/core-types';
 import { DomainError } from '../domain/errors';
 import { createIdentityClaimId, normalizeIdentityValue } from '../domain/identity';
 import type {
@@ -100,7 +94,9 @@ export class PartCatalogService {
         ['id', 'asc']
       ]
     });
-    return options.includeArchived ? categories : categories.filter((category) => !isArchived(category));
+    return options.includeArchived
+      ? categories
+      : categories.filter((category) => !isArchived(category));
   }
 
   async saveCategory(actor: Actor, input: SaveCategoryInput): Promise<PartCategory> {
@@ -122,9 +118,12 @@ export class PartCatalogService {
         if (parentId !== undefined && parentId !== current.parentId) {
           throw new DomainError('STATE_CONFLICT', '分类重挂必须使用专用操作');
         }
-        const { imageFileId: _discardedImageFileId, ...withoutImageFileId } = current;
+        const withoutImageFileId = { ...current };
+        delete withoutImageFileId.imageFileId;
         const imageFileId =
-          input.imageFileId === undefined ? current.imageFileId : input.imageFileId.trim() || undefined;
+          input.imageFileId === undefined
+            ? current.imageFileId
+            : input.imageFileId.trim() || undefined;
         const updated: PartCategory = {
           ...withoutImageFileId,
           name,
@@ -195,15 +194,10 @@ export class PartCatalogService {
         );
       }
       if (nextParentId) {
-        await this.adjustCategoryChildCount(
-          transaction,
-          nextParentId,
-          1,
-          currentActor.userId,
-          now
-        );
+        await this.adjustCategoryChildCount(transaction, nextParentId, 1, currentActor.userId, now);
       }
-      const { parentId: _discardedParentId, ...withoutParentId } = category;
+      const withoutParentId = { ...category };
+      delete withoutParentId.parentId;
       const moved: PartCategory = {
         ...withoutParentId,
         ...(nextParentId === undefined ? {} : { parentId: nextParentId }),
@@ -277,7 +271,11 @@ export class PartCatalogService {
     const requestedBarcode = optionalIdentityValue(input.barcode);
     const name = requiredText(input.name, '物料名称');
     const unit = requiredText(input.unit, '物料单位');
-    if (!Number.isInteger(input.quantityPrecision) || input.quantityPrecision < 0 || input.quantityPrecision > 6) {
+    if (
+      !Number.isInteger(input.quantityPrecision) ||
+      input.quantityPrecision < 0 ||
+      input.quantityPrecision > 6
+    ) {
       throw new DomainError('VALIDATION_FAILED', '物料数量精度无效');
     }
     if (!['none', 'batch', 'serial'].includes(input.trackingMode)) {
@@ -368,11 +366,7 @@ export class PartCatalogService {
       if (input.flags.template && current.activeStockItemCount > 0) {
         throw new DomainError('STATE_CONFLICT', '模板物料不得有活动库存');
       }
-      if (
-        current.flags.template &&
-        !input.flags.template &&
-        current.activeVariantCount > 0
-      ) {
+      if (current.flags.template && !input.flags.template && current.activeVariantCount > 0) {
         throw new DomainError('STATE_CONFLICT', '有活动变体时不能取消模板属性');
       }
       const barcode = this.resolvePartBarcode(current, input.barcode, requestedBarcode);
@@ -445,7 +439,12 @@ export class PartCatalogService {
     });
   }
 
-  async archivePart(actor: Actor, id: string, expectedVersion: number, reason: string): Promise<Part> {
+  async archivePart(
+    actor: Actor,
+    id: string,
+    expectedVersion: number,
+    reason: string
+  ): Promise<Part> {
     const currentActor = await this.requirePart(actor, 'delete');
     const normalizedId = requiredText(id, '物料 ID');
     const archiveReason = requiredText(reason, '归档原因');
@@ -495,7 +494,10 @@ export class PartCatalogService {
     });
   }
 
-  private async requireCategory(actor: Actor, permission: 'add' | 'change' | 'delete'): Promise<Actor> {
+  private async requireCategory(
+    actor: Actor,
+    permission: 'add' | 'change' | 'delete'
+  ): Promise<Actor> {
     return this.authorization.requireActor(actor, 'partCategory', permission);
   }
 
@@ -521,14 +523,13 @@ export class PartCatalogService {
     | 'updatedAt'
     | 'updatedByUserId'
   > {
-    const {
-      categoryId: _discardedCategoryId,
-      variantOfPartId: _discardedVariantOfPartId,
-      imageFileId: _discardedImageFileId,
-      barcode: _discardedBarcode,
-      ...requiredFields
-    } = current;
-    const categoryId = input.categoryId === undefined ? current.categoryId : optionalId(input.categoryId, '分类 ID');
+    const requiredFields = { ...current };
+    delete requiredFields.categoryId;
+    delete requiredFields.variantOfPartId;
+    delete requiredFields.imageFileId;
+    delete requiredFields.barcode;
+    const categoryId =
+      input.categoryId === undefined ? current.categoryId : optionalId(input.categoryId, '分类 ID');
     const variantOfPartId =
       input.variantOfPartId === undefined
         ? current.variantOfPartId
@@ -601,7 +602,10 @@ export class PartCatalogService {
     });
   }
 
-  private async assertActiveCategory(transaction: CoreTransaction, id: string): Promise<PartCategory> {
+  private async assertActiveCategory(
+    transaction: CoreTransaction,
+    id: string
+  ): Promise<PartCategory> {
     const category = await transaction.get('partCategories', id);
     if (!category) throw new DomainError('NOT_FOUND', '分类不存在');
     if (isArchived(category)) throw new DomainError('ARCHIVE_CONFLICT', '分类已归档');
@@ -647,7 +651,15 @@ export class PartCatalogService {
     actorUserId: string,
     now: Date
   ): Promise<void> {
-    await this.declarePartIdentity(transaction, 'part-barcode', partId, barcode, actorUserId, now, '物料条码');
+    await this.declarePartIdentity(
+      transaction,
+      'part-barcode',
+      partId,
+      barcode,
+      actorUserId,
+      now,
+      '物料条码'
+    );
   }
 
   private async declarePartIdentity(

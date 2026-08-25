@@ -58,12 +58,9 @@ describe('邀请管理', () => {
     });
 
     expect(JSON.stringify(invite)).not.toContain('member-openid');
-    await expect(
-      new BootstrapService(repository).bootstrap('member-openid')
-    ).resolves.toMatchObject({
-      state: 'ready',
-      roles: expect.objectContaining({ stockItem: ['view', 'add', 'change'] })
-    });
+    const member = await new BootstrapService(repository).bootstrap('member-openid');
+    if (member.state !== 'ready') throw new Error('受邀用户未完成初始化');
+    expect(member.roles.stockItem).toEqual(['view', 'add', 'change']);
   });
 
   it('接受邀请时复用既有用户并原子补齐成员关系', async () => {
@@ -93,12 +90,9 @@ describe('邀请管理', () => {
       groupIds: ['part-viewer']
     });
 
-    await expect(
-      new BootstrapService(repository).bootstrap('existing-member-openid')
-    ).resolves.toMatchObject({
-      state: 'ready',
-      roles: expect.objectContaining({ part: ['view'] })
-    });
+    const member = await new BootstrapService(repository).bootstrap('existing-member-openid');
+    if (member.state !== 'ready') throw new Error('受邀用户未完成初始化');
+    expect(member.roles.part).toEqual(['view']);
   });
 
   it('取消邀请后可以向同一 OpenID 重新发出邀请', async () => {
@@ -113,11 +107,7 @@ describe('邀请管理', () => {
       targetOpenid: 'reinvite-member-openid',
       groupIds: ['stock-clerk']
     });
-    const cancelled = await admin.cancelInvite(
-      ownerActor,
-      firstInvite.id,
-      firstInvite.version
-    );
+    const cancelled = await admin.cancelInvite(ownerActor, firstInvite.id, firstInvite.version);
 
     await expect(
       admin.createInvite(ownerActor, {
@@ -271,9 +261,8 @@ describe('邀请管理', () => {
       archivedByUserId: ownerActor.userId,
       archiveReason: '职责调整'
     });
-    expect(await repository.get('userGroups', group.id)).toMatchObject({
-      archivedAt: expect.any(Date)
-    });
+    const storedGroup = await repository.get('userGroups', group.id);
+    expect(storedGroup?.archivedAt).toBeInstanceOf(Date);
 
     const invite = await admin.createInvite(ownerActor, {
       targetOpenid: 'cancelled-member-openid',

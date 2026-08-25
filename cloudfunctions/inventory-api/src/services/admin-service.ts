@@ -68,7 +68,7 @@ function normalizedGroupIds(groupIds: readonly string[]): string[] {
 function normalizedRolePermissions(value: RolePermissions): RolePermissions {
   const result: RolePermissions = {};
   for (const [role, permissions] of Object.entries(value)) {
-    if (!(ROLE_NAMES as readonly string[]).includes(role) || !permissions) {
+    if (!(ROLE_NAMES as readonly string[]).includes(role)) {
       throw new DomainError('VALIDATION_FAILED', '用户组角色权限无效');
     }
     const values = [...new Set(permissions)];
@@ -121,10 +121,7 @@ export class AdminService {
     return options.includeArchived ? invites : invites.filter((invite) => !isArchived(invite));
   }
 
-  async listUsers(
-    actor: Actor,
-    options: { includeArchived?: boolean } = {}
-  ): Promise<User[]> {
+  async listUsers(actor: Actor, options: { includeArchived?: boolean } = {}): Promise<User[]> {
     await this.requireAdmin(actor, 'view');
     const users = await this.repository.list('users', {
       orderBy: [

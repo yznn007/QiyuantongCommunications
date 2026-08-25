@@ -42,7 +42,9 @@ function expectDomainErrorCode(action: () => void, expectedCode: ErrorCode): voi
 }
 
 function expectTrackingRuleViolation(input: StockQuantityInput): void {
-  expectDomainErrorCode(() => assertStockQuantity(input), 'TRACKING_RULE_VIOLATION');
+  expectDomainErrorCode(() => {
+    assertStockQuantity(input);
+  }, 'TRACKING_RULE_VIOLATION');
 }
 
 type NestedCommandResult = {
@@ -60,6 +62,40 @@ const nestedResultShape: DeepReadonly<NestedCommandResult> = {
   },
   stockItemIds: ['stock-1']
 };
+
+function assertImmutableInventoryTypes(
+  command: StockCommand,
+  nestedCommand: StockCommand<NestedCommandResult>,
+  tracking: StockTracking,
+  identityClaim: IdentityClaim
+): void {
+  // @ts-expect-error StockCommand 写入后不可改写审计字段
+  command.createdAt = new Date();
+  // @ts-expect-error StockCommand 写入后不可调用 Date 变异方法
+  command.createdAt.setTime(0); // eslint-disable-line @typescript-eslint/no-unsafe-call
+  // @ts-expect-error StockCommand 写入后不可改写业务字段
+  command.kind = 'add';
+  // @ts-expect-error StockCommand 写入后不可改写结果字段内容
+  command.result.stockItemId = 'stock-2';
+  // @ts-expect-error StockTracking 写入后不可改写审计字段
+  tracking.updatedByUserId = 'user-2';
+  // @ts-expect-error StockTracking 写入后不可调用 Date 变异方法
+  tracking.occurredAt.setTime(0); // eslint-disable-line @typescript-eslint/no-unsafe-call
+  // @ts-expect-error StockTracking 写入后不可改写业务字段
+  tracking.deltaAtomic = 1;
+  // @ts-expect-error IdentityClaim 写入后不可改写审计字段
+  identityClaim.version = 1;
+  // @ts-expect-error IdentityClaim 写入后不可改写业务字段
+  identityClaim.ownerId = 'part-2';
+  // @ts-expect-error DeepReadonly 禁止改写独立嵌套对象字段
+  nestedResultShape.nested.stockItemId = 'stock-2';
+  // @ts-expect-error DeepReadonly 禁止改写独立嵌套数组元素
+  nestedResultShape.stockItemIds[0] = 'stock-2';
+  // @ts-expect-error StockCommand.result 禁止改写嵌套对象字段
+  nestedCommand.result.nested.stockItemId = 'stock-2';
+  // @ts-expect-error StockCommand.result 禁止改写嵌套数组元素
+  nestedCommand.result.stockItemIds[0] = 'stock-2';
+}
 
 describe('核心数量规则', () => {
   it('将十进制字符串转换为原子整数并固定格式化', () => {
@@ -106,25 +142,25 @@ describe('身份与幂等标识', () => {
 
 describe('库存追踪规则', () => {
   it('仅允许追踪模式对应的字段和数量', () => {
-    expect(() =>
-      assertStockQuantity({ trackingMode: 'none', quantityAtomic: 200, precision: 2 })
-    ).not.toThrow();
-    expect(() =>
+    expect(() => {
+      assertStockQuantity({ trackingMode: 'none', quantityAtomic: 200, precision: 2 });
+    }).not.toThrow();
+    expect(() => {
       assertStockQuantity({
         trackingMode: 'batch',
         quantityAtomic: 200,
         precision: 2,
         batchCode: 'LOT-001'
-      })
-    ).not.toThrow();
-    expect(() =>
+      });
+    }).not.toThrow();
+    expect(() => {
       assertStockQuantity({
         trackingMode: 'serial',
         quantityAtomic: 100,
         precision: 2,
         serialNumber: 'SN-001'
-      })
-    ).not.toThrow();
+      });
+    }).not.toThrow();
     expectTrackingRuleViolation({
       trackingMode: 'none',
       quantityAtomic: 200,
@@ -133,10 +169,10 @@ describe('库存追踪规则', () => {
     });
     expectTrackingRuleViolation({ trackingMode: 'batch', quantityAtomic: 200, precision: 2 });
     expectTrackingRuleViolation({
-        trackingMode: 'batch',
-        quantityAtomic: 200,
-        precision: 2,
-        batchCode: ' lot-001 '
+      trackingMode: 'batch',
+      quantityAtomic: 200,
+      precision: 2,
+      batchCode: ' lot-001 '
     });
     expectTrackingRuleViolation({
       trackingMode: 'serial',
@@ -151,48 +187,18 @@ describe('库存追踪规则', () => {
       serialNumber: 'SN-001',
       batchCode: 'LOT-001'
     });
-    expectDomainErrorCode(() => assertStockItemArchivable(1), 'ARCHIVE_CONFLICT');
-    expect(() => assertStockItemArchivable(0)).not.toThrow();
+    expectDomainErrorCode(() => {
+      assertStockItemArchivable(1);
+    }, 'ARCHIVE_CONFLICT');
+    expect(() => {
+      assertStockItemArchivable(0);
+    }).not.toThrow();
   });
 });
 
 describe('不可变库存审计类型', () => {
   it('禁止改写不可变实体的审计及业务字段', () => {
-    if (false) {
-      const command = {} as StockCommand;
-      const nestedCommand = {} as StockCommand<NestedCommandResult>;
-      const tracking = {} as StockTracking;
-      const identityClaim = {} as IdentityClaim;
-
-      // @ts-expect-error StockCommand 写入后不可改写审计字段
-      command.createdAt = new Date();
-      // @ts-expect-error StockCommand 写入后不可调用 Date 变异方法
-      command.createdAt.setTime(0);
-      // @ts-expect-error StockCommand 写入后不可改写业务字段
-      command.kind = 'add';
-      // @ts-expect-error StockCommand 写入后不可改写结果字段内容
-      command.result.stockItemId = 'stock-2';
-      // @ts-expect-error StockTracking 写入后不可改写审计字段
-      tracking.updatedByUserId = 'user-2';
-      // @ts-expect-error StockTracking 写入后不可调用 Date 变异方法
-      tracking.occurredAt.setTime(0);
-      // @ts-expect-error StockTracking 写入后不可改写业务字段
-      tracking.deltaAtomic = 1;
-      // @ts-expect-error IdentityClaim 写入后不可改写审计字段
-      identityClaim.version = 1;
-      // @ts-expect-error IdentityClaim 写入后不可改写业务字段
-      identityClaim.ownerId = 'part-2';
-      // @ts-expect-error DeepReadonly 禁止改写独立嵌套对象字段
-      nestedResultShape.nested.stockItemId = 'stock-2';
-      // @ts-expect-error DeepReadonly 禁止改写独立嵌套数组元素
-      nestedResultShape.stockItemIds[0] = 'stock-2';
-      // @ts-expect-error StockCommand.result 禁止改写嵌套对象字段
-      nestedCommand.result.nested.stockItemId = 'stock-2';
-      // @ts-expect-error StockCommand.result 禁止改写嵌套数组元素
-      nestedCommand.result.stockItemIds[0] = 'stock-2';
-    }
-
-    expect(true).toBe(true);
+    expect(assertImmutableInventoryTypes).toBeTypeOf('function');
   });
 
   it('允许将新构造的不可变命令写入仓储容器', () => {

@@ -60,7 +60,8 @@ export function requiredInteger(
 
 export function optionalBoolean(value: unknown, label: string): boolean | undefined {
   if (value === undefined || value === null) return undefined;
-  if (typeof value !== 'boolean') throw new DomainError('VALIDATION_FAILED', `${label}必须是布尔值`);
+  if (typeof value !== 'boolean')
+    throw new DomainError('VALIDATION_FAILED', `${label}必须是布尔值`);
   return value;
 }
 
@@ -78,9 +79,14 @@ export function optionalStringArray(
 ): string[] | undefined {
   if (value === undefined || value === null) return undefined;
   if (!Array.isArray(value) || value.length > maximumItems) {
-    throw new DomainError('VALIDATION_FAILED', `${label}必须是长度不超过 ${String(maximumItems)} 的字符串数组`);
+    throw new DomainError(
+      'VALIDATION_FAILED',
+      `${label}必须是长度不超过 ${String(maximumItems)} 的字符串数组`
+    );
   }
-  return value.map((item, index) => requiredString(item, `${label}[${String(index)}]`, maximumItemLength));
+  return value.map((item, index) =>
+    requiredString(item, `${label}[${String(index)}]`, maximumItemLength)
+  );
 }
 
 export function requiredStringArray(
@@ -90,7 +96,8 @@ export function requiredStringArray(
   maximumItemLength = 500
 ): string[] {
   const result = optionalStringArray(value, label, maximumItems, maximumItemLength);
-  if (!result || result.length === 0) throw new DomainError('VALIDATION_FAILED', `${label}不能为空`);
+  if (!result || result.length === 0)
+    throw new DomainError('VALIDATION_FAILED', `${label}不能为空`);
   return result;
 }
 

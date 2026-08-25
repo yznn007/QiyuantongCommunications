@@ -13,23 +13,39 @@ describe('CoreQueryService', () => {
   it('扫码优先返回 StockItem，再返回 Part', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     await repository.runTransaction(async (transaction) => {
-      await transaction.set('parts', 'part-1', partFixture('part-1', {
-        ipn: 'PART-IPN',
-        barcode: 'PART-BARCODE',
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockLocations', 'warehouse-a', locationFixture('warehouse-a', {
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockStatuses', 'available', stockStatusFixture('available', {
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockItems', 'stock-1', stockItemFixture('stock-1', {
-        partId: 'part-1',
-        locationId: 'warehouse-a',
-        statusCode: 'available',
-        barcode: 'STOCK-BARCODE'
-      }));
+      await transaction.set(
+        'parts',
+        'part-1',
+        partFixture('part-1', {
+          ipn: 'PART-IPN',
+          barcode: 'PART-BARCODE',
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockLocations',
+        'warehouse-a',
+        locationFixture('warehouse-a', {
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockStatuses',
+        'available',
+        stockStatusFixture('available', {
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'stock-1',
+        stockItemFixture('stock-1', {
+          partId: 'part-1',
+          locationId: 'warehouse-a',
+          statusCode: 'available',
+          barcode: 'STOCK-BARCODE'
+        })
+      );
     });
     const query = new CoreQueryService(repository);
 
@@ -37,9 +53,11 @@ describe('CoreQueryService', () => {
       kind: 'stockItem',
       id: 'stock-1'
     });
-    await expect(query.resolveScan(ownerActor, {
-      code: createCoreInternalCode('stockItem', 'stock-1')
-    })).resolves.toEqual({ kind: 'stockItem', id: 'stock-1' });
+    await expect(
+      query.resolveScan(ownerActor, {
+        code: createCoreInternalCode('stockItem', 'stock-1')
+      })
+    ).resolves.toEqual({ kind: 'stockItem', id: 'stock-1' });
     await expect(query.resolveScan(ownerActor, { code: 'part-ipn' })).resolves.toEqual({
       kind: 'part',
       id: 'part-1'
@@ -49,21 +67,33 @@ describe('CoreQueryService', () => {
   it('Part 总库存只由非归档 StockItem 汇总', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     await repository.runTransaction(async (transaction) => {
-      await transaction.set('parts', 'part-1', partFixture('part-1', {
-        quantityPrecision: 2,
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockItems', 'active', stockItemFixture('active', {
-        partId: 'part-1',
-        quantityAtomic: 200
-      }));
-      await transaction.set('stockItems', 'archived', stockItemFixture('archived', {
-        partId: 'part-1',
-        quantityAtomic: 999,
-        archivedAt: new Date('2026-08-25T00:00:00.000Z'),
-        archivedByUserId: ownerActor.userId,
-        archiveReason: '已出库'
-      }));
+      await transaction.set(
+        'parts',
+        'part-1',
+        partFixture('part-1', {
+          quantityPrecision: 2,
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'active',
+        stockItemFixture('active', {
+          partId: 'part-1',
+          quantityAtomic: 200
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'archived',
+        stockItemFixture('archived', {
+          partId: 'part-1',
+          quantityAtomic: 999,
+          archivedAt: new Date('2026-08-25T00:00:00.000Z'),
+          archivedByUserId: ownerActor.userId,
+          archiveReason: '已出库'
+        })
+      );
     });
     const query = new CoreQueryService(repository);
 
@@ -88,26 +118,42 @@ describe('CoreQueryService', () => {
   it('同一序列号无法唯一定位库存实体时明确返回冲突', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     await repository.runTransaction(async (transaction) => {
-      await transaction.set('parts', 'part-a', partFixture('part-a', {
-        trackingMode: 'serial',
-        quantityPrecision: 0,
-        activeStockItemCount: 1
-      }));
-      await transaction.set('parts', 'part-b', partFixture('part-b', {
-        trackingMode: 'serial',
-        quantityPrecision: 0,
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockItems', 'stock-a', stockItemFixture('stock-a', {
-        partId: 'part-a',
-        quantityAtomic: 1,
-        serialNumber: 'SERIAL-1'
-      }));
-      await transaction.set('stockItems', 'stock-b', stockItemFixture('stock-b', {
-        partId: 'part-b',
-        quantityAtomic: 1,
-        serialNumber: 'SERIAL-1'
-      }));
+      await transaction.set(
+        'parts',
+        'part-a',
+        partFixture('part-a', {
+          trackingMode: 'serial',
+          quantityPrecision: 0,
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'parts',
+        'part-b',
+        partFixture('part-b', {
+          trackingMode: 'serial',
+          quantityPrecision: 0,
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'stock-a',
+        stockItemFixture('stock-a', {
+          partId: 'part-a',
+          quantityAtomic: 1,
+          serialNumber: 'SERIAL-1'
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'stock-b',
+        stockItemFixture('stock-b', {
+          partId: 'part-b',
+          quantityAtomic: 1,
+          serialNumber: 'SERIAL-1'
+        })
+      );
     });
     const query = new CoreQueryService(repository);
 

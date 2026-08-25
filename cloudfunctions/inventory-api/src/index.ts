@@ -117,7 +117,10 @@ function protectedRoute(
   role: Role,
   permission: CrudPermission,
   handler: CoreRoute['handler'],
-  options: { requiresRequestId?: boolean; resolvePermission?: (payload: unknown) => CrudPermission } = {}
+  options: {
+    requiresRequestId?: boolean;
+    resolvePermission?: (payload: unknown) => CrudPermission;
+  } = {}
 ): CoreRoute {
   return {
     permission: { role, permission },
@@ -182,7 +185,9 @@ function saveTemplateInput(payload: unknown) {
   return {
     ...(id === undefined ? {} : { id }),
     name: requiredString(input.name, '参数模板名称'),
-    ...(input.modelType === undefined ? {} : { modelType: enumValue(input.modelType, '参数模型', ['part'] as const) }),
+    ...(input.modelType === undefined
+      ? {}
+      : { modelType: enumValue(input.modelType, '参数模型', ['part'] as const) }),
     description: optionalString(input.description, '参数说明') ?? '',
     ...(unit === undefined ? {} : { unit }),
     ...(choices === undefined ? {} : { choices }),
@@ -253,7 +258,10 @@ const stock = new CoreStockService(repository);
 const stocktakes = new StocktakeService(repository);
 const query = new CoreQueryService(repository);
 const admin = new AdminService(repository);
-const bootstrap = new BootstrapService(repository, process.env.INITIAL_OWNER_OPENID?.trim() || undefined);
+const bootstrap = new BootstrapService(
+  repository,
+  process.env.INITIAL_OWNER_OPENID?.trim() || undefined
+);
 
 const routes: CoreRoutes = {
   'parts.list': protectedRoute('part', 'view', async (actor, payload) => {
@@ -269,8 +277,11 @@ const routes: CoreRoutes = {
   'parts.get': protectedRoute('part', 'view', async (actor, payload) =>
     query.getPart(actor, requiredString(payloadRecord(payload).id, '物料 ID'))
   ),
-  'parts.save': protectedRoute('part', 'add', async (actor, payload) =>
-    parts.savePart(actor, savePartInput(payload)), {
+  'parts.save': protectedRoute(
+    'part',
+    'add',
+    async (actor, payload) => parts.savePart(actor, savePartInput(payload)),
+    {
       resolvePermission: changePermissionForSave
     }
   ),
@@ -282,8 +293,11 @@ const routes: CoreRoutes = {
   'partCategories.list': protectedRoute('partCategory', 'view', async (actor, payload) =>
     parts.listCategories(actor, { includeArchived: includeArchived(payload) })
   ),
-  'partCategories.save': protectedRoute('partCategory', 'add', async (actor, payload) =>
-    parts.saveCategory(actor, saveCategoryInput(payload)), {
+  'partCategories.save': protectedRoute(
+    'partCategory',
+    'add',
+    async (actor, payload) => parts.saveCategory(actor, saveCategoryInput(payload)),
+    {
       resolvePermission: changePermissionForSave
     }
   ),
@@ -304,8 +318,11 @@ const routes: CoreRoutes = {
   'parameters.templates.list': protectedRoute('parameter', 'view', async (actor, payload) =>
     parameters.listTemplates(actor, { includeArchived: includeArchived(payload) })
   ),
-  'parameters.templates.save': protectedRoute('parameter', 'add', async (actor, payload) =>
-    parameters.saveTemplate(actor, saveTemplateInput(payload)), {
+  'parameters.templates.save': protectedRoute(
+    'parameter',
+    'add',
+    async (actor, payload) => parameters.saveTemplate(actor, saveTemplateInput(payload)),
+    {
       resolvePermission: changePermissionForSave
     }
   ),
@@ -317,16 +334,21 @@ const routes: CoreRoutes = {
       includeArchived: includeArchived(payload)
     });
   }),
-  'parameters.defaults.save': protectedRoute('parameter', 'add', async (actor, payload) => {
-    const input = payloadRecord(payload);
-    const version = expectedVersion(input);
-    return parameters.saveCategoryDefault(actor, {
-      categoryId: requiredString(input.categoryId, '分类 ID'),
-      templateId: requiredString(input.templateId, '参数模板 ID'),
-      defaultValue: parameterValue(input.defaultValue, '参数默认值'),
-      ...(version === undefined ? {} : { expectedVersion: version })
-    });
-  }, { resolvePermission: changePermissionForSave }),
+  'parameters.defaults.save': protectedRoute(
+    'parameter',
+    'add',
+    async (actor, payload) => {
+      const input = payloadRecord(payload);
+      const version = expectedVersion(input);
+      return parameters.saveCategoryDefault(actor, {
+        categoryId: requiredString(input.categoryId, '分类 ID'),
+        templateId: requiredString(input.templateId, '参数模板 ID'),
+        defaultValue: parameterValue(input.defaultValue, '参数默认值'),
+        ...(version === undefined ? {} : { expectedVersion: version })
+      });
+    },
+    { resolvePermission: changePermissionForSave }
+  ),
   'parameters.parts.list': protectedRoute('part', 'view', async (actor, payload) =>
     parameters.listPartParameters(actor, requiredString(payloadRecord(payload).partId, '物料 ID'))
   ),
@@ -344,8 +366,11 @@ const routes: CoreRoutes = {
   'stockLocations.list': protectedRoute('stockLocation', 'view', async (actor, payload) =>
     stockLocations.listLocations(actor, { includeArchived: includeArchived(payload) })
   ),
-  'stockLocations.save': protectedRoute('stockLocation', 'add', async (actor, payload) =>
-    stockLocations.saveLocation(actor, saveLocationInput(payload)), {
+  'stockLocations.save': protectedRoute(
+    'stockLocation',
+    'add',
+    async (actor, payload) => stockLocations.saveLocation(actor, saveLocationInput(payload)),
+    {
       resolvePermission: changePermissionForSave
     }
   ),
@@ -366,8 +391,11 @@ const routes: CoreRoutes = {
   'stockStatuses.list': protectedRoute('stockStatus', 'view', async (actor, payload) =>
     stockStatuses.listStatuses(actor, { includeArchived: includeArchived(payload) })
   ),
-  'stockStatuses.save': protectedRoute('stockStatus', 'add', async (actor, payload) =>
-    stockStatuses.saveStatus(actor, saveStatusInput(payload)), {
+  'stockStatuses.save': protectedRoute(
+    'stockStatus',
+    'add',
+    async (actor, payload) => stockStatuses.saveStatus(actor, saveStatusInput(payload)),
+    {
       resolvePermission: changePermissionForSave
     }
   ),
@@ -389,94 +417,126 @@ const routes: CoreRoutes = {
   'stockItems.get': protectedRoute('stockItem', 'view', async (actor, payload) =>
     query.getStockItem(actor, requiredString(payloadRecord(payload).id, '库存实体 ID'))
   ),
-  'stock.receive': protectedRoute('stockItem', 'add', async (actor, payload, requestId) => {
-    const input = payloadRecord(payload);
-    const batchCode = optionalString(input.batchCode, '批次号');
-    const serialNumber = optionalString(input.serialNumber, '序列号');
-    const barcode = optionalString(input.barcode, '库存条码');
-    const note = optionalString(input.note, '备注');
-    return stock.receive(actor, {
-      requestId: requestIdForStockCommand(requestId),
-      partId: requiredString(input.partId, '物料 ID'),
-      locationId: requiredString(input.locationId, '库位 ID'),
-      statusCode: requiredString(input.statusCode, '库存状态代码'),
-      quantity: requiredString(input.quantity, '数量'),
-      ...(batchCode === undefined ? {} : { batchCode }),
-      ...(serialNumber === undefined ? {} : { serialNumber }),
-      ...(barcode === undefined ? {} : { barcode }),
-      ...(note === undefined ? {} : { note })
-    });
-  }, { requiresRequestId: true }),
-  'stock.add': protectedRoute('stockItem', 'change', async (actor, payload, requestId) => {
-    const input = payloadRecord(payload);
-    const note = optionalString(input.note, '备注');
-    return stock.add(actor, {
-      requestId: requestIdForStockCommand(requestId),
-      stockItemId: requiredString(input.stockItemId, '库存实体 ID'),
-      quantity: requiredString(input.quantity, '数量'),
-      expectedVersion: requiredExpectedVersion(input),
-      ...(note === undefined ? {} : { note })
-    });
-  }, { requiresRequestId: true }),
-  'stock.remove': protectedRoute('stockItem', 'change', async (actor, payload, requestId) => {
-    const input = payloadRecord(payload);
-    const note = optionalString(input.note, '备注');
-    return stock.remove(actor, {
-      requestId: requestIdForStockCommand(requestId),
-      stockItemId: requiredString(input.stockItemId, '库存实体 ID'),
-      quantity: requiredString(input.quantity, '数量'),
-      expectedVersion: requiredExpectedVersion(input),
-      ...(note === undefined ? {} : { note })
-    });
-  }, { requiresRequestId: true }),
-  'stock.transfer': protectedRoute('stockItem', 'change', async (actor, payload, requestId) => {
-    const input = payloadRecord(payload);
-    const note = optionalString(input.note, '备注');
-    return stock.transfer(actor, {
-      requestId: requestIdForStockCommand(requestId),
-      stockItemId: requiredString(input.stockItemId, '库存实体 ID'),
-      toLocationId: requiredString(input.toLocationId, '目标库位 ID'),
-      quantity: requiredString(input.quantity, '数量'),
-      expectedVersion: requiredExpectedVersion(input),
-      ...(note === undefined ? {} : { note })
-    });
-  }, { requiresRequestId: true }),
-  'stock.adjust': protectedRoute('stockItem', 'change', async (actor, payload, requestId) => {
-    const input = payloadRecord(payload);
-    return stock.adjust(actor, {
-      requestId: requestIdForStockCommand(requestId),
-      stockItemId: requiredString(input.stockItemId, '库存实体 ID'),
-      quantity: requiredString(input.quantity, '数量'),
-      expectedVersion: requiredExpectedVersion(input),
-      reason: requiredString(input.reason, '调整原因')
-    });
-  }, { requiresRequestId: true }),
-  'stock.merge': protectedRoute('stockItem', 'change', async (actor, payload, requestId) => {
-    const input = payloadRecord(payload);
-    if (!Array.isArray(input.sourceStockItems)) {
-      throw new DomainError('VALIDATION_FAILED', '合并来源必须是数组');
-    }
-    const note = optionalString(input.note, '备注');
-    return stock.merge(actor, {
-      requestId: requestIdForStockCommand(requestId),
-      sourceStockItems: input.sourceStockItems.map((source, index) => {
-        const record = asRecord(source, `合并来源[${String(index)}]`);
-        return {
-          stockItemId: requiredString(record.stockItemId, '来源库存实体 ID'),
-          expectedVersion: requiredInteger(record.expectedVersion, '来源库存实体版本', 1)
-        };
-      }),
-      toLocationId: requiredString(input.toLocationId, '目标库位 ID'),
-      ...(note === undefined ? {} : { note })
-    });
-  }, { requiresRequestId: true }),
+  'stock.receive': protectedRoute(
+    'stockItem',
+    'add',
+    async (actor, payload, requestId) => {
+      const input = payloadRecord(payload);
+      const batchCode = optionalString(input.batchCode, '批次号');
+      const serialNumber = optionalString(input.serialNumber, '序列号');
+      const barcode = optionalString(input.barcode, '库存条码');
+      const note = optionalString(input.note, '备注');
+      return stock.receive(actor, {
+        requestId: requestIdForStockCommand(requestId),
+        partId: requiredString(input.partId, '物料 ID'),
+        locationId: requiredString(input.locationId, '库位 ID'),
+        statusCode: requiredString(input.statusCode, '库存状态代码'),
+        quantity: requiredString(input.quantity, '数量'),
+        ...(batchCode === undefined ? {} : { batchCode }),
+        ...(serialNumber === undefined ? {} : { serialNumber }),
+        ...(barcode === undefined ? {} : { barcode }),
+        ...(note === undefined ? {} : { note })
+      });
+    },
+    { requiresRequestId: true }
+  ),
+  'stock.add': protectedRoute(
+    'stockItem',
+    'change',
+    async (actor, payload, requestId) => {
+      const input = payloadRecord(payload);
+      const note = optionalString(input.note, '备注');
+      return stock.add(actor, {
+        requestId: requestIdForStockCommand(requestId),
+        stockItemId: requiredString(input.stockItemId, '库存实体 ID'),
+        quantity: requiredString(input.quantity, '数量'),
+        expectedVersion: requiredExpectedVersion(input),
+        ...(note === undefined ? {} : { note })
+      });
+    },
+    { requiresRequestId: true }
+  ),
+  'stock.remove': protectedRoute(
+    'stockItem',
+    'change',
+    async (actor, payload, requestId) => {
+      const input = payloadRecord(payload);
+      const note = optionalString(input.note, '备注');
+      return stock.remove(actor, {
+        requestId: requestIdForStockCommand(requestId),
+        stockItemId: requiredString(input.stockItemId, '库存实体 ID'),
+        quantity: requiredString(input.quantity, '数量'),
+        expectedVersion: requiredExpectedVersion(input),
+        ...(note === undefined ? {} : { note })
+      });
+    },
+    { requiresRequestId: true }
+  ),
+  'stock.transfer': protectedRoute(
+    'stockItem',
+    'change',
+    async (actor, payload, requestId) => {
+      const input = payloadRecord(payload);
+      const note = optionalString(input.note, '备注');
+      return stock.transfer(actor, {
+        requestId: requestIdForStockCommand(requestId),
+        stockItemId: requiredString(input.stockItemId, '库存实体 ID'),
+        toLocationId: requiredString(input.toLocationId, '目标库位 ID'),
+        quantity: requiredString(input.quantity, '数量'),
+        expectedVersion: requiredExpectedVersion(input),
+        ...(note === undefined ? {} : { note })
+      });
+    },
+    { requiresRequestId: true }
+  ),
+  'stock.adjust': protectedRoute(
+    'stockItem',
+    'change',
+    async (actor, payload, requestId) => {
+      const input = payloadRecord(payload);
+      return stock.adjust(actor, {
+        requestId: requestIdForStockCommand(requestId),
+        stockItemId: requiredString(input.stockItemId, '库存实体 ID'),
+        quantity: requiredString(input.quantity, '数量'),
+        expectedVersion: requiredExpectedVersion(input),
+        reason: requiredString(input.reason, '调整原因')
+      });
+    },
+    { requiresRequestId: true }
+  ),
+  'stock.merge': protectedRoute(
+    'stockItem',
+    'change',
+    async (actor, payload, requestId) => {
+      const input = payloadRecord(payload);
+      if (!Array.isArray(input.sourceStockItems)) {
+        throw new DomainError('VALIDATION_FAILED', '合并来源必须是数组');
+      }
+      const note = optionalString(input.note, '备注');
+      return stock.merge(actor, {
+        requestId: requestIdForStockCommand(requestId),
+        sourceStockItems: input.sourceStockItems.map((source, index) => {
+          const record = asRecord(source, `合并来源[${String(index)}]`);
+          return {
+            stockItemId: requiredString(record.stockItemId, '来源库存实体 ID'),
+            expectedVersion: requiredInteger(record.expectedVersion, '来源库存实体版本', 1)
+          };
+        }),
+        toLocationId: requiredString(input.toLocationId, '目标库位 ID'),
+        ...(note === undefined ? {} : { note })
+      });
+    },
+    { requiresRequestId: true }
+  ),
 
   'stocktakes.open': protectedRoute('stockItem', 'change', async (actor, payload) => {
     const scopeLocationId = optionalString(payloadRecord(payload).scopeLocationId, '盘点地点 ID');
     return stocktakes.open(actor, scopeLocationId === undefined ? {} : { scopeLocationId });
   }),
   'stocktakes.resumeOpen': protectedRoute('stockItem', 'change', async (actor, payload) =>
-    stocktakes.resumeOpen(actor, { stocktakeId: requiredString(payloadRecord(payload).stocktakeId, '盘点会话 ID') })
+    stocktakes.resumeOpen(actor, {
+      stocktakeId: requiredString(payloadRecord(payload).stocktakeId, '盘点会话 ID')
+    })
   ),
   'stocktakes.createLine': protectedRoute('stockItem', 'change', async (actor, payload) => {
     const input = payloadRecord(payload);
@@ -495,13 +555,18 @@ const routes: CoreRoutes = {
       reason: requiredString(input.reason, '盘点说明')
     });
   }),
-  'stocktakes.close': protectedRoute('stockItem', 'change', async (actor, payload) => {
-    const input = payloadRecord(payload);
-    return stocktakes.close(actor, {
-      stocktakeId: requiredString(input.stocktakeId, '盘点会话 ID'),
-      expectedVersion: requiredExpectedVersion(input)
-    });
-  }, { requiresRequestId: true }),
+  'stocktakes.close': protectedRoute(
+    'stockItem',
+    'change',
+    async (actor, payload) => {
+      const input = payloadRecord(payload);
+      return stocktakes.close(actor, {
+        stocktakeId: requiredString(input.stocktakeId, '盘点会话 ID'),
+        expectedVersion: requiredExpectedVersion(input)
+      });
+    },
+    { requiresRequestId: true }
+  ),
   'stocktakes.get': protectedRoute('stockItem', 'view', async (actor, payload) =>
     stocktakes.get(actor, requiredString(payloadRecord(payload).stocktakeId, '盘点会话 ID'))
   ),
@@ -509,13 +574,18 @@ const routes: CoreRoutes = {
   'scan.resolve': protectedRoute('stockItem', 'view', async (actor, payload) =>
     query.resolveScan(actor, { code: requiredString(payloadRecord(payload).code, '扫码内容') })
   ),
-  'dashboard.summary': protectedRoute('stockItem', 'view', async (actor) => query.getDashboard(actor)),
+  'dashboard.summary': protectedRoute('stockItem', 'view', async (actor) =>
+    query.getDashboard(actor)
+  ),
 
   'admin.groups.list': protectedRoute('admin', 'view', async (actor, payload) =>
     admin.listGroups(actor, { includeArchived: includeArchived(payload) })
   ),
-  'admin.groups.save': protectedRoute('admin', 'add', async (actor, payload) =>
-    admin.saveGroup(actor, saveGroupInput(payload)), {
+  'admin.groups.save': protectedRoute(
+    'admin',
+    'add',
+    async (actor, payload) => admin.saveGroup(actor, saveGroupInput(payload)),
+    {
       resolvePermission: changePermissionForSave
     }
   ),
@@ -552,16 +622,21 @@ const routes: CoreRoutes = {
       expectedVersion: requiredExpectedVersion(input)
     });
   }),
-  'admin.memberships.set': protectedRoute('admin', 'add', async (actor, payload) => {
-    const input = payloadRecord(payload);
-    const version = expectedVersion(input);
-    return admin.setMembership(actor, {
-      userId: requiredString(input.userId, '用户 ID'),
-      groupId: requiredString(input.groupId, '用户组 ID'),
-      enabled: requiredBoolean(input.enabled, 'enabled'),
-      ...(version === undefined ? {} : { expectedVersion: version })
-    });
-  }, { resolvePermission: changePermissionForSave }),
+  'admin.memberships.set': protectedRoute(
+    'admin',
+    'add',
+    async (actor, payload) => {
+      const input = payloadRecord(payload);
+      const version = expectedVersion(input);
+      return admin.setMembership(actor, {
+        userId: requiredString(input.userId, '用户 ID'),
+        groupId: requiredString(input.groupId, '用户组 ID'),
+        enabled: requiredBoolean(input.enabled, 'enabled'),
+        ...(version === undefined ? {} : { expectedVersion: version })
+      });
+    },
+    { resolvePermission: changePermissionForSave }
+  ),
 
   bootstrap: {
     handler: async () => {

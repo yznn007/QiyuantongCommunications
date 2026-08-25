@@ -66,7 +66,15 @@ function compareValues(left: unknown, right: unknown): number {
   if (left === right) return 0;
   if (left === undefined) return -1;
   if (right === undefined) return 1;
-  return String(left).localeCompare(String(right));
+  return comparableText(left).localeCompare(comparableText(right));
+}
+
+function comparableText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (value instanceof Date) return value.toISOString();
+  if (value === null) return 'null';
+  throw new Error('内存仓储排序字段必须是原始值或日期');
 }
 
 function listFrom<C extends CoreCollection>(
@@ -93,15 +101,18 @@ function listFrom<C extends CoreCollection>(
 
 function transactionFor(store: CoreStore): CoreTransaction {
   return {
-    async get<C extends CoreCollection>(
-      collection: C,
-      id: string
-    ): Promise<CoreCollectionMap[C] | null> {
+    get<C extends CoreCollection>(collection: C, id: string): Promise<CoreCollectionMap[C] | null> {
       const value = store[collection].get(id);
-      return value === undefined ? null : (copy(value) as CoreCollectionMap[C]);
+      return Promise.resolve(value === undefined ? null : (copy(value) as CoreCollectionMap[C]));
     },
-    async set<C extends CoreCollection>(collection: C, id: string, value: CoreCollectionMap[C]) {
-      store[collection].set(id, copy(value) as CoreValue);
+    set<C extends CoreCollection>(
+      collection: C,
+      id: string,
+      value: CoreCollectionMap[C]
+    ): Promise<void> {
+      return Promise.resolve().then(() => {
+        store[collection].set(id, copy(value));
+      });
     }
   };
 }
@@ -114,17 +125,14 @@ export class InMemoryCoreRepository implements CoreInventoryRepository {
     this.store = emptyStore();
     for (const collection of Object.keys(seed) as CoreCollection[]) {
       for (const value of seed[collection] ?? []) {
-        this.store[collection].set(value.id, copy(value) as CoreValue);
+        this.store[collection].set(value.id, copy(value));
       }
     }
   }
 
-  async get<C extends CoreCollection>(
-    collection: C,
-    id: string
-  ): Promise<CoreCollectionMap[C] | null> {
+  get<C extends CoreCollection>(collection: C, id: string): Promise<CoreCollectionMap[C] | null> {
     const value = this.store[collection].get(id);
-    return value === undefined ? null : (copy(value) as CoreCollectionMap[C]);
+    return Promise.resolve(value === undefined ? null : (copy(value) as CoreCollectionMap[C]));
   }
 
   list<C extends CoreCollection>(

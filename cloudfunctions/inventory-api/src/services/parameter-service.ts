@@ -98,13 +98,9 @@ function validatedTemplateFields(input: SaveParameterTemplateInput): {
 } {
   const name = requiredText(input.name, '参数模板名称');
   const modelType = input.modelType ?? 'part';
-  if (modelType !== 'part') throw new DomainError('VALIDATION_FAILED', '参数模板模型无效');
   const choices = normalizedChoices(input.choices);
   const isCheckbox = input.isCheckbox ?? false;
   const uniqueScope = input.uniqueScope ?? 'none';
-  if (uniqueScope !== 'none' && uniqueScope !== 'model') {
-    throw new DomainError('VALIDATION_FAILED', '参数唯一范围无效');
-  }
   if (isCheckbox && choices !== undefined) {
     throw new DomainError('VALIDATION_FAILED', '复选框参数不能定义选择值');
   }
@@ -169,7 +165,9 @@ export class ParameterService {
         ['id', 'asc']
       ]
     });
-    return options.includeArchived ? templates : templates.filter((template) => !isArchived(template));
+    return options.includeArchived
+      ? templates
+      : templates.filter((template) => !isArchived(template));
   }
 
   async listCategoryDefaults(
@@ -202,14 +200,14 @@ export class ParameterService {
         if (!isUpdateIntent) {
           throw new DomainError('STATE_CONFLICT', '已有参数模板必须指定版本');
         }
-        if (isArchived(current)) throw new DomainError('ARCHIVE_CONFLICT', '已归档参数模板不能修改');
+        if (isArchived(current))
+          throw new DomainError('ARCHIVE_CONFLICT', '已归档参数模板不能修改');
         assertExpectedVersion(current.version, input.expectedVersion);
         this.assertTemplateReferenceCounts(current);
         if (current.uniqueScope !== fields.uniqueScope) {
           throw new DomainError('STATE_CONFLICT', '参数唯一范围创建后不能修改');
         }
         const schemaChanged =
-          current.modelType !== fields.modelType ||
           current.isCheckbox !== fields.isCheckbox ||
           !sameStringArray(current.choices, fields.choices);
         if (schemaChanged && this.hasActiveTemplateReferences(current)) {
@@ -281,7 +279,8 @@ export class ParameterService {
         if (!isUpdateIntent) {
           throw new DomainError('STATE_CONFLICT', '已有分类默认值必须指定版本');
         }
-        if (isArchived(current)) throw new DomainError('ARCHIVE_CONFLICT', '已归档分类默认值不能修改');
+        if (isArchived(current))
+          throw new DomainError('ARCHIVE_CONFLICT', '已归档分类默认值不能修改');
         assertExpectedVersion(current.version, input.expectedVersion);
         const updated: CategoryParameterDefault = {
           ...current,
@@ -317,13 +316,7 @@ export class ParameterService {
         currentActor.userId,
         now
       );
-      await this.adjustCategoryDefaultCount(
-        transaction,
-        category.id,
-        1,
-        currentActor.userId,
-        now
-      );
+      await this.adjustCategoryDefaultCount(transaction, category.id, 1, currentActor.userId, now);
       return parameterDefault;
     });
   }
@@ -427,7 +420,8 @@ export class ParameterService {
       const value = validateParameterValue(template, input.value);
       const now = new Date();
       if (current) {
-        if (isArchived(current)) throw new DomainError('ARCHIVE_CONFLICT', '已归档物料参数不能修改');
+        if (isArchived(current))
+          throw new DomainError('ARCHIVE_CONFLICT', '已归档物料参数不能修改');
         assertExpectedVersion(current.version, input.expectedVersion);
         if (template.uniqueScope === 'model') {
           this.assertUniquePartParameterUnchanged(current, value);
@@ -548,8 +542,11 @@ export class ParameterService {
           !isArchived(parameterDefault) && positionByCategoryId.has(parameterDefault.categoryId)
       )
       .sort((left, right) => {
-        const leftPosition = positionByCategoryId.get(left.categoryId)!;
-        const rightPosition = positionByCategoryId.get(right.categoryId)!;
+        const leftPosition = positionByCategoryId.get(left.categoryId);
+        const rightPosition = positionByCategoryId.get(right.categoryId);
+        if (leftPosition === undefined || rightPosition === undefined) {
+          throw new DomainError('STATE_CONFLICT', '分类默认值的层级关系不完整');
+        }
         return leftPosition - rightPosition || left.templateId.localeCompare(right.templateId);
       })
       .map((parameterDefault) => ({
@@ -630,11 +627,17 @@ export class ParameterService {
     }
   }
 
-  private async requireParameter(actor: Actor, permission: 'add' | 'change' | 'delete'): Promise<Actor> {
+  private async requireParameter(
+    actor: Actor,
+    permission: 'add' | 'change' | 'delete'
+  ): Promise<Actor> {
     return this.authorization.requireActor(actor, 'parameter', permission);
   }
 
-  private async requirePart(actor: Actor, permission: 'view' | 'change' | 'delete'): Promise<Actor> {
+  private async requirePart(
+    actor: Actor,
+    permission: 'view' | 'change' | 'delete'
+  ): Promise<Actor> {
     return this.authorization.requireActor(actor, 'part', permission);
   }
 
@@ -690,9 +693,7 @@ export class ParameterService {
     }
   }
 
-  private async readCategoryLineage(
-    categoryId: string
-  ): Promise<PartDefaultPlan['lineage']> {
+  private async readCategoryLineage(categoryId: string): Promise<PartDefaultPlan['lineage']> {
     const reversed: { id: string; parentId?: string; version: number }[] = [];
     const visited = new Set<string>();
     let cursorId: string | undefined = categoryId;
@@ -764,9 +765,18 @@ export class ParameterService {
     fields: ReturnType<typeof validatedTemplateFields>
   ): Omit<
     ParameterTemplate,
-    'name' | 'modelType' | 'description' | 'isCheckbox' | 'uniqueScope' | 'version' | 'updatedAt' | 'updatedByUserId'
+    | 'name'
+    | 'modelType'
+    | 'description'
+    | 'isCheckbox'
+    | 'uniqueScope'
+    | 'version'
+    | 'updatedAt'
+    | 'updatedByUserId'
   > {
-    const { unit: _discardedUnit, choices: _discardedChoices, ...requiredFields } = current;
+    const requiredFields = { ...current };
+    delete requiredFields.unit;
+    delete requiredFields.choices;
     return {
       ...requiredFields,
       ...(fields.unit === undefined ? {} : { unit: fields.unit }),

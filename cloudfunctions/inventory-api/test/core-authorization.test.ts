@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CoreAuthorization } from '../src/auth/core-authorization';
 import { BootstrapService } from '../src/services/bootstrap-service';
 import { AdminService } from '../src/services/admin-service';
 import { hashOpenid } from '../src/domain/identity';

@@ -64,7 +64,7 @@ async function assertNoParentCycle(
 ): Promise<void> {
   const visited = new Set<string>();
   let current: StockLocation | null = parent;
-  while (current) {
+  for (;;) {
     if (current.id === locationId || visited.has(current.id)) {
       throw new DomainError('STATE_CONFLICT', '库位父级关系不能形成环');
     }
@@ -95,7 +95,9 @@ export class StockLocationService {
         ['id', 'asc']
       ]
     });
-    return options.includeArchived ? locations : locations.filter((location) => !isArchived(location));
+    return options.includeArchived
+      ? locations
+      : locations.filter((location) => !isArchived(location));
   }
 
   async saveLocation(actor: Actor, input: SaveStockLocationInput): Promise<StockLocation> {
@@ -154,9 +156,7 @@ export class StockLocationService {
         throw new DomainError('STATE_CONFLICT', '库位不能以自身为父级');
       }
 
-      const parent = parentId
-        ? await transaction.get('stockLocations', parentId)
-        : null;
+      const parent = parentId ? await transaction.get('stockLocations', parentId) : null;
       if (parentId && (!parent || isArchived(parent))) {
         throw new DomainError('NOT_FOUND', '父级库位不存在或已归档');
       }
@@ -214,9 +214,7 @@ export class StockLocationService {
         location.parentId
           ? transaction.get('stockLocations', location.parentId)
           : Promise.resolve(null),
-        nextParentId
-          ? transaction.get('stockLocations', nextParentId)
-          : Promise.resolve(null)
+        nextParentId ? transaction.get('stockLocations', nextParentId) : Promise.resolve(null)
       ]);
       if (location.parentId && (!oldParent || isArchived(oldParent))) {
         throw new DomainError('STATE_CONFLICT', '原父级库位不存在或已归档');
@@ -227,7 +225,8 @@ export class StockLocationService {
       if (nextParent) await assertNoParentCycle(transaction, location.id, nextParent);
 
       const now = new Date();
-      const { parentId: _oldParentId, ...withoutParent } = location;
+      const withoutParent = { ...location };
+      delete withoutParent.parentId;
       const moved: StockLocation = {
         ...withoutParent,
         ...(nextParentId ? { parentId: nextParentId } : {}),

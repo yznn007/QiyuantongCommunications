@@ -145,7 +145,8 @@ export class StockStatusService {
         const updated: StockStatus = {
           ...current,
           name,
-          color: input.color === undefined ? current.color : normalizedRequired(input.color, '状态颜色'),
+          color:
+            input.color === undefined ? current.color : normalizedRequired(input.color, '状态颜色'),
           isAvailable: input.isAvailable ?? current.isAvailable,
           isDefault,
           version: current.version + 1,

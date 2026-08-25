@@ -74,36 +74,42 @@ class FakeQuery implements QueryLike {
     return new FakeQuery(this.rows_, count, this.pageSize, this.conditions, this.ordering);
   }
 
-  async get(): Promise<{ data: unknown[] }> {
-    const matchingRows = this.rows_.filter((row) =>
-      this.conditions.every((condition) =>
-        Object.entries(condition).every(([key, value]) => row[key] === value)
-      )
-    );
-    matchingRows.sort((left, right) => {
-      for (const { field, direction } of this.ordering) {
-        const comparison = String(left[field]).localeCompare(String(right[field]));
-        if (comparison !== 0) return direction === 'asc' ? comparison : -comparison;
-      }
-      return 0;
+  get(): Promise<{ data: unknown[] }> {
+    return Promise.resolve().then(() => {
+      const matchingRows = this.rows_.filter((row) =>
+        this.conditions.every((condition) =>
+          Object.entries(condition).every(([key, value]) => row[key] === value)
+        )
+      );
+      matchingRows.sort((left, right) => {
+        for (const { field, direction } of this.ordering) {
+          const comparison = String(left[field]).localeCompare(String(right[field]));
+          if (comparison !== 0) return direction === 'asc' ? comparison : -comparison;
+        }
+        return 0;
+      });
+      return { data: clone(matchingRows.slice(this.offset, this.offset + this.pageSize)) };
     });
-    return { data: clone(matchingRows.slice(this.offset, this.offset + this.pageSize)) };
   }
 }
 
 function documentFor(rows: Row[], id: string, beforeSet?: () => void): DocumentLike {
   return {
-    async get(): Promise<{ data: unknown }> {
-      const row = rows.find((entry) => entry.id === id || entry._id === id);
-      if (!row) throw documentNotFound(id);
-      return { data: clone(row) };
+    get(): Promise<{ data: unknown }> {
+      return Promise.resolve().then(() => {
+        const row = rows.find((entry) => entry.id === id || entry._id === id);
+        if (!row) throw documentNotFound(id);
+        return { data: clone(row) };
+      });
     },
-    async set({ data }: { data: Row }): Promise<void> {
-      beforeSet?.();
-      const next = { id, ...clone(data) };
-      const index = rows.findIndex((entry) => entry.id === id || entry._id === id);
-      if (index < 0) rows.push(next);
-      else rows[index] = next;
+    set({ data }: { data: Row }): Promise<void> {
+      return Promise.resolve().then(() => {
+        beforeSet?.();
+        const next = { id, ...clone(data) };
+        const index = rows.findIndex((entry) => entry.id === id || entry._id === id);
+        if (index < 0) rows.push(next);
+        else rows[index] = next;
+      });
     }
   };
 }

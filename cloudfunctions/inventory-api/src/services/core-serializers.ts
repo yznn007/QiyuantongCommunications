@@ -28,7 +28,9 @@ export function createCoreInternalCode(kind: CoreInternalCodeKind, id: string): 
   return `QYT:V1:${tag}:${Buffer.from(id, 'utf8').toString('base64url')}`;
 }
 
-export function parseCoreInternalCode(value: string): { kind: CoreInternalCodeKind; id: string } | null {
+export function parseCoreInternalCode(
+  value: string
+): { kind: CoreInternalCodeKind; id: string } | null {
   const match = /^qyt:v1:([sp]):([A-Za-z0-9_-]+)$/i.exec(value.trim());
   if (!match) return null;
   const tag = match[1]?.toUpperCase();
@@ -48,23 +50,16 @@ export function serializeQuantity(quantityAtomic: number, precision: number): Qu
 }
 
 export function serializePart(part: Part) {
-  const { createdAt: _createdAt, updatedAt: _updatedAt, archivedAt: _archivedAt, ...fields } = part;
   return {
-    ...fields,
+    ...part,
     internalCode: createCoreInternalCode('part', part.id),
     ...serializeDates(part)
   };
 }
 
 export function serializeStockItem(stockItem: StockItem, precision: number) {
-  const {
-    createdAt: _createdAt,
-    updatedAt: _updatedAt,
-    archivedAt: _archivedAt,
-    ...fields
-  } = stockItem;
   return {
-    ...fields,
+    ...stockItem,
     internalCode: createCoreInternalCode('stockItem', stockItem.id),
     quantity: serializeQuantity(stockItem.quantityAtomic, precision),
     ...serializeDates(stockItem)
@@ -72,11 +67,5 @@ export function serializeStockItem(stockItem: StockItem, precision: number) {
 }
 
 export function serializePartParameter(partParameter: PartParameter) {
-  const {
-    createdAt: _createdAt,
-    updatedAt: _updatedAt,
-    archivedAt: _archivedAt,
-    ...fields
-  } = partParameter;
-  return { ...fields, ...serializeDates(partParameter) };
+  return { ...partParameter, ...serializeDates(partParameter) };
 }

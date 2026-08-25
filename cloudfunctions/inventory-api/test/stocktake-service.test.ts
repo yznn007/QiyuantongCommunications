@@ -14,22 +14,38 @@ describe('StocktakeService', () => {
   it('无地点范围的盘点通过指定库存实体建立行，并只经库存命令结算', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     await repository.runTransaction(async (transaction) => {
-      await transaction.set('parts', 'cable', partFixture('cable', {
-        quantityPrecision: 2,
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockLocations', 'warehouse-a', locationFixture('warehouse-a', {
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockStatuses', 'available', stockStatusFixture('available', {
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockItems', 'stock-1', stockItemFixture('stock-1', {
-        partId: 'cable',
-        locationId: 'warehouse-a',
-        statusCode: 'available',
-        quantityAtomic: 200
-      }));
+      await transaction.set(
+        'parts',
+        'cable',
+        partFixture('cable', {
+          quantityPrecision: 2,
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockLocations',
+        'warehouse-a',
+        locationFixture('warehouse-a', {
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockStatuses',
+        'available',
+        stockStatusFixture('available', {
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'stock-1',
+        stockItemFixture('stock-1', {
+          partId: 'cable',
+          locationId: 'warehouse-a',
+          statusCode: 'available',
+          quantityAtomic: 200
+        })
+      );
     });
     const stocktakes = new StocktakeService(repository);
 
@@ -68,38 +84,68 @@ describe('StocktakeService', () => {
   it('地点范围盘点只为该地点的活动库存建立确定性快照行', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     await repository.runTransaction(async (transaction) => {
-      await transaction.set('parts', 'cable', partFixture('cable', {
-        quantityPrecision: 2,
-        activeStockItemCount: 2
-      }));
-      await transaction.set('stockLocations', 'warehouse-a', locationFixture('warehouse-a', {
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockLocations', 'shop-b', locationFixture('shop-b', {
-        activeStockItemCount: 1
-      }));
-      await transaction.set('stockStatuses', 'available', stockStatusFixture('available', {
-        activeStockItemCount: 2
-      }));
-      await transaction.set('stockItems', 'stock-a', stockItemFixture('stock-a', {
-        partId: 'cable',
-        locationId: 'warehouse-a',
-        statusCode: 'available',
-        quantityAtomic: 200
-      }));
-      await transaction.set('stockItems', 'stock-b', stockItemFixture('stock-b', {
-        partId: 'cable',
-        locationId: 'shop-b',
-        statusCode: 'available',
-        quantityAtomic: 300
-      }));
+      await transaction.set(
+        'parts',
+        'cable',
+        partFixture('cable', {
+          quantityPrecision: 2,
+          activeStockItemCount: 2
+        })
+      );
+      await transaction.set(
+        'stockLocations',
+        'warehouse-a',
+        locationFixture('warehouse-a', {
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockLocations',
+        'shop-b',
+        locationFixture('shop-b', {
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockStatuses',
+        'available',
+        stockStatusFixture('available', {
+          activeStockItemCount: 2
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'stock-a',
+        stockItemFixture('stock-a', {
+          partId: 'cable',
+          locationId: 'warehouse-a',
+          statusCode: 'available',
+          quantityAtomic: 200
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'stock-b',
+        stockItemFixture('stock-b', {
+          partId: 'cable',
+          locationId: 'shop-b',
+          statusCode: 'available',
+          quantityAtomic: 300
+        })
+      );
     });
     const stocktakes = new StocktakeService(repository);
 
     const session = await stocktakes.open(ownerActor, { scopeLocationId: 'warehouse-a' });
 
-    expect(session).toMatchObject({ state: 'open', scopeLocationId: 'warehouse-a', remainingLineCount: 1 });
-    await expect(repository.list('stocktakeLines', { where: { stocktakeId: session.id } })).resolves.toEqual([
+    expect(session).toMatchObject({
+      state: 'open',
+      scopeLocationId: 'warehouse-a',
+      remainingLineCount: 1
+    });
+    await expect(
+      repository.list('stocktakeLines', { where: { stocktakeId: session.id } })
+    ).resolves.toEqual([
       expect.objectContaining({ stockItemId: 'stock-a', expectedAtomic: 200, expectedVersion: 1 })
     ]);
   });
@@ -109,28 +155,48 @@ describe('StocktakeService', () => {
     const stocktakeId = 'stocktake-preparing';
     const existingLineId = sha256(`stocktake-line\0${stocktakeId}\0stock-a`);
     await repository.runTransaction(async (transaction) => {
-      await transaction.set('parts', 'cable', partFixture('cable', {
-        quantityPrecision: 2,
-        activeStockItemCount: 2
-      }));
-      await transaction.set('stockLocations', 'warehouse-a', locationFixture('warehouse-a', {
-        activeStockItemCount: 2
-      }));
-      await transaction.set('stockStatuses', 'available', stockStatusFixture('available', {
-        activeStockItemCount: 2
-      }));
-      await transaction.set('stockItems', 'stock-a', stockItemFixture('stock-a', {
-        partId: 'cable',
-        locationId: 'warehouse-a',
-        statusCode: 'available',
-        quantityAtomic: 200
-      }));
-      await transaction.set('stockItems', 'stock-b', stockItemFixture('stock-b', {
-        partId: 'cable',
-        locationId: 'warehouse-a',
-        statusCode: 'available',
-        quantityAtomic: 300
-      }));
+      await transaction.set(
+        'parts',
+        'cable',
+        partFixture('cable', {
+          quantityPrecision: 2,
+          activeStockItemCount: 2
+        })
+      );
+      await transaction.set(
+        'stockLocations',
+        'warehouse-a',
+        locationFixture('warehouse-a', {
+          activeStockItemCount: 2
+        })
+      );
+      await transaction.set(
+        'stockStatuses',
+        'available',
+        stockStatusFixture('available', {
+          activeStockItemCount: 2
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'stock-a',
+        stockItemFixture('stock-a', {
+          partId: 'cable',
+          locationId: 'warehouse-a',
+          statusCode: 'available',
+          quantityAtomic: 200
+        })
+      );
+      await transaction.set(
+        'stockItems',
+        'stock-b',
+        stockItemFixture('stock-b', {
+          partId: 'cable',
+          locationId: 'warehouse-a',
+          statusCode: 'available',
+          quantityAtomic: 300
+        })
+      );
       await transaction.set('stocktakes', stocktakeId, {
         id: stocktakeId,
         scopeLocationId: 'warehouse-a',
@@ -164,10 +230,16 @@ describe('StocktakeService', () => {
     expect(session).toMatchObject({ state: 'open', remainingLineCount: 2 });
     await expect(repository.list('stocktakeLines', { where: { stocktakeId } })).resolves.toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: existingLineId, stockItemId: 'stock-a', expectedAtomic: 200 }),
+        expect.objectContaining({
+          id: existingLineId,
+          stockItemId: 'stock-a',
+          expectedAtomic: 200
+        }),
         expect.objectContaining({ stockItemId: 'stock-b', expectedAtomic: 300 })
       ])
     );
-    await expect(repository.list('stocktakeLines', { where: { stocktakeId } })).resolves.toHaveLength(2);
+    await expect(
+      repository.list('stocktakeLines', { where: { stocktakeId } })
+    ).resolves.toHaveLength(2);
   });
 });

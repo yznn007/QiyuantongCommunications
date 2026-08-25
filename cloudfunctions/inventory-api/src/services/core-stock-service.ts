@@ -136,7 +136,7 @@ function optionalNote(value: string | undefined): string {
 }
 
 function trackingId(commandId: string, lineNo: number): string {
-  return sha256(`stock-tracking\0${commandId}\0${lineNo}`);
+  return sha256(`stock-tracking\0${commandId}\0${String(lineNo)}`);
 }
 
 function parsePositiveQuantityAtomic(value: string, precision: number): number {
@@ -156,7 +156,7 @@ function normalizeQuantityText(value: string): string {
 }
 
 function normalizeMergeSources(value: readonly MergeStockSource[]): readonly MergeStockSource[] {
-  if (!Array.isArray(value) || value.length < 2 || value.length > 20) {
+  if (value.length < 2 || value.length > 20) {
     throw new DomainError('VALIDATION_FAILED', '合并库存必须包含 2 到 20 个来源');
   }
   const sources = value
@@ -198,7 +198,7 @@ function activeStockCount<T extends StockCountRecord>(
     version: record.version + 1,
     updatedAt: now,
     updatedByUserId: actorUserId
-  } as T;
+  };
 }
 
 export class CoreStockService {
@@ -277,11 +277,7 @@ export class CoreStockService {
       await this.declareOptionalBarcode(transaction, stockItem, currentActor.userId, now);
       await this.declareSerialNumber(transaction, part, stockItem, currentActor.userId, now);
       await transaction.set('stockItems', stockItem.id, stockItem);
-      await transaction.set(
-        'parts',
-        part.id,
-        activeStockCount(part, 1, currentActor.userId, now)
-      );
+      await transaction.set('parts', part.id, activeStockCount(part, 1, currentActor.userId, now));
       await transaction.set(
         'stockLocations',
         location.id,
@@ -542,7 +538,11 @@ export class CoreStockService {
       };
       await transaction.set('stockItems', updatedStockItem.id, updatedStockItem);
       if (quantityAtomic === 0) {
-        await transaction.set('parts', part.id, activeStockCount(part, -1, currentActor.userId, now));
+        await transaction.set(
+          'parts',
+          part.id,
+          activeStockCount(part, -1, currentActor.userId, now)
+        );
         await transaction.set(
           'stockLocations',
           location.id,
@@ -819,12 +819,14 @@ export class CoreStockService {
         throw new DomainError('TRACKING_RULE_VIOLATION', '序列号追踪库存不能合并');
       }
 
-      const locationIds = [...new Set([...sources.map((source) => source.locationId), toLocationId])];
+      const locationIds = [
+        ...new Set([...sources.map((source) => source.locationId), toLocationId])
+      ];
       const locations = await Promise.all(
-        locationIds.map(async (locationId) => [
-          locationId,
-          await transaction.get('stockLocations', locationId)
-        ] as const)
+        locationIds.map(
+          async (locationId) =>
+            [locationId, await transaction.get('stockLocations', locationId)] as const
+        )
       );
       const locationsById = new Map(locations);
       const targetLocation = locationsById.get(toLocationId) ?? null;
@@ -845,7 +847,10 @@ export class CoreStockService {
       }
 
       const batchCode = firstSource.batchCode;
-      if (part.trackingMode === 'batch' && sources.some((source) => source.batchCode !== batchCode)) {
+      if (
+        part.trackingMode === 'batch' &&
+        sources.some((source) => source.batchCode !== batchCode)
+      ) {
         throw new DomainError('TRACKING_RULE_VIOLATION', '批次追踪库存只能合并相同批次号');
       }
       const quantityAtomic = sources.reduce((total, source) => total + source.quantityAtomic, 0);
@@ -888,10 +893,7 @@ export class CoreStockService {
       }));
       const locationDeltas = new Map<string, number>();
       for (const source of sources) {
-        locationDeltas.set(
-          source.locationId,
-          (locationDeltas.get(source.locationId) ?? 0) - 1
-        );
+        locationDeltas.set(source.locationId, (locationDeltas.get(source.locationId) ?? 0) - 1);
       }
       locationDeltas.set(toLocationId, (locationDeltas.get(toLocationId) ?? 0) + 1);
 
@@ -1070,7 +1072,11 @@ export class CoreStockService {
       const result: ChangeStockResult = { commandId: requestId, stockItem: updatedStockItem };
       await transaction.set('stockItems', updatedStockItem.id, updatedStockItem);
       if (quantityAtomic === 0) {
-        await transaction.set('parts', part.id, activeStockCount(part, -1, currentActor.userId, now));
+        await transaction.set(
+          'parts',
+          part.id,
+          activeStockCount(part, -1, currentActor.userId, now)
+        );
         await transaction.set(
           'stockLocations',
           location.id,
@@ -1177,7 +1183,9 @@ export class CoreStockService {
             quantityAtomic: countedAtomic,
             precision: part.quantityPrecision,
             ...(stockItem.batchCode === undefined ? {} : { batchCode: stockItem.batchCode }),
-            ...(stockItem.serialNumber === undefined ? {} : { serialNumber: stockItem.serialNumber })
+            ...(stockItem.serialNumber === undefined
+              ? {}
+              : { serialNumber: stockItem.serialNumber })
           });
           updatedStockItem = {
             ...stockItem,
@@ -1198,7 +1206,11 @@ export class CoreStockService {
             updatedAt: now,
             updatedByUserId: currentActor.userId
           };
-          await transaction.set('parts', part.id, activeStockCount(part, -1, currentActor.userId, now));
+          await transaction.set(
+            'parts',
+            part.id,
+            activeStockCount(part, -1, currentActor.userId, now)
+          );
           await transaction.set(
             'stockLocations',
             location.id,

@@ -60,8 +60,12 @@ describe('库存状态服务', () => {
     });
 
     await expect(statuses.seedDefaults(ownerActor)).resolves.toMatchObject({ seeded: false });
-    await expect(repository.get('stockStatuses', 'available')).resolves.toMatchObject({ version: 1 });
-    await expect(repository.get('stockStatuses', 'quarantine')).resolves.toMatchObject({ version: 1 });
+    await expect(repository.get('stockStatuses', 'available')).resolves.toMatchObject({
+      version: 1
+    });
+    await expect(repository.get('stockStatuses', 'quarantine')).resolves.toMatchObject({
+      version: 1
+    });
   });
 
   it('拒绝已有种子元数据但默认指针缺失的存储状态', async () => {
@@ -80,7 +84,9 @@ describe('库存状态服务', () => {
       });
     });
 
-    await expect(statuses.seedDefaults(ownerActor)).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+    await expect(statuses.seedDefaults(ownerActor)).rejects.toMatchObject({
+      code: 'STATE_CONFLICT'
+    });
   });
 
   it('拒绝已有种子元数据和默认指针但种子状态不完整的存储状态', async () => {
@@ -98,7 +104,9 @@ describe('库存状态服务', () => {
       });
     });
 
-    await expect(statuses.seedDefaults(ownerActor)).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+    await expect(statuses.seedDefaults(ownerActor)).rejects.toMatchObject({
+      code: 'STATE_CONFLICT'
+    });
   });
 
   it('以规范代码作为确定性 ID，并要求现有状态的准确版本', async () => {

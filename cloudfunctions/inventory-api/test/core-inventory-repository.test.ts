@@ -7,17 +7,31 @@ import { InMemoryCoreRepository } from './support/in-memory-core-repository';
 
 function createBarrier(participants: number): { arriveAndWait(): Promise<void> } {
   let arrivals = 0;
-  let release: () => void;
+  let release: (() => void) | undefined;
   const released = new Promise<void>((resolve) => {
     release = resolve;
   });
   return {
     async arriveAndWait(): Promise<void> {
       arrivals += 1;
-      if (arrivals === participants) release!();
+      if (arrivals === participants) {
+        if (!release) throw new Error('屏障尚未初始化');
+        release();
+      }
       await released;
     }
   };
+}
+
+function requireRejectedError(result: PromiseSettledResult<unknown> | undefined): Error {
+  if (!result || result.status !== 'rejected' || !(result.reason instanceof Error)) {
+    throw new Error('预期收到 Error 类型的拒绝结果');
+  }
+  return result.reason;
+}
+
+function hasErrorCode(error: Error): error is Error & { code: unknown } {
+  return 'code' in error;
 }
 
 describe('核心库存仓储事务', () => {
@@ -51,9 +65,9 @@ describe('核心库存仓储事务', () => {
       let calls = 0;
 
       await expect(
-        repository.runTransaction(async () => {
+        repository.runTransaction(() => {
           calls += 1;
-          throw originalError;
+          return Promise.reject(originalError);
         })
       ).rejects.toBe(originalError);
 
@@ -148,16 +162,14 @@ describe('核心库存仓储事务', () => {
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
-    const rejected = results.find((result) => result.status === 'rejected');
-    expect(rejected).toMatchObject({
-      reason: expect.objectContaining({
-        code: 'DATABASE_TRANSACTION_CONFLICT',
-        message: 'database transaction conflict'
-      })
-    });
-    await expect(repository.get('parts', 'part-1')).resolves.toMatchObject({
-      description: expect.stringMatching(/^(first|second)$/)
-    });
+    const rejected = requireRejectedError(results.find((result) => result.status === 'rejected'));
+    expect(hasErrorCode(rejected) ? rejected.code : undefined).toBe(
+      'DATABASE_TRANSACTION_CONFLICT'
+    );
+    expect(rejected.message).toBe('database transaction conflict');
+    const storedPart = await repository.get('parts', 'part-1');
+    if (!storedPart) throw new Error('事务提交后的物料缺失');
+    expect(['first', 'second']).toContain(storedPart.description);
   });
 
   it('AtomicFakeDatabase 拒绝基于同一快照的交叠提交', async () => {
@@ -178,17 +190,17 @@ describe('核心库存仓储事务', () => {
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
-    const rejected = results.find((result) => result.status === 'rejected');
-    expect(rejected).toMatchObject({
-      reason: expect.objectContaining({
-        code: 'DATABASE_TRANSACTION_CONFLICT',
-        message: 'database transaction conflict'
-      })
-    });
+    const rejected = requireRejectedError(results.find((result) => result.status === 'rejected'));
+    expect(hasErrorCode(rejected) ? rejected.code : undefined).toBe(
+      'DATABASE_TRANSACTION_CONFLICT'
+    );
+    expect(rejected.message).toBe('database transaction conflict');
     expect(database.rows('parts')).toHaveLength(1);
-    expect(database.rows('parts')[0]).toMatchObject({
-      description: expect.stringMatching(/^(first|second)$/)
-    });
+    const [storedPart] = database.rows('parts');
+    if (!storedPart || typeof storedPart.description !== 'string') {
+      throw new Error('事务提交后的物料缺失');
+    }
+    expect(['first', 'second']).toContain(storedPart.description);
   });
 
   it('CloudBase 适配器重放交叠冲突事务，并以新快照提交重试写入', async () => {
@@ -225,11 +237,12 @@ describe('核心库存仓储事务', () => {
     const repository = new CloudbaseCoreInventoryRepository(database);
 
     await expect(repository.get('parts', 'missing')).resolves.toBeNull();
-    await database.runTransaction(async (transaction) => {
+    await database.runTransaction((transaction) => {
       const collection = transaction.collection('parts');
       expect('where' in collection).toBe(false);
       expect('orderBy' in collection).toBe(false);
       expect('delete' in collection.doc('part-1')).toBe(false);
+      return Promise.resolve();
     }, 0);
   });
 

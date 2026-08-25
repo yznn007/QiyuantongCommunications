@@ -40,12 +40,24 @@ const PAGE_SIZE = 100;
 const TRANSACTION_ATTEMPTS = 3;
 const DOCUMENT_NOT_FOUND = /^document\.get:fail document with _id .+ does not exist$/;
 
-class HandlerFailure {
-  constructor(readonly cause: unknown) {}
+function toError(error: unknown, fallbackMessage: string): Error {
+  if (error instanceof Error) return error;
+  const message = errorText(error).join('; ');
+  return new Error(message || fallbackMessage);
 }
 
-class DatabaseFailure {
-  constructor(readonly cause: unknown) {}
+class HandlerFailure extends Error {
+  constructor(readonly original: Error) {
+    super('云函数事务处理失败');
+    this.name = 'HandlerFailure';
+  }
+}
+
+class DatabaseFailure extends Error {
+  constructor(readonly original: Error) {
+    super('CloudBase 数据库访问失败');
+    this.name = 'DatabaseFailure';
+  }
 }
 
 function errorText(error: unknown): string[] {
@@ -147,25 +159,26 @@ export class CloudbaseCoreInventoryRepository implements CoreInventoryRepository
                 try {
                   return await getDocument(database, physicalName(collection), id);
                 } catch (error) {
-                  throw new DatabaseFailure(error);
+                  throw new DatabaseFailure(toError(error, '读取数据库失败'));
                 }
               },
               set: async (collection, id, value) => {
                 try {
                   await setDocument(database, physicalName(collection), id, value);
                 } catch (error) {
-                  throw new DatabaseFailure(error);
+                  throw new DatabaseFailure(toError(error, '写入数据库失败'));
                 }
               }
             });
           } catch (error) {
             if (error instanceof DatabaseFailure) throw error;
-            throw new HandlerFailure(error);
+            throw new HandlerFailure(toError(error, '事务处理失败'));
           }
         }, 0);
       } catch (error) {
-        if (error instanceof HandlerFailure) throw error.cause;
-        const databaseError = error instanceof DatabaseFailure ? error.cause : error;
+        if (error instanceof HandlerFailure) throw error.original;
+        const databaseError =
+          error instanceof DatabaseFailure ? error.original : toError(error, '数据库事务失败');
         if (!isTransactionConflict(databaseError)) throw databaseError;
         if (attempt === TRANSACTION_ATTEMPTS) {
           throw new DomainError('STATE_CONFLICT', '数据正在被其他操作更新，请重试');
