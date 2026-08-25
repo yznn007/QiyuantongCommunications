@@ -1,4 +1,7 @@
 import type { Part, StockItem, StockLocation, StockStatus } from '../../src/domain/core-types';
+import { CoreAuthorization } from '../../src/auth/core-authorization';
+import { BootstrapService } from '../../src/services/bootstrap-service';
+import { InMemoryCoreRepository } from './in-memory-core-repository';
 
 export const NOW = new Date('2026-08-25T00:00:00.000Z');
 
@@ -77,4 +80,13 @@ export function locationFixture(id: string, patch: Partial<StockLocation> = {}):
     ...AUDIT_DEFAULTS,
     ...patch
   };
+}
+
+export async function createOwnerFixture() {
+  const repository = new InMemoryCoreRepository();
+  const bootstrap = new BootstrapService(repository, 'owner-openid');
+  await bootstrap.bootstrap('owner-openid');
+  const authorization = new CoreAuthorization(repository);
+  const ownerActor = await authorization.require('owner-openid', 'admin', 'add');
+  return { repository, authorization, ownerActor };
 }
