@@ -40,8 +40,8 @@ export interface AuditedRecord {
   updatedByUserId: string;
 }
 
-export interface ImmutableAuditedRecord extends AuditedRecord {
-  version: 1;
+export interface ImmutableAuditedRecord extends Readonly<AuditedRecord> {
+  readonly version: 1;
 }
 
 export type RolePermissions = Partial<Record<Role, CrudPermission[]>>;
@@ -144,27 +144,27 @@ export interface StockItem extends AuditedRecord, ArchivedRecord {
 }
 
 export interface StockCommand extends ImmutableAuditedRecord {
-  kind: StockCommandKind;
-  payloadHash: string;
-  actorUserId: string;
-  result: Record<string, unknown>;
-  occurredAt: Date;
+  readonly kind: StockCommandKind;
+  readonly payloadHash: string;
+  readonly actorUserId: string;
+  readonly result: Readonly<Record<string, unknown>>;
+  readonly occurredAt: Date;
 }
 
 export interface StockTracking extends ImmutableAuditedRecord {
-  commandId: string;
-  lineNo: number;
-  stockItemId: string;
-  partId: string;
-  kind: StockCommandKind;
-  deltaAtomic: number;
-  beforeAtomic: number;
-  afterAtomic: number;
-  fromLocationId?: string;
-  toLocationId?: string;
-  note: string;
-  actorUserId: string;
-  occurredAt: Date;
+  readonly commandId: string;
+  readonly lineNo: number;
+  readonly stockItemId: string;
+  readonly partId: string;
+  readonly kind: StockCommandKind;
+  readonly deltaAtomic: number;
+  readonly beforeAtomic: number;
+  readonly afterAtomic: number;
+  readonly fromLocationId?: string;
+  readonly toLocationId?: string;
+  readonly note: string;
+  readonly actorUserId: string;
+  readonly occurredAt: Date;
 }
 
 export interface Stocktake extends AuditedRecord {
@@ -217,10 +217,10 @@ export type IdentityClaimKind =
   | 'openid';
 
 export interface IdentityClaim extends ImmutableAuditedRecord {
-  kind: IdentityClaimKind;
-  scope: string;
-  normalizedValue: string;
-  ownerId: string;
+  readonly kind: IdentityClaimKind;
+  readonly scope: string;
+  readonly normalizedValue: string;
+  readonly ownerId: string;
 }
 
 export interface InventoryMeta extends AuditedRecord {
