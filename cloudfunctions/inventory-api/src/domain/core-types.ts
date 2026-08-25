@@ -91,6 +91,7 @@ export interface Part extends AuditedRecord, ArchivedRecord {
   imageFileId?: string;
   barcode?: string;
   activeStockItemCount: number;
+  activeVariantCount: number;
   flags: Record<
     | 'active'
     | 'locked'
@@ -114,6 +115,8 @@ export interface ParameterTemplate extends AuditedRecord, ArchivedRecord {
   choices?: string[];
   isCheckbox: boolean;
   uniqueScope: 'none' | 'model';
+  activeCategoryDefaultCount: number;
+  activePartParameterCount: number;
 }
 
 export interface CategoryParameterDefault extends AuditedRecord, ArchivedRecord {
@@ -240,6 +243,7 @@ export interface UserInvite extends AuditedRecord, ArchivedRecord {
 
 export type IdentityClaimKind =
   | 'part-ipn'
+  | 'part-parameter'
   | 'part-barcode'
   | 'stock-item-barcode'
   | 'stock-item-serial'
@@ -259,6 +263,7 @@ export interface InventoryMeta extends AuditedRecord {
     initializedAt: Date;
   };
   statusSeedVersion?: number;
+  defaultStockStatusCode?: string;
 }
 
 export interface CoreCollectionMap {

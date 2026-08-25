@@ -24,6 +24,7 @@ export function partFixture(id: string, patch: Partial<Part> = {}): Part {
     quantityPrecision: 2,
     trackingMode: 'none',
     activeStockItemCount: 0,
+    activeVariantCount: 0,
     flags: {
       active: true,
       locked: false,
