@@ -167,12 +167,15 @@ export class AdminService {
     const id = input.id?.trim() || randomUUID();
     const name = normalizedName(input.name);
     const rolePermissions = normalizedRolePermissions(input.rolePermissions);
-    const before = await this.repository.get('userGroups', id);
-    const currentActor = await this.requireAdmin(actor, before ? 'change' : 'add');
+    const isUpdate = input.expectedVersion !== undefined;
+    const currentActor = await this.requireAdmin(actor, isUpdate ? 'change' : 'add');
     return this.repository.runTransaction(async (transaction) => {
       const current = await transaction.get('userGroups', id);
       const now = new Date();
       if (current) {
+        if (!isUpdate) {
+          throw new DomainError('STATE_CONFLICT', '已有用户组必须指定版本才能修改');
+        }
         if (isArchived(current)) throw new DomainError('ARCHIVE_CONFLICT', '已归档用户组不能修改');
         assertExpectedVersion(current.version, input.expectedVersion);
         const group: UserGroup = {
@@ -186,7 +189,7 @@ export class AdminService {
         await transaction.set('userGroups', id, group);
         return group;
       }
-      if (input.expectedVersion !== undefined) {
+      if (isUpdate) {
         throw new DomainError('STATE_CONFLICT', '新用户组不能指定版本');
       }
       const group: UserGroup = {
@@ -238,8 +241,8 @@ export class AdminService {
     input: { userId: string; groupId: string; enabled: boolean; expectedVersion?: number }
   ): Promise<UserGroupMembership> {
     const id = membershipIdFor(input.userId, input.groupId);
-    const before = await this.repository.get('userGroupMemberships', id);
-    const currentActor = await this.requireAdmin(actor, before ? 'change' : 'add');
+    const isUpdate = input.expectedVersion !== undefined;
+    const currentActor = await this.requireAdmin(actor, isUpdate ? 'change' : 'add');
     return this.repository.runTransaction(async (transaction) => {
       const [user, group, existing] = await Promise.all([
         transaction.get('users', input.userId),
@@ -251,6 +254,9 @@ export class AdminService {
       const now = new Date();
       let membership: UserGroupMembership;
       if (existing) {
+        if (!isUpdate) {
+          throw new DomainError('STATE_CONFLICT', '已有成员关系必须指定版本才能修改');
+        }
         assertExpectedVersion(existing.version, input.expectedVersion);
         membership = {
           ...existing,
@@ -260,7 +266,7 @@ export class AdminService {
           updatedByUserId: currentActor.userId
         };
       } else {
-        if (input.expectedVersion !== undefined) {
+        if (isUpdate) {
           throw new DomainError('STATE_CONFLICT', '新成员关系不能指定版本');
         }
         membership = {

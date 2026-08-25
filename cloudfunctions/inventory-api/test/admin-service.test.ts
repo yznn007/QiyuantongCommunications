@@ -2,7 +2,46 @@ import { describe, expect, it } from 'vitest';
 import { AdminService } from '../src/services/admin-service';
 import { BootstrapService } from '../src/services/bootstrap-service';
 import { hashOpenid } from '../src/domain/identity';
+import type { CoreCollectionMap } from '../src/domain/core-types';
+import type {
+  CoreCollection,
+  CoreInventoryRepository,
+  CoreListQuery,
+  CoreTransaction
+} from '../src/repositories/core-inventory-repository';
 import { createOwnerFixture } from './support/core-fixtures';
+
+class HideFirstTargetReadRepository implements CoreInventoryRepository {
+  private hasHiddenTarget = false;
+
+  constructor(
+    private readonly inner: CoreInventoryRepository,
+    private readonly targetCollection: CoreCollection,
+    private readonly targetId: string
+  ) {}
+
+  async get<C extends CoreCollection>(
+    collection: C,
+    id: string
+  ): Promise<CoreCollectionMap[C] | null> {
+    if (!this.hasHiddenTarget && collection === this.targetCollection && id === this.targetId) {
+      this.hasHiddenTarget = true;
+      return null;
+    }
+    return this.inner.get(collection, id);
+  }
+
+  list<C extends CoreCollection>(
+    collection: C,
+    query: CoreListQuery
+  ): Promise<CoreCollectionMap[C][]> {
+    return this.inner.list(collection, query);
+  }
+
+  runTransaction<T>(handler: (transaction: CoreTransaction) => Promise<T>): Promise<T> {
+    return this.inner.runTransaction(handler);
+  }
+}
 
 describe('邀请管理', () => {
   it('邀请用户首次 bootstrap 时原子加入指定用户组且不回显原始 OpenID', async () => {
@@ -132,6 +171,64 @@ describe('邀请管理', () => {
     await expect(
       authorization.require('membership-version-member-openid', 'part', 'view')
     ).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+  });
+
+  it('仅有 admin:add 的用户不能借由目标空读更新用户组或成员关系', async () => {
+    const { repository, authorization, ownerActor } = await createOwnerFixture();
+    const ownerAdmin = new AdminService(repository);
+    const addOnlyGroup = await ownerAdmin.saveGroup(ownerActor, {
+      id: 'admin-add-only',
+      name: '仅可新增管理员',
+      rolePermissions: { admin: ['add'] }
+    });
+    const protectedGroup = await ownerAdmin.saveGroup(ownerActor, {
+      id: 'protected-group',
+      name: '受保护用户组',
+      rolePermissions: { part: ['view'] }
+    });
+    await ownerAdmin.createInvite(ownerActor, {
+      targetOpenid: 'admin-add-only-openid',
+      groupIds: [addOnlyGroup.id]
+    });
+    const bootstrap = await new BootstrapService(repository).bootstrap('admin-add-only-openid');
+    if (bootstrap.state !== 'ready') throw new Error('受邀用户应完成初始化');
+    const addOnlyActor = await authorization.actorFor('admin-add-only-openid');
+
+    const groupService = new AdminService(
+      new HideFirstTargetReadRepository(repository, 'userGroups', protectedGroup.id)
+    );
+    await expect(
+      groupService.saveGroup(addOnlyActor, {
+        id: protectedGroup.id,
+        name: '越权修改',
+        rolePermissions: { part: ['change'] },
+        expectedVersion: protectedGroup.version
+      })
+    ).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+    expect(await repository.get('userGroups', protectedGroup.id)).toMatchObject({
+      name: protectedGroup.name,
+      version: protectedGroup.version,
+      rolePermissions: protectedGroup.rolePermissions
+    });
+
+    const membershipId = `${bootstrap.userId}:${addOnlyGroup.id}`;
+    const membership = await repository.get('userGroupMemberships', membershipId);
+    if (!membership) throw new Error('受邀用户应已加入管理员用户组');
+    const membershipService = new AdminService(
+      new HideFirstTargetReadRepository(repository, 'userGroupMemberships', membership.id)
+    );
+    await expect(
+      membershipService.setMembership(addOnlyActor, {
+        userId: bootstrap.userId,
+        groupId: addOnlyGroup.id,
+        enabled: false,
+        expectedVersion: membership.version
+      })
+    ).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+    expect(await repository.get('userGroupMemberships', membership.id)).toMatchObject({
+      enabled: true,
+      version: membership.version
+    });
   });
 
   it('管理操作强制当前 admin 权限、版本与归档语义', async () => {
