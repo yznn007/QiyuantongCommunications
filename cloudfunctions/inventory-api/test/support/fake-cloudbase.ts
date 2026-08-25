@@ -111,6 +111,7 @@ export class AtomicFakeDatabase {
   transactionRuns = 0;
   failWithConflictForRuns = 0;
   readonly retryBudgets: Array<number | undefined> = [];
+  private revision = 0;
 
   constructor(private collections: Record<string, Row[]> = {}) {}
 
@@ -128,6 +129,7 @@ export class AtomicFakeDatabase {
   ): Promise<T> {
     this.transactionRuns += 1;
     this.retryBudgets.push(retry);
+    const startRevision = this.revision;
     const working = clone(this.collections);
     const transaction: TransactionDatabaseLike = {
       collection: (name) => ({ doc: (id) => documentFor((working[name] ??= []), id) })
@@ -137,7 +139,9 @@ export class AtomicFakeDatabase {
       this.failWithConflictForRuns -= 1;
       throw conflict();
     }
+    if (startRevision !== this.revision) throw conflict();
     this.collections = working;
+    this.revision += 1;
     return result;
   }
 }

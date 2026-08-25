@@ -16,6 +16,12 @@ function copy<T>(value: T): T {
   return structuredClone(value);
 }
 
+function transactionConflict(): Error {
+  return Object.assign(new Error('database transaction conflict'), {
+    code: 'DATABASE_TRANSACTION_CONFLICT'
+  });
+}
+
 function emptyStore(): CoreStore {
   return {
     inventoryMeta: new Map(),
@@ -102,6 +108,7 @@ function transactionFor(store: CoreStore): CoreTransaction {
 
 export class InMemoryCoreRepository implements CoreInventoryRepository {
   private store: CoreStore;
+  private revision = 0;
 
   constructor(seed: CoreSeed = {}) {
     this.store = emptyStore();
@@ -128,9 +135,12 @@ export class InMemoryCoreRepository implements CoreInventoryRepository {
   }
 
   async runTransaction<T>(handler: (transaction: CoreTransaction) => Promise<T>): Promise<T> {
+    const startRevision = this.revision;
     const working = cloneStore(this.store);
     const result = await handler(transactionFor(working));
+    if (startRevision !== this.revision) throw transactionConflict();
     this.store = working;
+    this.revision += 1;
     return result;
   }
 }

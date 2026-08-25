@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { DomainError } from '../src/domain/errors';
 import { CloudbaseCoreInventoryRepository } from '../src/repositories/cloudbase-core-inventory-repository';
 import { partFixture, stockItemFixture } from './support/core-fixtures';
 import { AtomicFakeDatabase } from './support/fake-cloudbase';
 import { InMemoryCoreRepository } from './support/in-memory-core-repository';
+
+function createBarrier(participants: number): { arriveAndWait(): Promise<void> } {
+  let arrivals = 0;
+  let release: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return {
+    async arriveAndWait(): Promise<void> {
+      arrivals += 1;
+      if (arrivals === participants) release!();
+      await released;
+    }
+  };
+}
 
 describe('核心库存仓储事务', () => {
   it('事务句柄只暴露按文档 ID 的 get 和 set，冲突最多重放三次', async () => {
@@ -14,12 +30,36 @@ describe('核心库存仓储事务', () => {
       expect('list' in transaction).toBe(false);
       expect('where' in transaction).toBe(false);
       expect('orderBy' in transaction).toBe(false);
+      expect('delete' in transaction).toBe(false);
       await transaction.set('parts', 'part-1', partFixture('part-1'));
     });
 
     expect(database.transactionRuns).toBe(3);
     expect(database.retryBudgets).toEqual([0, 0, 0]);
     expect(database.rows('parts')).toContainEqual(expect.objectContaining({ id: 'part-1' }));
+  });
+
+  it('业务 handler 的冲突形异常原样返回且绝不触发重放', async () => {
+    const errors = [
+      new DomainError('STATE_CONFLICT', 'database transaction conflict'),
+      Object.assign(new Error('业务错误'), { code: 'DATABASE_TRANSACTION_CONFLICT' })
+    ];
+
+    for (const originalError of errors) {
+      const database = new AtomicFakeDatabase();
+      const repository = new CloudbaseCoreInventoryRepository(database);
+      let calls = 0;
+
+      await expect(
+        repository.runTransaction(async () => {
+          calls += 1;
+          throw originalError;
+        })
+      ).rejects.toBe(originalError);
+
+      expect(calls).toBe(1);
+      expect(database.transactionRuns).toBe(1);
+    }
   });
 
   it('非事务查询按条件和排序分页读取全部库存实体', async () => {
@@ -77,6 +117,91 @@ describe('核心库存仓储事务', () => {
     await expect(repository.get('parts', 'part-1')).resolves.toMatchObject({
       flags: { active: true }
     });
+  });
+
+  it('内存仓储拒绝基于同一快照的交叠提交，且保留已提交数据', async () => {
+    const repository = new InMemoryCoreRepository();
+    const barrier = createBarrier(2);
+    const write = (description: string) =>
+      repository.runTransaction(async (transaction) => {
+        await transaction.set('parts', 'part-1', partFixture('part-1', { description }));
+        await barrier.arriveAndWait();
+      });
+
+    const results = await Promise.allSettled([write('first'), write('second')]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect(rejected).toMatchObject({
+      reason: expect.objectContaining({
+        code: 'DATABASE_TRANSACTION_CONFLICT',
+        message: 'database transaction conflict'
+      })
+    });
+    await expect(repository.get('parts', 'part-1')).resolves.toMatchObject({
+      description: expect.stringMatching(/^(first|second)$/)
+    });
+  });
+
+  it('AtomicFakeDatabase 拒绝基于同一快照的交叠提交', async () => {
+    const database = new AtomicFakeDatabase();
+    const barrier = createBarrier(2);
+    const write = (description: string) =>
+      database.runTransaction(async (transaction) => {
+        await transaction
+          .collection('parts')
+          .doc('part-1')
+          .set({
+            data: partFixture('part-1', { description }) as unknown as Record<string, unknown>
+          });
+        await barrier.arriveAndWait();
+      }, 0);
+
+    const results = await Promise.allSettled([write('first'), write('second')]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect(rejected).toMatchObject({
+      reason: expect.objectContaining({
+        code: 'DATABASE_TRANSACTION_CONFLICT',
+        message: 'database transaction conflict'
+      })
+    });
+    expect(database.rows('parts')).toHaveLength(1);
+    expect(database.rows('parts')[0]).toMatchObject({
+      description: expect.stringMatching(/^(first|second)$/)
+    });
+  });
+
+  it('CloudBase 适配器重放交叠冲突事务，并以新快照提交重试写入', async () => {
+    const database = new AtomicFakeDatabase();
+    const repository = new CloudbaseCoreInventoryRepository(database);
+    const barrier = createBarrier(2);
+    const calls = new Map<string, number>();
+    const write = (description: string) =>
+      repository.runTransaction(async (transaction) => {
+        calls.set(description, (calls.get(description) ?? 0) + 1);
+        await transaction.set('parts', 'part-1', partFixture('part-1', { description }));
+        await barrier.arriveAndWait();
+      });
+
+    await expect(Promise.all([write('first'), write('second')])).resolves.toEqual([
+      undefined,
+      undefined
+    ]);
+
+    expect(database.transactionRuns).toBe(3);
+    expect(calls).toEqual(
+      new Map([
+        ['first', 1],
+        ['second', 2]
+      ])
+    );
+    expect(database.rows('parts')).toContainEqual(
+      expect.objectContaining({ id: 'part-1', description: 'second' })
+    );
   });
 
   it('读取不存在的文档返回 null，且 Fake 事务集合不暴露查询能力', async () => {

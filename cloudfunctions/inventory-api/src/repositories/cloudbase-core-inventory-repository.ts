@@ -40,6 +40,10 @@ const PAGE_SIZE = 100;
 const TRANSACTION_ATTEMPTS = 3;
 const DOCUMENT_NOT_FOUND = /^document\.get:fail document with _id .+ does not exist$/;
 
+class HandlerFailure {
+  constructor(readonly cause: unknown) {}
+}
+
 function errorText(error: unknown): string[] {
   if (!error || typeof error !== 'object') return [String(error)];
   const record = error as Record<string, unknown>;
@@ -132,16 +136,19 @@ export class CloudbaseCoreInventoryRepository implements CoreInventoryRepository
   async runTransaction<T>(handler: (transaction: CoreTransaction) => Promise<T>): Promise<T> {
     for (let attempt = 1; attempt <= TRANSACTION_ATTEMPTS; attempt += 1) {
       try {
-        return await this.database.runTransaction(
-          (database) =>
-            handler({
+        return await this.database.runTransaction(async (database) => {
+          try {
+            return await handler({
               get: (collection, id) => getDocument(database, physicalName(collection), id),
               set: (collection, id, value) =>
                 setDocument(database, physicalName(collection), id, value)
-            }),
-          0
-        );
+            });
+          } catch (error) {
+            throw new HandlerFailure(error);
+          }
+        }, 0);
       } catch (error) {
+        if (error instanceof HandlerFailure) throw error.cause;
         if (!isTransactionConflict(error)) throw error;
         if (attempt === TRANSACTION_ATTEMPTS) {
           throw new DomainError('STATE_CONFLICT', '数据正在被其他操作更新，请重试');
