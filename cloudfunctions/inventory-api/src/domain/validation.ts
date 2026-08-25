@@ -1,92 +1,106 @@
 import { DomainError } from './errors';
-import type { MovementType } from './types';
-import { normalizeCode } from './codes';
-import { DEFAULT_ITEM_ICON_NAME, isItemIconName, type ItemIconName } from './item-icons';
 
-export type UnknownRecord = Record<string, unknown>;
+export type PayloadRecord = Record<string, unknown>;
 
-export function asRecord(value: unknown): UnknownRecord {
+export function asRecord(value: unknown, label = '请求参数'): PayloadRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new DomainError('VALIDATION_FAILED', '请求参数格式错误');
+    throw new DomainError('VALIDATION_FAILED', `${label}必须是对象`);
   }
-  return value as UnknownRecord;
+  return value as PayloadRecord;
 }
 
-export function requiredString(value: unknown, message: string, maxLength = 100): string {
-  if (typeof value !== 'string') throw new DomainError('VALIDATION_FAILED', message);
+export function optionalString(
+  value: unknown,
+  label: string,
+  maximumLength = 500
+): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') throw new DomainError('VALIDATION_FAILED', `${label}必须是字符串`);
   const normalized = value.trim();
-  if (!normalized) throw new DomainError('VALIDATION_FAILED', message);
-  if (normalized.length > maxLength) {
-    throw new DomainError('VALIDATION_FAILED', `内容不能超过 ${String(maxLength)} 个字符`);
+  if (normalized.length > maximumLength) {
+    throw new DomainError('VALIDATION_FAILED', `${label}不能超过 ${String(maximumLength)} 个字符`);
   }
   return normalized;
 }
 
-export function optionalString(value: unknown, maxLength = 500): string {
-  if (value === undefined || value === null) return '';
-  if (typeof value !== 'string') throw new DomainError('VALIDATION_FAILED', '文本格式错误');
-  const normalized = value.trim();
-  if (normalized.length > maxLength) {
-    throw new DomainError('VALIDATION_FAILED', `内容不能超过 ${String(maxLength)} 个字符`);
-  }
+export function requiredString(value: unknown, label: string, maximumLength = 500): string {
+  const normalized = optionalString(value, label, maximumLength);
+  if (!normalized) throw new DomainError('VALIDATION_FAILED', `${label}不能为空`);
   return normalized;
 }
 
-export function optionalCode(value: unknown): string | undefined {
-  const raw = optionalString(value, 128);
-  return raw ? normalizeCode(raw) : undefined;
-}
-
-export function itemIconName(value: unknown): ItemIconName {
-  if (value === undefined || value === null || value === '') return DEFAULT_ITEM_ICON_NAME;
-  if (!isItemIconName(value)) {
-    throw new DomainError('VALIDATION_FAILED', '请选择有效的物品图标');
+export function optionalInteger(
+  value: unknown,
+  label: string,
+  minimum = 0,
+  maximum = Number.MAX_SAFE_INTEGER
+): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value < minimum ||
+    value > maximum
+  ) {
+    throw new DomainError('VALIDATION_FAILED', `${label}必须是有效整数`);
   }
   return value;
 }
 
-export function stringArray(value: unknown, maxItems = 6): string[] {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value) || value.length > maxItems) {
-    throw new DomainError('VALIDATION_FAILED', '图片列表格式错误');
-  }
-  const result: string[] = [];
-  for (const item of value as unknown[]) {
-    if (typeof item !== 'string') {
-      throw new DomainError('VALIDATION_FAILED', '图片列表格式错误');
-    }
-    const normalized = item.trim();
-    if (normalized) result.push(normalized);
-  }
+export function requiredInteger(
+  value: unknown,
+  label: string,
+  minimum = 0,
+  maximum = Number.MAX_SAFE_INTEGER
+): number {
+  const result = optionalInteger(value, label, minimum, maximum);
+  if (result === undefined) throw new DomainError('VALIDATION_FAILED', `${label}不能为空`);
   return result;
 }
 
-export function integer(value: unknown, message: string, minimum = 0): number {
-  const number = typeof value === 'string' && value.trim() ? Number(value) : value;
-  if (typeof number !== 'number' || !Number.isInteger(number) || number < minimum) {
-    throw new DomainError('VALIDATION_FAILED', message);
-  }
-  return number;
-}
-
-export function expectedVersion(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-  return integer(value, '数据版本无效', 1);
-}
-
-export function movementType(value: unknown): MovementType {
-  if (value !== 'inbound' && value !== 'outbound' && value !== 'adjustment') {
-    throw new DomainError('VALIDATION_FAILED', '库存操作类型错误');
-  }
+export function optionalBoolean(value: unknown, label: string): boolean | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'boolean') throw new DomainError('VALIDATION_FAILED', `${label}必须是布尔值`);
   return value;
 }
 
-export function booleanValue(value: unknown, defaultValue = false): boolean {
-  return typeof value === 'boolean' ? value : defaultValue;
+export function requiredBoolean(value: unknown, label: string): boolean {
+  const result = optionalBoolean(value, label);
+  if (result === undefined) throw new DomainError('VALIDATION_FAILED', `${label}不能为空`);
+  return result;
 }
 
-export function assertVersion(actual: number, expected: number | undefined): void {
-  if (expected !== undefined && actual !== expected) {
-    throw new DomainError('STATE_CONFLICT', '数据已发生变化，请刷新后重试');
+export function optionalStringArray(
+  value: unknown,
+  label: string,
+  maximumItems = 100,
+  maximumItemLength = 500
+): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length > maximumItems) {
+    throw new DomainError('VALIDATION_FAILED', `${label}必须是长度不超过 ${String(maximumItems)} 的字符串数组`);
   }
+  return value.map((item, index) => requiredString(item, `${label}[${String(index)}]`, maximumItemLength));
+}
+
+export function requiredStringArray(
+  value: unknown,
+  label: string,
+  maximumItems = 100,
+  maximumItemLength = 500
+): string[] {
+  const result = optionalStringArray(value, label, maximumItems, maximumItemLength);
+  if (!result || result.length === 0) throw new DomainError('VALIDATION_FAILED', `${label}不能为空`);
+  return result;
+}
+
+export function enumValue<Value extends string>(
+  value: unknown,
+  label: string,
+  choices: readonly Value[]
+): Value {
+  if (typeof value !== 'string' || !(choices as readonly string[]).includes(value)) {
+    throw new DomainError('VALIDATION_FAILED', `${label}无效`);
+  }
+  return value as Value;
 }

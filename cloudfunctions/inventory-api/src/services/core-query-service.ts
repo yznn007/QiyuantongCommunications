@@ -161,6 +161,16 @@ export class CoreQueryService {
     });
   }
 
+  async getStockItem(actor: Actor, id: string) {
+    await this.authorization.requireActor(actor, 'stockItem', 'view');
+    const stockItemId = requiredText(id, '库存实体 ID');
+    const stockItem = await this.repository.get('stockItems', stockItemId);
+    if (!stockItem) throw new DomainError('NOT_FOUND', '库存实体不存在');
+    const part = await this.repository.get('parts', stockItem.partId);
+    if (!part) throw new DomainError('STATE_CONFLICT', '库存实体所属物料不存在');
+    return serializeStockItem(stockItem, part.quantityPrecision);
+  }
+
   async getDashboard(actor: Actor) {
     await this.authorization.requireActor(actor, 'part', 'view');
     await this.authorization.requireActor(actor, 'stockItem', 'view');

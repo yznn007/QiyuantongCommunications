@@ -158,6 +158,38 @@ export class ParameterService {
     this.authorization = new CoreAuthorization(repository);
   }
 
+  async listTemplates(
+    actor: Actor,
+    options: { includeArchived?: boolean } = {}
+  ): Promise<ParameterTemplate[]> {
+    await this.authorization.requireActor(actor, 'parameter', 'view');
+    const templates = await this.repository.list('parameterTemplates', {
+      orderBy: [
+        ['name', 'asc'],
+        ['id', 'asc']
+      ]
+    });
+    return options.includeArchived ? templates : templates.filter((template) => !isArchived(template));
+  }
+
+  async listCategoryDefaults(
+    actor: Actor,
+    options: { categoryId?: string; includeArchived?: boolean } = {}
+  ): Promise<CategoryParameterDefault[]> {
+    await this.authorization.requireActor(actor, 'parameter', 'view');
+    const categoryId = options.categoryId?.trim() || undefined;
+    const defaults = await this.repository.list('categoryParameterDefaults', {
+      ...(categoryId === undefined ? {} : { where: { categoryId } }),
+      orderBy: [
+        ['templateId', 'asc'],
+        ['id', 'asc']
+      ]
+    });
+    return options.includeArchived
+      ? defaults
+      : defaults.filter((parameterDefault) => !isArchived(parameterDefault));
+  }
+
   async saveTemplate(actor: Actor, input: SaveParameterTemplateInput): Promise<ParameterTemplate> {
     const id = input.id?.trim() || randomUUID();
     const fields = validatedTemplateFields(input);

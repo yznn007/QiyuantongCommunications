@@ -89,6 +89,20 @@ export class PartCatalogService {
     this.parameterService = parameterService;
   }
 
+  async listCategories(
+    actor: Actor,
+    options: { includeArchived?: boolean } = {}
+  ): Promise<PartCategory[]> {
+    await this.authorization.requireActor(actor, 'partCategory', 'view');
+    const categories = await this.repository.list('partCategories', {
+      orderBy: [
+        ['name', 'asc'],
+        ['id', 'asc']
+      ]
+    });
+    return options.includeArchived ? categories : categories.filter((category) => !isArchived(category));
+  }
+
   async saveCategory(actor: Actor, input: SaveCategoryInput): Promise<PartCategory> {
     const id = input.id?.trim() || randomUUID();
     const name = requiredText(input.name, '分类名称');

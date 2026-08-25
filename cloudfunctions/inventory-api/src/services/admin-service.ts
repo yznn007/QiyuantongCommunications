@@ -93,6 +93,48 @@ export class AdminService {
     this.authorization = new CoreAuthorization(repository);
   }
 
+  async listGroups(
+    actor: Actor,
+    options: { includeArchived?: boolean } = {}
+  ): Promise<UserGroup[]> {
+    await this.requireAdmin(actor, 'view');
+    const groups = await this.repository.list('userGroups', {
+      orderBy: [
+        ['name', 'asc'],
+        ['id', 'asc']
+      ]
+    });
+    return options.includeArchived ? groups : groups.filter((group) => !isArchived(group));
+  }
+
+  async listInvites(
+    actor: Actor,
+    options: { includeArchived?: boolean } = {}
+  ): Promise<UserInvite[]> {
+    await this.requireAdmin(actor, 'view');
+    const invites = await this.repository.list('userInvites', {
+      orderBy: [
+        ['createdAt', 'desc'],
+        ['id', 'asc']
+      ]
+    });
+    return options.includeArchived ? invites : invites.filter((invite) => !isArchived(invite));
+  }
+
+  async listUsers(
+    actor: Actor,
+    options: { includeArchived?: boolean } = {}
+  ): Promise<User[]> {
+    await this.requireAdmin(actor, 'view');
+    const users = await this.repository.list('users', {
+      orderBy: [
+        ['displayName', 'asc'],
+        ['id', 'asc']
+      ]
+    });
+    return options.includeArchived ? users : users.filter((user) => !isArchived(user));
+  }
+
   async createInvite(
     actor: Actor,
     input: { targetOpenid: string; groupIds: string[] }
