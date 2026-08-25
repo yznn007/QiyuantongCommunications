@@ -12,6 +12,18 @@
     />
   </t-cell-group>
 
+  <view class="settings-section-label">数据</view>
+  <t-cell-group class="settings-cell-group">
+    <t-cell
+      title="数据备份"
+      description="导出、比较与恢复数据库"
+      left-icon="cloud-download"
+      arrow
+      hover
+      bind:click="openDataBackup"
+    />
+  </t-cell-group>
+
   <view class="settings-section-label">服务与权限</view>
   <t-cell-group class="settings-cell-group">
     <t-cell

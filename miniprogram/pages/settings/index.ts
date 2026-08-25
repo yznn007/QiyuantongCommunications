@@ -43,6 +43,10 @@ Page({
     void wx.navigateTo({ url: '/pages/appearance/index' });
   },
 
+  openDataBackup() {
+    void wx.navigateTo({ url: '/pages/data-backup/index' });
+  },
+
   openAbout() {
     void wx.navigateTo({ url: '/pages/about/index' });
   }

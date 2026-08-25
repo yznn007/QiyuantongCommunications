@@ -1,0 +1,116 @@
+<view class="page backup-page" style="{{appearanceStyle}}">
+  <view class="backup-card">
+    <view class="card-icon primary"><t-icon name="cloud-download" size="42rpx" /></view>
+    <view class="card-copy">
+      <view class="card-title">导出</view>
+      <view class="card-description">分类、物品数量与完整库存流水</view>
+    </view>
+    <t-button theme="primary" variant="outline" loading="{{exporting}}" bind:tap="exportBackup">导出</t-button>
+  </view>
+  <view class="platform-note">
+    PC 会打开保存位置选择；手机端由微信打开文件分享。云存储图片文件不包含在内。
+  </view>
+
+  <view class="backup-card migration-card">
+    <view class="card-icon"><t-icon name="swap" size="42rpx" /></view>
+    <view class="card-copy">
+      <view class="card-title">统一旧库存</view>
+      <view wx:if="{{migrationPreview}}" class="card-description">
+        {{migrationPreview.legacyItemCount ? migrationPreview.legacyItemCount + ' 个物品 · ' + migrationPreview.instanceCount + ' 条旧档案' : '无需迁移'}}
+      </view>
+      <view wx:else class="card-description">单件统一为可增减数量</view>
+    </view>
+    <t-button
+      wx:if="{{!migrationPreview || !migrationPreview.legacyItemCount}}"
+      variant="outline"
+      loading="{{previewingMigration}}"
+      bind:tap="previewMigration"
+    >检查</t-button>
+    <t-button
+      wx:else
+      theme="danger"
+      loading="{{migrating}}"
+      bind:tap="runMigration"
+    >迁移</t-button>
+  </view>
+  <view wx:if="{{migrationPreview && migrationPreview.legacyItemCount}}" class="platform-note">
+    迁移前请先导出备份；完成后所有物品都使用数量库存。
+  </view>
+
+  <view class="backup-card import-card">
+    <view class="card-icon"><t-icon name="file-import" size="42rpx" /></view>
+    <view class="card-copy">
+      <view class="card-title">导入</view>
+      <view class="card-description">先比较差异，确认后恢复</view>
+    </view>
+    <t-button variant="outline" loading="{{comparing}}" bind:tap="selectBackup">选择备份</t-button>
+  </view>
+
+  <block wx:if="{{comparison}}">
+    <view class="file-summary">
+      <view class="file-name">{{fileName}}</view>
+      <view class="file-meta">{{recordCount}} 条记录 · JSON v1</view>
+    </view>
+
+    <view class="diff-grid">
+      <view class="diff-cell added"><strong>{{comparison.summary.added}}</strong><text>新增</text></view>
+      <view class="diff-cell removed"><strong>{{comparison.summary.removed}}</strong><text>仅当前</text></view>
+      <view class="diff-cell conflicted"><strong>{{comparison.summary.conflicted}}</strong><text>冲突</text></view>
+      <view class="diff-cell unchanged"><strong>{{comparison.summary.unchanged}}</strong><text>相同</text></view>
+    </view>
+
+    <view wx:if="{{changes.length === 0}}" class="same-state">
+      <t-empty description="与当前数据库完全一致" />
+    </view>
+    <block wx:else>
+      <view class="strategy-card">
+        <view class="strategy-title">恢复方式</view>
+        <t-radio-group value="{{mode}}" borderless bind:change="onModeChange">
+          <t-radio value="merge" label="合并" content="保留仅当前存在的数据" />
+          <t-radio value="replace" label="覆盖" content="删除仅当前存在的数据" />
+        </t-radio-group>
+      </view>
+
+      <view class="change-list">
+        <view wx:for="{{changes}}" wx:key="key" class="change-row">
+          <view class="change-head">
+            <view class="change-name"><text>{{item.name}}</text><small>{{item.kindLabel}}</small></view>
+            <t-tag theme="{{item.statusTheme}}" variant="light" size="small">{{item.statusLabel}}</t-tag>
+          </view>
+          <view wx:if="{{item.status === 'conflicted'}}" class="conflict-actions">
+            <t-button
+              size="small"
+              theme="primary"
+              variant="{{item.choice === 'current' ? 'outline' : 'text'}}"
+              data-key="{{item.key}}"
+              data-choice="current"
+              bind:tap="chooseConflict"
+            >保留当前</t-button>
+            <t-button
+              size="small"
+              theme="primary"
+              variant="{{item.choice === 'backup' ? 'outline' : 'text'}}"
+              data-key="{{item.key}}"
+              data-choice="backup"
+              bind:tap="chooseConflict"
+            >使用备份</t-button>
+          </view>
+        </view>
+      </view>
+
+      <t-button theme="danger" size="large" block loading="{{restoring}}" bind:tap="openRestoreDialog">恢复数据库</t-button>
+    </block>
+  </block>
+
+  <t-dialog
+    visible="{{restoreDialogVisible}}"
+    title="确认恢复数据库？"
+    content="{{mode === 'merge' ? '将添加备份数据并按所选版本解决冲突。' : '仅当前存在的数据会被删除，操作不可撤销。'}}"
+    confirm-btn="{{restoreConfirmButton}}"
+    cancel-btn="取消"
+    close-on-overlay-click="{{false}}"
+    bind:confirm="confirmRestore"
+    bind:cancel="closeRestoreDialog"
+  />
+  <view class="safe-bottom" />
+</view>
