@@ -1,0 +1,6 @@
+<scroll-view scroll-x class="hierarchy-path" enable-flex>
+  <block wx:for="{{path}}" wx:key="id">
+    <text wx:if="{{index > 0}}" class="path-separator">/</text>
+    <view class="path-item" data-item-id="{{item.id}}" bindtap="onSelect">{{item.label}}</view>
+  </block>
+</scroll-view>

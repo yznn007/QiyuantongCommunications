@@ -1,0 +1,24 @@
+<view class="entity-card {{archived ? 'archived' : ''}}" bindtap="onTap">
+  <view class="entity-main">
+    <view class="entity-title-row">
+      <text class="entity-title">{{title}}</text>
+      <text wx:if="{{archived}}" class="archived-badge">已归档</text>
+    </view>
+    <text wx:if="{{subtitle}}" class="entity-subtitle">{{subtitle}}</text>
+  </view>
+  <view wx:if="{{metadata.length}}" class="entity-metadata">
+    <view wx:for="{{metadata}}" wx:key="label" class="metadata-item">
+      <text class="metadata-label">{{item.label}}</text>
+      <text class="metadata-value">{{item.value}}</text>
+    </view>
+  </view>
+  <view wx:if="{{actions.length}}" class="entity-actions">
+    <button
+      wx:for="{{actions}}"
+      wx:key="id"
+      class="entity-action"
+      data-action-id="{{item.id}}"
+      catchtap="onAction"
+    >{{item.label}}</button>
+  </view>
+</view>

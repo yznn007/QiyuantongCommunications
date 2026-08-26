@@ -1,0 +1,23 @@
+.hierarchy-path {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 88rpx;
+  white-space: nowrap;
+}
+
+.path-item {
+  display: inline-flex;
+  align-items: center;
+  min-height: 56rpx;
+  padding: 0 14rpx;
+  border-radius: 14rpx;
+  background: var(--qyt-surface-muted);
+  color: var(--qyt-brand);
+  font-size: 24rpx;
+}
+
+.path-separator {
+  padding: 0 10rpx;
+  color: var(--qyt-muted);
+}

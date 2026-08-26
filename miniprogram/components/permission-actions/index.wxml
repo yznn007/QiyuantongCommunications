@@ -1,0 +1,10 @@
+<view class="permission-actions {{disabled ? 'disabled' : ''}}">
+  <button
+    wx:for="{{actions}}"
+    wx:key="id"
+    class="permission-action"
+    data-action-id="{{item.id}}"
+    disabled="{{disabled}}"
+    bindtap="onAction"
+  >{{item.label}}</button>
+</view>

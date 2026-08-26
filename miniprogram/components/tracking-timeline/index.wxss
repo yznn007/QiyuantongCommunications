@@ -1,0 +1,56 @@
+.tracking-timeline {
+  padding: 8rpx 0;
+}
+
+.tracking-item {
+  position: relative;
+  min-height: 88rpx;
+  padding-left: 34rpx;
+}
+
+.tracking-item + .tracking-item {
+  margin-top: 18rpx;
+}
+
+.tracking-marker {
+  position: absolute;
+  top: 12rpx;
+  left: 0;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--qyt-brand);
+}
+
+.tracking-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.tracking-kind {
+  overflow: hidden;
+  color: var(--qyt-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 22rpx;
+}
+
+.tracking-delta {
+  color: var(--qyt-text);
+  font-weight: 650;
+}
+
+.tracking-time {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--qyt-muted);
+  font-size: 22rpx;
+}
+
+.tracking-note {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--qyt-text);
+  font-size: 26rpx;
+}

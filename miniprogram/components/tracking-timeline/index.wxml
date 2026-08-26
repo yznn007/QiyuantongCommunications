@@ -1,0 +1,13 @@
+<view wx:if="{{items.length}}" class="tracking-timeline">
+  <view wx:for="{{items}}" wx:key="id" class="tracking-item">
+    <view class="tracking-marker"></view>
+    <view class="tracking-content">
+      <view class="tracking-head">
+        <text class="tracking-kind">{{item.kind}}</text>
+        <text class="tracking-delta">{{item.deltaAtomic}}</text>
+      </view>
+      <text class="tracking-time">{{item.occurredAt}}</text>
+      <text wx:if="{{item.note}}" class="tracking-note">{{item.note}}</text>
+    </view>
+  </view>
+</view>
