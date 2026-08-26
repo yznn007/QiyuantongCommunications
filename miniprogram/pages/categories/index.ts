@@ -10,7 +10,7 @@ import type { CategoryWorkbenchSnapshot } from './workbench-state';
 import type { CategoryGroup } from '../../utils/category-tree';
 import { UNASSIGNED_ROOT_ID } from '../../utils/category-tree';
 import { isChildCategory } from '../../utils/category-level';
-import { setCustomTabBarHidden, syncCustomTabBar } from '../../utils/tab-bar';
+import { setCustomTabBarHidden } from '../../utils/tab-bar';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
 import { createRequestId } from '../../utils/request-id';
 import {
@@ -117,7 +117,6 @@ Page({
   },
 
   onShow() {
-    syncCustomTabBar(this, '/pages/categories/index', this.data.editorVisible);
     void this.load();
     syncAppearance(this, true);
   },

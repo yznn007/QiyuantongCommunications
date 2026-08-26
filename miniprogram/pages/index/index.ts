@@ -2,7 +2,6 @@ import type { BootstrapData, DashboardSummary, ScanTarget } from '../../models/a
 import { APP_INFO } from '../../config/app-info';
 import { callApi, showApiError } from '../../services/cloud-api';
 import { scanInventoryCode } from '../../utils/scan';
-import { syncCustomTabBar } from '../../utils/tab-bar';
 import { currentAppearancePresentation, syncAppearance } from '../../utils/appearance';
 
 const initialAppearance = currentAppearancePresentation();
@@ -18,7 +17,6 @@ Page({
   },
 
   onShow() {
-    syncCustomTabBar(this, '/pages/index/index');
     void this.load();
     syncAppearance(this, true);
   },

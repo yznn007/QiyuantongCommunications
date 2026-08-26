@@ -24,6 +24,9 @@ Component({
     syncAppearance() {
       syncAppearanceState(this);
     },
+    onScanTap() {
+      void wx.navigateTo({ url: '/pages/scan/index' });
+    },
     onChange(event: WechatMiniprogram.CustomEvent<{ value: TabPath }>) {
       const value = event.detail.value;
       if (value === this.data.value || this.data.switching) return;

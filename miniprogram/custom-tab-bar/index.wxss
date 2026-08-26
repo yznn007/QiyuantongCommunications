@@ -20,3 +20,25 @@
 .floating-tab-bar {
   margin: 0 !important;
 }
+
+.central-scan-button {
+  position: absolute;
+  z-index: 1;
+  top: -34rpx;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 108rpx;
+  height: 108rpx;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--qyt-brand);
+  box-shadow: 0 16rpx 36rpx rgb(7 86 199 / 28%);
+  transform: translateX(-50%);
+  line-height: 1;
+}
+
+.central-scan-button::after {
+  border: none;
+}

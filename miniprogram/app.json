@@ -10,7 +10,22 @@
     "pages/data-backup/index",
     "pages/appearance/index",
     "pages/settings/index",
-    "pages/about/index"
+    "pages/about/index",
+    "pages/access/index",
+    "pages/parts/index",
+    "pages/stock-location/index",
+    "pages/stock-item/index",
+    "pages/stock-command/index",
+    "pages/stocktake/index",
+    "pages/part/index",
+    "pages/part-editor/index",
+    "pages/part-category-editor/index",
+    "pages/scan/index",
+    "pages/admin/index",
+    "pages/admin-groups/index",
+    "pages/admin-invites/index",
+    "pages/admin-stock-statuses/index",
+    "pages/admin-parameters/index"
   ],
   "window": {
     "navigationBarTitleText": "启源通通讯",
@@ -27,14 +42,14 @@
     "borderStyle": "white",
     "list": [
       {
-        "pagePath": "pages/index/index",
-        "text": "主页",
+        "pagePath": "pages/stock/index",
+        "text": "库存",
         "iconPath": "assets/tab-home.png",
         "selectedIconPath": "assets/tab-home-active.png"
       },
       {
-        "pagePath": "pages/categories/index",
-        "text": "分类",
+        "pagePath": "pages/parts/index",
+        "text": "物料",
         "iconPath": "assets/tab-category.png",
         "selectedIconPath": "assets/tab-category-active.png"
       },
