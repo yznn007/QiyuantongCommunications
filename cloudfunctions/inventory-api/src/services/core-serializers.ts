@@ -3,6 +3,7 @@ import type {
   AuditedRecord,
   Part,
   PartParameter,
+  StockTracking,
   StockItem
 } from '../domain/core-types';
 import { formatQuantityAtomic } from '../domain/quantity';
@@ -63,6 +64,15 @@ export function serializeStockItem(stockItem: StockItem, precision: number) {
     internalCode: createCoreInternalCode('stockItem', stockItem.id),
     quantity: serializeQuantity(stockItem.quantityAtomic, precision),
     ...serializeDates(stockItem)
+  };
+}
+
+export function serializeStockTracking(stockTracking: StockTracking) {
+  return {
+    ...stockTracking,
+    createdAt: stockTracking.createdAt.toISOString(),
+    updatedAt: stockTracking.updatedAt.toISOString(),
+    occurredAt: stockTracking.occurredAt.toISOString(),
   };
 }
 

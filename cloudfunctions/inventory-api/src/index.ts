@@ -417,6 +417,17 @@ const routes: CoreRoutes = {
   'stockItems.get': protectedRoute('stockItem', 'view', async (actor, payload) =>
     query.getStockItem(actor, requiredString(payloadRecord(payload).id, '库存实体 ID'))
   ),
+  'stockTracking.list': protectedRoute('stockItem', 'view', async (actor, payload) => {
+    const input = payloadRecord(payload);
+    const limit = optionalInteger(input.limit, '每页数量', 1);
+    const stockItemId = optionalString(input.stockItemId, '库存实体 ID');
+    const partId = optionalString(input.partId, '物料 ID');
+    return query.listStockTracking(actor, {
+      ...(stockItemId === undefined ? {} : { stockItemId }),
+      ...(partId === undefined ? {} : { partId }),
+      ...(limit === undefined ? {} : { limit })
+    });
+  }),
   'stock.receive': protectedRoute(
     'stockItem',
     'add',

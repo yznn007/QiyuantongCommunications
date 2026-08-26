@@ -8,7 +8,8 @@ import {
   serializePart,
   serializePartParameter,
   serializeQuantity,
-  serializeStockItem
+  serializeStockItem,
+  serializeStockTracking
 } from './core-serializers';
 
 export interface ListPartsInput {
@@ -21,6 +22,12 @@ export interface ListStockItemsInput {
   partId?: string;
   locationId?: string;
   includeArchived?: boolean;
+}
+
+export interface ListStockTrackingInput {
+  stockItemId?: string;
+  partId?: string;
+  limit?: number;
 }
 
 function isArchived(record: { archivedAt?: Date }): boolean {
@@ -220,6 +227,27 @@ export class CoreQueryService {
           ...serializeQuantity(quantity.quantityAtomic, quantity.precision)
         }))
     };
+  }
+
+  async listStockTracking(actor: Actor, input: ListStockTrackingInput) {
+    await this.authorization.requireActor(actor, 'stockItem', 'view');
+    const stockItemId = optionalText(input.stockItemId);
+    const partId = optionalText(input.partId);
+    if (Boolean(stockItemId) === Boolean(partId)) {
+      throw new DomainError('VALIDATION_FAILED', '必须且只能指定一个追溯范围');
+    }
+    const limit = input.limit ?? 20;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      throw new DomainError('VALIDATION_FAILED', '每页数量必须在 1 到 50 之间');
+    }
+    const records = await this.repository.list('stockTracking', {
+      where: stockItemId === undefined ? { partId } : { stockItemId },
+      orderBy: [
+        ['occurredAt', 'desc'],
+        ['id', 'desc']
+      ]
+    });
+    return { items: records.slice(0, limit).map(serializeStockTracking), nextCursor: undefined };
   }
 
   async resolveScan(

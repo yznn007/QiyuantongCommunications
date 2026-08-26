@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import type { StockTracking } from '../src/domain/core-types';
 import { CoreQueryService } from '../src/services/core-query-service';
-import { createCoreInternalCode } from '../src/services/core-serializers';
+import {
+  createCoreInternalCode,
+  serializeStockTracking
+} from '../src/services/core-serializers';
 import {
   createOwnerFixture,
+  NOW,
   locationFixture,
   partFixture,
   stockItemFixture,
@@ -10,6 +15,57 @@ import {
 } from './support/core-fixtures';
 
 describe('CoreQueryService', () => {
+  function trackingFixture(id: string, occurredAt: Date): StockTracking {
+    return {
+      id,
+      commandId: 'command-1',
+      lineNo: 1,
+      stockItemId: 'stock-1',
+      partId: 'part-1',
+      kind: 'receive',
+      deltaAtomic: 200,
+      beforeAtomic: 0,
+      afterAtomic: 200,
+      note: '',
+      actorUserId: 'user-owner',
+      occurredAt,
+      version: 1,
+      createdAt: NOW,
+      createdByUserId: 'user-owner',
+      updatedAt: NOW,
+      updatedByUserId: 'user-owner'
+    };
+  }
+
+  it('按库存实体降序返回追溯并拒绝歧义范围', async () => {
+    const { repository, ownerActor } = await createOwnerFixture();
+    await repository.runTransaction(async (transaction) => {
+      await transaction.set('stockTracking', 'track-2', trackingFixture(
+        'track-2',
+        new Date('2026-08-25T00:00:01.000Z')
+      ));
+      await transaction.set('stockTracking', 'track-1', trackingFixture(
+        'track-1',
+        NOW
+      ));
+    });
+    const query = new CoreQueryService(repository);
+
+    const result = await query.listStockTracking(ownerActor, { stockItemId: 'stock-1' });
+    expect(result.items.map((item) => item.id)).toEqual(['track-2', 'track-1']);
+    expect(result.items[0]).toEqual(serializeStockTracking(trackingFixture(
+      'track-2',
+      new Date('2026-08-25T00:00:01.000Z')
+    )));
+    expect(() => query.listStockTracking(ownerActor, {})).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED'
+    });
+    expect(() => query.listStockTracking(ownerActor, {
+      stockItemId: 'stock-1',
+      partId: 'part-1'
+    })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
   it('扫码优先返回 StockItem，再返回 Part', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     await repository.runTransaction(async (transaction) => {
