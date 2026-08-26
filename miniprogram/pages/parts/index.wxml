@@ -1,0 +1,50 @@
+<view class="page parts-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在加载物料</view>
+  <qyt-empty-state
+    wx:elif="{{errorState}}"
+    state="error"
+    title="{{errorState.title}}"
+    description="{{errorState.description}}"
+    retryText="{{errorState.retryText}}"
+    bind:retry="onRetry"
+  />
+
+  <block wx:else>
+    <view class="search-card">
+      <input
+        class="search-input"
+        value="{{keyword}}"
+        placeholder="搜索名称、编号或条码"
+        confirm-type="search"
+        bindinput="onKeywordInput"
+      />
+      <button class="create-button" bindtap="onCreatePart">新建</button>
+    </view>
+
+    <scroll-view scroll-x class="category-bar" enable-flex>
+      <button
+        wx:for="{{workspace.categoryOptions}}"
+        wx:key="id"
+        class="category-chip {{workspace.selectedCategoryId === item.id ? 'active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onSelectCategory"
+      >{{item.label}}</button>
+    </scroll-view>
+
+    <view wx:if="{{!workspace.partCards.length}}" class="muted empty-copy">没有匹配的物料</view>
+    <view wx:else class="stack">
+      <qyt-entity-card
+        wx:for="{{workspace.partCards}}"
+        wx:key="id"
+        title="{{item.title}}"
+        subtitle="{{item.subtitle}}"
+        metadata="{{item.metadata}}"
+        actions="{{item.actions}}"
+        archived="{{item.archived}}"
+        data-part-id="{{item.id}}"
+        bind:tap="onPartTap"
+        bind:action="onPartAction"
+      />
+    </view>
+  </block>
+</view>

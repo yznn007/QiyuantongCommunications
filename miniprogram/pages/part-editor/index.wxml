@@ -1,0 +1,51 @@
+<view class="page editor-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在读取物料</view>
+  <block wx:else>
+    <view class="card">
+      <label class="field-label required">物料编号</label>
+      <input class="input" value="{{form.ipn}}" data-field="ipn" bindinput="setField" />
+
+      <label class="field-label required">名称</label>
+      <input class="input" value="{{form.name}}" data-field="name" bindinput="setField" />
+
+      <label class="field-label">描述</label>
+      <textarea class="textarea" value="{{form.description}}" data-field="description" bindinput="setField" auto-height />
+
+      <label class="field-label">分类</label>
+      <picker range="{{categories}}" range-key="name" value="{{categoryIndex}}" bindchange="onCategoryChange">
+        <view class="picker">{{categories[categoryIndex].name || '未分类'}}</view>
+      </picker>
+
+      <label class="field-label">版本</label>
+      <input class="input" value="{{form.revision}}" data-field="revision" bindinput="setField" />
+    </view>
+
+    <view class="card">
+      <label class="field-label required">单位</label>
+      <input class="input" value="{{form.unit}}" data-field="unit" bindinput="setField" />
+
+      <label class="field-label required">数量精度</label>
+      <input class="input" type="number" value="{{form.quantityPrecision}}" data-field="quantityPrecision" bindinput="setField" />
+
+      <label class="field-label">追踪方式</label>
+      <picker range="{{trackingModes}}" range-key="label" value="{{trackingIndex}}" bindchange="onTrackingChange">
+        <view class="picker">{{trackingModes[trackingIndex].label}}</view>
+      </picker>
+      <text class="hint">{{trackingHint}}</text>
+    </view>
+
+    <view class="fixed-actions">
+      <button class="primary-button" loading="{{saving}}" disabled="{{saving}}" bindtap="onSubmit">保存</button>
+    </view>
+
+    <block wx:if="{{editingPart}}">
+      <view class="section-title">归档</view>
+      <view class="card danger-card">
+        <label class="field-label required">归档原因</label>
+        <textarea class="textarea" value="{{archiveReason}}" data-field="archiveReason" bindinput="setArchiveReason" auto-height />
+        <button class="danger-button" bindtap="onArchiveTap">归档物料</button>
+      </view>
+    </block>
+    <view class="safe-bottom"></view>
+  </block>
+</view>

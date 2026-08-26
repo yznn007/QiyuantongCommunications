@@ -1,0 +1,31 @@
+<view class="page category-editor" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在读取分类</view>
+  <block wx:else>
+    <view class="card">
+      <label class="field-label required">名称</label>
+      <input class="input" value="{{form.name}}" bindinput="setName" />
+
+      <label class="field-label">描述</label>
+      <textarea class="textarea" value="{{form.description}}" bindinput="setDescription" auto-height />
+
+      <label class="field-label">父分类</label>
+      <picker range="{{parentOptions}}" range-key="name" value="{{parentIndex}}" bindchange="onParentChange">
+        <view class="picker">{{parentOptions[parentIndex].name}}</view>
+      </picker>
+    </view>
+
+    <view class="fixed-actions">
+      <button class="primary-button" loading="{{saving}}" disabled="{{saving}}" bindtap="onSubmit">保存</button>
+    </view>
+
+    <block wx:if="{{form.id}}">
+      <view class="section-title">归档</view>
+      <view class="card danger-card">
+        <label class="field-label required">归档原因</label>
+        <textarea class="textarea" value="{{archiveReason}}" bindinput="setArchiveReason" auto-height />
+        <button class="danger-button" bindtap="onArchiveTap">归档分类</button>
+      </view>
+    </block>
+    <view class="safe-bottom"></view>
+  </block>
+</view>

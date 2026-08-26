@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "物料",
+  "usingComponents": {
+    "qyt-empty-state": "../../components/empty-state/index",
+    "qyt-entity-card": "../../components/entity-card/index"
+  }
+}
