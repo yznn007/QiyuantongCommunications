@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "物料详情",
+  "usingComponents": {
+    "qyt-empty-state": "../../components/empty-state/index",
+    "qyt-entity-card": "../../components/entity-card/index",
+    "qyt-tracking-timeline": "../../components/tracking-timeline/index"
+  }
+}

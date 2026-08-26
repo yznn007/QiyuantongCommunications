@@ -1,0 +1,138 @@
+.part-header {
+  margin-top: 12rpx;
+}
+
+.archived {
+  background: var(--qyt-surface-muted);
+  opacity: 0.72;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.part-title {
+  color: var(--qyt-text);
+  font-size: var(--qyt-title-size);
+  font-weight: 700;
+}
+
+.archived-badge {
+  padding: 5rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--qyt-danger-soft);
+  color: var(--qyt-danger);
+  font-size: var(--qyt-small-size);
+}
+
+.description {
+  display: block;
+  margin-top: 16rpx;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8rpx;
+  padding: 8rpx;
+  margin-top: 28rpx;
+  border-radius: 18rpx;
+  background: var(--qyt-surface-muted);
+}
+
+.tab {
+  min-height: 72rpx;
+  margin: 0;
+  border: 0;
+  border-radius: 14rpx;
+  background: transparent;
+  color: var(--qyt-muted);
+  line-height: 70rpx;
+  font-size: var(--qyt-small-size);
+}
+
+.tab.active {
+  background: var(--qyt-surface);
+  color: var(--qyt-brand);
+  font-weight: 650;
+}
+
+.metadata-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24rpx;
+  padding: 16rpx 0;
+}
+
+.metadata-label {
+  color: var(--qyt-muted);
+}
+
+.metadata-value {
+  max-width: 58%;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.flag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 20rpx;
+}
+
+.flag {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--qyt-brand-soft);
+  color: var(--qyt-brand);
+  font-size: var(--qyt-small-size);
+}
+
+.receive-button {
+  min-height: 88rpx;
+  margin-top: 28rpx;
+  border: 0;
+  border-radius: 16rpx;
+  background: var(--qyt-brand);
+  color: #fff;
+  line-height: 86rpx;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+}
+
+.filter-picker {
+  min-height: 80rpx;
+  border-radius: 16rpx;
+  background: var(--qyt-surface);
+}
+
+.filter-value {
+  min-height: 80rpx;
+  padding: 0 24rpx;
+  overflow: hidden;
+  color: var(--qyt-text);
+  line-height: 80rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parameter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.parameter-value {
+  max-width: 55%;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
