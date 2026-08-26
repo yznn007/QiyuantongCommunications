@@ -1,8 +1,8 @@
 {
-  "navigationBarTitleText": "库存操作",
+  "navigationBarTitleText": "库存工作台",
   "usingComponents": {
-    "t-button": "tdesign-miniprogram/button/button",
-    "t-icon": "tdesign-miniprogram/icon/icon",
-    "t-loading": "tdesign-miniprogram/loading/loading"
+    "qyt-entity-card": "../../components/entity-card/index",
+    "qyt-empty-state": "../../components/empty-state/index",
+    "qyt-tracking-timeline": "../../components/tracking-timeline/index"
   }
 }

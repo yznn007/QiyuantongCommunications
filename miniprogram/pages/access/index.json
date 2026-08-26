@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "访问确认",
+  "usingComponents": {
+    "qyt-empty-state": "../../components/empty-state/index"
+  }
+}

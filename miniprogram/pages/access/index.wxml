@@ -1,0 +1,9 @@
+<view class="page access-page" style="{{appearanceStyle}}">
+  <qyt-empty-state
+    state="{{accessState.status === 'pendingInvite' ? 'empty' : accessState.status === 'ready' ? 'empty' : 'error'}}"
+    title="{{accessState.title}}"
+    description="{{accessState.description}}"
+    retryText="{{checking ? '检查中' : accessState.retryText}}"
+    bind:retry="refresh"
+  />
+</view>

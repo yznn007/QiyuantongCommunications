@@ -1,14 +1,76 @@
 <view class="page stock-page" style="{{appearanceStyle}}">
-  <view wx:if="{{loading}}" class="empty-copy"><t-loading text="读取库存" /></view>
-  <block wx:elif="{{detail}}">
-    <view class="stock-hero {{type}}"><view class="stock-symbol"><t-icon name="{{type === 'outbound' ? 'arrow-up' : type === 'adjustment' ? 'swap' : 'arrow-down'}}" size="48rpx" color="#fff" /></view><view><view class="stock-kicker">INVENTORY STOCK</view><view class="stock-title">{{detail.item.name}}</view><view class="stock-current">当前库存 {{detail.item.quantity}}{{detail.item.unit}}</view></view></view>
-    <view class="card operation-card">
-      <view class="operation-title">{{type === 'adjustment' ? '调整为目标库存' : type === 'inbound' ? '本次入库数量' : '本次出库数量'}}</view>
-      <view class="quantity-field"><input type="number" value="{{quantity}}" data-field="quantity" bindinput="setField" /><text>{{detail.item.unit}}</text></view>
-      <view class="operation-tip">{{type === 'adjustment' ? '填写调整后的最终数量，不是增减量。' : '库存流水会保存操作前后的数量。'}}</view>
-      <label class="field-label {{type === 'adjustment' ? 'required' : ''}}">{{type === 'adjustment' ? '调整原因' : '备注'}}</label>
-      <textarea class="textarea-field" value="{{note}}" placeholder="{{type === 'adjustment' ? '必填，例如：盘点修正' : '经手事项、去向或补充说明'}}" data-field="note" bindinput="setField" maxlength="300" auto-height />
+  <view wx:if="{{loading}}" class="loading-copy">正在加载库存工作台</view>
+  <qyt-empty-state
+    wx:elif="{{errorState}}"
+    state="error"
+    title="{{errorState.title}}"
+    description="{{errorState.description}}"
+    retryText="{{errorState.retryText}}"
+    bind:retry="onRetry"
+  />
+
+  <block wx:elif="{{workspace}}">
+    <view class="metrics">
+      <view wx:for="{{workspace.metrics}}" wx:key="label" class="metric-card">
+        <text class="metric-value">{{item.value}}</text>
+        <text class="metric-label">{{item.label}}</text>
+      </view>
     </view>
-    <view class="fixed-actions"><t-button theme="{{type === 'outbound' ? 'danger' : 'primary'}}" size="large" block loading="{{saving}}" disabled="{{saving}}" bind:tap="submit">确认{{type === 'inbound' ? '入库' : type === 'outbound' ? '出库' : '调整库存'}}</t-button></view>
+
+    <view class="quick-actions">
+      <button
+        wx:if="{{workspace.quickActions.createLocation}}"
+        class="quick-action primary"
+        bindtap="onCreateLocation"
+      >新建库位</button>
+      <button
+        wx:if="{{workspace.quickActions.startStocktake}}"
+        class="quick-action"
+        bindtap="onStartStocktake"
+      >发起盘点</button>
+    </view>
+
+    <view wx:if="{{workspace.quantityGroups.length}}" class="section">
+      <view class="section-title">库存分布</view>
+      <view class="card quantity-card">
+        <view wx:for="{{workspace.quantityGroups}}" wx:key="unit" wx:for-item="group" class="quantity-group">
+          <text class="quantity-unit">{{group.unit}}</text>
+          <view class="quantity-values">
+            <text
+              wx:for="{{group.quantities}}"
+              wx:key="quantityAtomic"
+              class="quantity-value"
+            >{{item.value}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-title">顶级库位</view>
+      <view wx:if="{{!workspace.topLocations.length}}" class="muted">暂无启用库位</view>
+      <view wx:else class="stack">
+        <qyt-entity-card
+          wx:for="{{workspace.topLocations}}"
+          wx:key="id"
+          title="{{item.title}}"
+          subtitle="{{item.subtitle}}"
+          metadata="{{item.metadata}}"
+          actions="{{item.actions}}"
+          archived="{{false}}"
+          data-location-id="{{item.id}}"
+          bind:tap="onLocationTap"
+          bind:action="onLocationAction"
+        />
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-title">最近追溯</view>
+      <view wx:if="{{!workspace.recentTracking.length}}" class="muted">暂无库存流水</view>
+      <view wx:else class="card">
+        <qyt-tracking-timeline items="{{workspace.recentTracking}}" />
+      </view>
+    </view>
   </block>
 </view>

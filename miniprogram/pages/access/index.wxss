@@ -1,0 +1,9 @@
+.access-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.access-page qyt-empty-state {
+  width: min(640rpx, 100%);
+}
