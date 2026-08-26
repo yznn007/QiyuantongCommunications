@@ -3,6 +3,8 @@ import type {
   AuditedRecord,
   Part,
   PartParameter,
+  StockLocation,
+  StockStatus,
   StockTracking,
   StockItem
 } from '../domain/core-types';
@@ -72,10 +74,18 @@ export function serializeStockTracking(stockTracking: StockTracking) {
     ...stockTracking,
     createdAt: stockTracking.createdAt.toISOString(),
     updatedAt: stockTracking.updatedAt.toISOString(),
-    occurredAt: stockTracking.occurredAt.toISOString(),
+    occurredAt: stockTracking.occurredAt.toISOString()
   };
 }
 
 export function serializePartParameter(partParameter: PartParameter) {
   return { ...partParameter, ...serializeDates(partParameter) };
+}
+
+export function serializeStockLocation(stockLocation: StockLocation) {
+  return { ...stockLocation, ...serializeDates(stockLocation) };
+}
+
+export function serializeStockStatus(stockStatus: StockStatus) {
+  return { ...stockStatus, ...serializeDates(stockStatus) };
 }

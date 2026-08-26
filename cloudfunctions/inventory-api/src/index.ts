@@ -366,6 +366,9 @@ const routes: CoreRoutes = {
   'stockLocations.list': protectedRoute('stockLocation', 'view', async (actor, payload) =>
     stockLocations.listLocations(actor, { includeArchived: includeArchived(payload) })
   ),
+  'stockLocations.get': protectedRoute('stockLocation', 'view', async (actor, payload) =>
+    query.getStockLocation(actor, requiredString(payloadRecord(payload).id, '库位 ID'))
+  ),
   'stockLocations.save': protectedRoute(
     'stockLocation',
     'add',

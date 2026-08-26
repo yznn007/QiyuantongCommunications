@@ -13,6 +13,10 @@ function isArchived(record: { archivedAt?: Date }): boolean {
 export class CoreAuthorization {
   constructor(private readonly repository: CoreInventoryRepository) {}
 
+  can(actor: Actor, role: Role, permission: CrudPermission): boolean {
+    return actor.permissions[role]?.includes(permission) ?? false;
+  }
+
   async actorFor(openid: string): Promise<Actor> {
     return this.actorForUserId(hashOpenid(openid));
   }

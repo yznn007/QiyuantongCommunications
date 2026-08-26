@@ -1,5 +1,5 @@
 import { CoreAuthorization } from '../auth/core-authorization';
-import type { Actor, StockItem } from '../domain/core-types';
+import type { Actor, CrudPermission, Role, StockItem } from '../domain/core-types';
 import { DomainError } from '../domain/errors';
 import { normalizeIdentityValue } from '../domain/identity';
 import type { CoreInventoryRepository } from '../repositories/core-inventory-repository';
@@ -8,7 +8,9 @@ import {
   serializePart,
   serializePartParameter,
   serializeQuantity,
+  serializeStockLocation,
   serializeStockItem,
+  serializeStockStatus,
   serializeStockTracking
 } from './core-serializers';
 
@@ -88,6 +90,14 @@ export class CoreQueryService {
     this.authorization = new CoreAuthorization(repository);
   }
 
+  private allowedActionsFor(actor: Actor, role: Role): CrudPermission[] {
+    const actions: CrudPermission[] = ['view'];
+    for (const permission of ['add', 'change', 'delete'] as const) {
+      if (this.authorization.can(actor, role, permission)) actions.push(permission);
+    }
+    return actions;
+  }
+
   async listParts(actor: Actor, input: ListPartsInput = {}) {
     await this.authorization.requireActor(actor, 'part', 'view');
     const categoryId = optionalText(input.categoryId);
@@ -138,7 +148,8 @@ export class CoreQueryService {
       ),
       parameters: partParameters
         .filter((parameter) => !isArchived(parameter))
-        .map(serializePartParameter)
+        .map(serializePartParameter),
+      allowedActions: this.allowedActionsFor(actor, 'part')
     };
   }
 
@@ -177,17 +188,92 @@ export class CoreQueryService {
     const stockItemId = requiredText(id, '库存实体 ID');
     const stockItem = await this.repository.get('stockItems', stockItemId);
     if (!stockItem) throw new DomainError('NOT_FOUND', '库存实体不存在');
-    const part = await this.repository.get('parts', stockItem.partId);
+    const [part, location, status] = await Promise.all([
+      this.repository.get('parts', stockItem.partId),
+      this.repository.get('stockLocations', stockItem.locationId),
+      this.repository.get('stockStatuses', stockItem.statusCode)
+    ]);
     if (!part) throw new DomainError('STATE_CONFLICT', '库存实体所属物料不存在');
-    return serializeStockItem(stockItem, part.quantityPrecision);
+    if (!location) throw new DomainError('STATE_CONFLICT', '库存实体所在库位不存在');
+    if (!status) throw new DomainError('STATE_CONFLICT', '库存实体状态不存在');
+    return {
+      stockItem: serializeStockItem(stockItem, part.quantityPrecision),
+      part: serializePart(part),
+      location: serializeStockLocation(location),
+      status: serializeStockStatus(status),
+      allowedActions: this.allowedActionsFor(actor, 'stockItem')
+    };
+  }
+
+  async getStockLocation(actor: Actor, id: string) {
+    await this.authorization.requireActor(actor, 'stockLocation', 'view');
+    const locationId = requiredText(id, '库位 ID');
+    const current = await this.repository.get('stockLocations', locationId);
+    if (!current) throw new DomainError('NOT_FOUND', '库位不存在');
+    const ancestors = [];
+    let cursorId = current.parentId;
+    const visited = new Set([current.id]);
+    while (cursorId !== undefined) {
+      if (visited.has(cursorId)) {
+        throw new DomainError('STATE_CONFLICT', '库位父级关系存在循环');
+      }
+      visited.add(cursorId);
+      const parent = await this.repository.get('stockLocations', cursorId);
+      if (!parent) throw new DomainError('STATE_CONFLICT', '库位父级不存在');
+      ancestors.unshift(serializeStockLocation(parent));
+      cursorId = parent.parentId;
+    }
+    const [children, stockItems] = await Promise.all([
+      this.repository.list('stockLocations', {
+        where: { parentId: locationId },
+        orderBy: [
+          ['name', 'asc'],
+          ['id', 'asc']
+        ]
+      }),
+      this.repository.list('stockItems', {
+        where: { locationId },
+        orderBy: [
+          ['updatedAt', 'desc'],
+          ['id', 'asc']
+        ]
+      })
+    ]);
+    const activeChildren = children.filter((location) => !isArchived(location));
+    const activeStockItems = stockItems.filter((stockItem) => !isArchived(stockItem));
+    const parts = await Promise.all(
+      [...new Set(activeStockItems.map((stockItem) => stockItem.partId))].map(
+        async (partId) => [partId, await this.repository.get('parts', partId)] as const
+      )
+    );
+    const partsById = new Map(parts);
+    return {
+      location: serializeStockLocation(current),
+      ancestors,
+      childLocations: activeChildren.map(serializeStockLocation),
+      stockItems: activeStockItems.map((stockItem) => {
+        const part = partsById.get(stockItem.partId);
+        if (!part) throw new DomainError('STATE_CONFLICT', '库存实体所属物料不存在');
+        return serializeStockItem(stockItem, part.quantityPrecision);
+      }),
+      allowedActions: this.allowedActionsFor(actor, 'stockLocation')
+    };
   }
 
   async getDashboard(actor: Actor) {
     await this.authorization.requireActor(actor, 'part', 'view');
     await this.authorization.requireActor(actor, 'stockItem', 'view');
-    const [parts, stockItems] = await Promise.all([
+    const [parts, stockItems, locations, tracking] = await Promise.all([
       this.repository.list('parts', { orderBy: [['id', 'asc']] }),
-      this.repository.list('stockItems', { orderBy: [['id', 'asc']] })
+      this.repository.list('stockItems', { orderBy: [['id', 'asc']] }),
+      this.repository.list('stockLocations', { orderBy: [['id', 'asc']] }),
+      this.repository.list('stockTracking', {
+        orderBy: [
+          ['occurredAt', 'desc'],
+          ['id', 'desc']
+        ],
+        limit: 10
+      })
     ]);
     const activeParts = parts.filter((part) => !isArchived(part));
     const activeStockItems = stockItems.filter((stockItem) => !isArchived(stockItem));
@@ -225,7 +311,12 @@ export class CoreQueryService {
         .map((quantity) => ({
           unit: quantity.unit,
           ...serializeQuantity(quantity.quantityAtomic, quantity.precision)
-        }))
+        })),
+      topLocations: locations
+        .filter((location) => !isArchived(location) && !location.parentId)
+        .slice(0, 8)
+        .map(serializeStockLocation),
+      recentTracking: tracking.slice(0, 10).map(serializeStockTracking)
     };
   }
 

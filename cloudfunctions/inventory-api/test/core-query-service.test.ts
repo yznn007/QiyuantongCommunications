@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { StockTracking } from '../src/domain/core-types';
+import type { StockTracking, User, UserGroup, UserGroupMembership } from '../src/domain/core-types';
+import { CoreAuthorization } from '../src/auth/core-authorization';
 import { CoreQueryService } from '../src/services/core-query-service';
-import {
-  createCoreInternalCode,
-  serializeStockTracking
-} from '../src/services/core-serializers';
+import { createCoreInternalCode, serializeStockTracking } from '../src/services/core-serializers';
 import {
   createOwnerFixture,
   NOW,
@@ -40,30 +38,129 @@ describe('CoreQueryService', () => {
   it('按库存实体降序返回追溯并拒绝歧义范围', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     await repository.runTransaction(async (transaction) => {
-      await transaction.set('stockTracking', 'track-2', trackingFixture(
+      await transaction.set(
+        'stockTracking',
         'track-2',
-        new Date('2026-08-25T00:00:01.000Z')
-      ));
-      await transaction.set('stockTracking', 'track-1', trackingFixture(
-        'track-1',
-        NOW
-      ));
+        trackingFixture('track-2', new Date('2026-08-25T00:00:01.000Z'))
+      );
+      await transaction.set('stockTracking', 'track-1', trackingFixture('track-1', NOW));
     });
     const query = new CoreQueryService(repository);
 
     const result = await query.listStockTracking(ownerActor, { stockItemId: 'stock-1' });
     expect(result.items.map((item) => item.id)).toEqual(['track-2', 'track-1']);
-    expect(result.items[0]).toEqual(serializeStockTracking(trackingFixture(
-      'track-2',
-      new Date('2026-08-25T00:00:01.000Z')
-    )));
+    expect(result.items[0]).toEqual(
+      serializeStockTracking(trackingFixture('track-2', new Date('2026-08-25T00:00:01.000Z')))
+    );
     expect(() => query.listStockTracking(ownerActor, {})).rejects.toMatchObject({
       code: 'VALIDATION_FAILED'
     });
-    expect(() => query.listStockTracking(ownerActor, {
-      stockItemId: 'stock-1',
-      partId: 'part-1'
-    })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(() =>
+      query.listStockTracking(ownerActor, {
+        stockItemId: 'stock-1',
+        partId: 'part-1'
+      })
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('返回库位关系、最近追溯和权限动作', async () => {
+    const { repository, ownerActor } = await createOwnerFixture();
+    await repository.runTransaction(async (transaction) => {
+      await transaction.set(
+        'parts',
+        'part-1',
+        partFixture('part-1', {
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockLocations',
+        'parent',
+        locationFixture('parent', {
+          name: '父库位',
+          activeChildCount: 1,
+          activeStockItemCount: 1
+        })
+      );
+      await transaction.set(
+        'stockLocations',
+        'child',
+        locationFixture('child', {
+          name: '子库位',
+          parentId: 'parent'
+        })
+      );
+      await transaction.set('stockStatuses', 'available', stockStatusFixture('available'));
+      await transaction.set(
+        'stockItems',
+        'stock-1',
+        stockItemFixture('stock-1', {
+          locationId: 'child',
+          quantityAtomic: 200
+        })
+      );
+      await transaction.set('stockTracking', 'track-1', trackingFixture('track-1', NOW));
+
+      const readerUser: User = {
+        id: 'user-reader',
+        displayName: '只读用户',
+        active: true,
+        version: 1,
+        createdAt: NOW,
+        createdByUserId: 'user-owner',
+        updatedAt: NOW,
+        updatedByUserId: 'user-owner'
+      };
+      const readerGroup: UserGroup = {
+        id: 'reader-group',
+        name: '只读用户组',
+        rolePermissions: {
+          part: ['view'],
+          partCategory: ['view'],
+          stockItem: ['view'],
+          stockLocation: ['view'],
+          stockStatus: ['view']
+        },
+        version: 1,
+        createdAt: NOW,
+        createdByUserId: 'user-owner',
+        updatedAt: NOW,
+        updatedByUserId: 'user-owner'
+      };
+      const membership: UserGroupMembership = {
+        id: 'user-reader:reader-group',
+        userId: 'user-reader',
+        groupId: 'reader-group',
+        enabled: true,
+        version: 1,
+        createdAt: NOW,
+        createdByUserId: 'user-owner',
+        updatedAt: NOW,
+        updatedByUserId: 'user-owner'
+      };
+      await transaction.set('users', readerUser.id, readerUser);
+      await transaction.set('userGroups', readerGroup.id, readerGroup);
+      await transaction.set('userGroupMemberships', membership.id, membership);
+    });
+    const query = new CoreQueryService(repository);
+    const authorization = new CoreAuthorization(repository);
+    const readerActor = await authorization.actorForUserId('user-reader');
+
+    const location = await query.getStockLocation(ownerActor, 'child');
+    expect(location.location.name).toBe('子库位');
+    expect(location.ancestors.map((item) => item.id)).toEqual(['parent']);
+    expect(location.childLocations).toEqual([]);
+    expect(location.stockItems[0]?.quantity.value).toBe('2.00');
+    expect(location.allowedActions).toContain('view');
+
+    const dashboard = await query.getDashboard(ownerActor);
+    expect(dashboard.topLocations.map((item) => item.id)).toEqual(['parent']);
+    expect(dashboard.recentTracking.map((item) => item.id)).toEqual(['track-1']);
+
+    const ownerPart = await query.getPart(ownerActor, 'part-1');
+    expect(ownerPart.allowedActions).toEqual(['view', 'add', 'change', 'delete']);
+    const readerLocation = await query.getStockLocation(readerActor, 'child');
+    expect(readerLocation.allowedActions).toEqual(['view']);
   });
 
   it('扫码优先返回 StockItem，再返回 Part', async () => {
