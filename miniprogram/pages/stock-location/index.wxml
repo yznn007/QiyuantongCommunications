@@ -1,0 +1,65 @@
+<view class="page location-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在加载库位</view>
+  <qyt-empty-state
+    wx:elif="{{errorState}}"
+    state="error"
+    title="{{errorState.title}}"
+    description="{{errorState.description}}"
+    retryText="{{errorState.retryText}}"
+    bind:retry="onRetry"
+  />
+
+  <block wx:elif="{{view}}">
+    <qyt-hierarchy-path path="{{view.ancestorPath}}" bind:select="onSelectAncestor" />
+
+    <view class="card location-header {{view.header.archived ? 'archived' : ''}}">
+      <view class="title-row">
+        <text class="location-title">{{view.header.title}}</text>
+        <text wx:if="{{view.header.archived}}" class="archived-badge">已归档</text>
+      </view>
+      <text class="muted">{{view.header.subtitle}}</text>
+      <text wx:if="{{view.header.description}}" class="description">{{view.header.description}}</text>
+      <button
+        wx:if="{{view.canReceive}}"
+        class="receive-button"
+        bindtap="onReceive"
+      >收货到此库位</button>
+    </view>
+
+    <view class="section">
+      <view class="section-title">子库位</view>
+      <view wx:if="{{!view.childLocations.length}}" class="muted">没有子库位</view>
+      <view wx:else class="stack">
+        <qyt-entity-card
+          wx:for="{{view.childLocations}}"
+          wx:key="id"
+          title="{{item.title}}"
+          subtitle="{{item.subtitle}}"
+          metadata="{{item.metadata}}"
+          actions="{{item.actions}}"
+          archived="{{item.archived}}"
+          data-child-id="{{item.id}}"
+          bind:tap="onChildTap"
+        />
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-title">直接库存</view>
+      <view wx:if="{{!view.stockItems.length}}" class="muted">此库位没有直接库存</view>
+      <view wx:else class="stack">
+        <qyt-entity-card
+          wx:for="{{view.stockItems}}"
+          wx:key="id"
+          title="{{item.title}}"
+          subtitle="{{item.subtitle}}"
+          metadata="{{item.metadata}}"
+          actions="{{item.actions}}"
+          archived="{{item.archived}}"
+          data-stock-item-id="{{item.id}}"
+          bind:tap="onStockTap"
+        />
+      </view>
+    </view>
+  </block>
+</view>
