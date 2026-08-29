@@ -46,7 +46,7 @@
 
 - [ ] **Step 2: 运行失败**
 
-Run: npm --prefix cloudfunctions/inventory-api run test -- test/core-query-service.test.ts  
+Run: npm --prefix cloudfunctions/inventory-api run test -- test/core-query-service.test.ts
 Expected: FAIL，提示 listStockTracking 不存在。
 
 - [ ] **Step 3: 实现分页查询**
@@ -55,7 +55,7 @@ Expected: FAIL，提示 listStockTracking 不存在。
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm --prefix cloudfunctions/inventory-api run test -- test/core-query-service.test.ts && npm --prefix cloudfunctions/inventory-api run typecheck  
+Run: npm --prefix cloudfunctions/inventory-api run test -- test/core-query-service.test.ts && npm --prefix cloudfunctions/inventory-api run typecheck
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -78,7 +78,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npm --prefix cloudfunctions/inventory-api run test -- test/core-query-service.test.ts  
+Run: npm --prefix cloudfunctions/inventory-api run test -- test/core-query-service.test.ts
 Expected: FAIL，提示 getStockLocation 不存在或缺少 topLocations/recentTracking/allowedActions。
 
 - [ ] **Step 3: 实现读模型**
@@ -87,7 +87,7 @@ Expected: FAIL，提示 getStockLocation 不存在或缺少 topLocations/recentT
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm --prefix cloudfunctions/inventory-api run test -- test/core-query-service.test.ts && npm run verify:cloud  
+Run: npm --prefix cloudfunctions/inventory-api run test -- test/core-query-service.test.ts && npm run verify:cloud
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -115,7 +115,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/core-inventory-api.test.ts  
+Run: npx vitest run tests/core-inventory-api.test.ts
 Expected: FAIL，模块不存在。
 
 - [ ] **Step 3: 定义并实现契约**
@@ -126,7 +126,7 @@ cloud-api.ts 改为核心错误联合：NETWORK_ERROR、AUTH_FORBIDDEN、AUTH_PE
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/core-inventory-api.test.ts  
+Run: npm run typecheck && npx vitest run tests/core-inventory-api.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -149,7 +149,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/session-state.test.ts tests/navigation.test.ts  
+Run: npx vitest run tests/session-state.test.ts tests/navigation.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 实现**
@@ -170,7 +170,7 @@ session.ts 只保存 status:'loading'|'ready'|'pendingInvite'|'error'、bootstra
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/session-state.test.ts tests/navigation.test.ts tests/tdesign-registration.test.ts  
+Run: npm run typecheck && npx vitest run tests/session-state.test.ts tests/navigation.test.ts tests/tdesign-registration.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -196,7 +196,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/shared-components.test.ts tests/tdesign-registration.test.ts  
+Run: npx vitest run tests/shared-components.test.ts tests/tdesign-registration.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 实现**
@@ -205,7 +205,7 @@ Expected: FAIL。
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/shared-components.test.ts tests/tdesign-registration.test.ts  
+Run: npm run typecheck && npx vitest run tests/shared-components.test.ts tests/tdesign-registration.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -228,7 +228,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/stock-workspace-state.test.ts  
+Run: npx vitest run tests/stock-workspace-state.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 实现**
@@ -237,7 +237,7 @@ access 只有等待邀请、重新检查和无原始 OpenID 提示。stock.onSho
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/stock-workspace-state.test.ts tests/navigation.test.ts tests/tdesign-registration.test.ts  
+Run: npm run typecheck && npx vitest run tests/stock-workspace-state.test.ts tests/navigation.test.ts tests/tdesign-registration.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -259,7 +259,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/stock-location-view-model.test.ts  
+Run: npx vitest run tests/stock-location-view-model.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 实现**
@@ -268,7 +268,7 @@ Expected: FAIL。
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/stock-location-view-model.test.ts tests/tdesign-registration.test.ts  
+Run: npm run typecheck && npx vitest run tests/stock-location-view-model.test.ts tests/tdesign-registration.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -292,7 +292,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/parts-workspace-state.test.ts  
+Run: npx vitest run tests/parts-workspace-state.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 实现**
@@ -301,7 +301,7 @@ Expected: FAIL。
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/parts-workspace-state.test.ts tests/tdesign-registration.test.ts  
+Run: npm run typecheck && npx vitest run tests/parts-workspace-state.test.ts tests/tdesign-registration.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -323,7 +323,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/part-detail-view-model.test.ts  
+Run: npx vitest run tests/part-detail-view-model.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 实现**
@@ -332,7 +332,7 @@ Expected: FAIL。
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/part-detail-view-model.test.ts tests/tdesign-registration.test.ts  
+Run: npm run typecheck && npx vitest run tests/part-detail-view-model.test.ts tests/tdesign-registration.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -362,7 +362,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/stock-command-view-model.test.ts tests/stock-item-view-model.test.ts  
+Run: npx vitest run tests/stock-command-view-model.test.ts tests/stock-item-view-model.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 实现**
@@ -371,7 +371,7 @@ StockItem 页调用 stockItems.get，history 视图按需调用 stockTracking.li
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/stock-command-view-model.test.ts tests/stock-item-view-model.test.ts tests/tdesign-registration.test.ts  
+Run: npm run typecheck && npx vitest run tests/stock-command-view-model.test.ts tests/stock-item-view-model.test.ts tests/tdesign-registration.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -396,7 +396,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/operations-pages-state.test.ts  
+Run: npx vitest run tests/operations-pages-state.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 实现**
@@ -405,7 +405,7 @@ Expected: FAIL。
 
 - [ ] **Step 4: 运行通过**
 
-Run: npm run typecheck && npx vitest run tests/operations-pages-state.test.ts tests/tdesign-registration.test.ts  
+Run: npm run typecheck && npx vitest run tests/operations-pages-state.test.ts tests/tdesign-registration.test.ts
 Expected: PASS。
 
 - [ ] **Step 5: 提交**
@@ -429,7 +429,7 @@ Expected: PASS。
 
 - [ ] **Step 2: 运行失败**
 
-Run: npx vitest run tests/cutover.test.ts  
+Run: npx vitest run tests/cutover.test.ts
 Expected: FAIL。
 
 - [ ] **Step 3: 删除并修正引用**
@@ -438,7 +438,7 @@ Expected: FAIL。
 
 - [ ] **Step 4: 运行通过**
 
-Run: npx vitest run tests/cutover.test.ts && npm run verify  
+Run: npx vitest run tests/cutover.test.ts && npm run verify
 Expected: PASS。若 verify 失败，修复后必须重跑完整 verify。
 
 - [ ] **Step 5: 提交**
@@ -458,7 +458,7 @@ Expected: PASS。若 verify 失败，修复后必须重跑完整 verify。
 
 - [ ] **Step 2: 运行格式化与全量校验**
 
-Run: npm run format && npm run verify  
+Run: npm run format && npm run verify
 Expected: PASS。
 
 - [ ] **Step 3: 记录未验证边界**
