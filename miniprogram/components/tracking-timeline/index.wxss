@@ -1,21 +1,22 @@
 .tracking-timeline {
-  padding: 8rpx 0;
+  overflow: hidden;
+  background: var(--qyt-surface);
 }
 
 .tracking-item {
   position: relative;
   min-height: 88rpx;
-  padding-left: 34rpx;
+  padding: 24rpx 28rpx 24rpx 54rpx;
 }
 
 .tracking-item + .tracking-item {
-  margin-top: 18rpx;
+  border-top: 1rpx solid var(--qyt-border);
 }
 
 .tracking-marker {
   position: absolute;
-  top: 12rpx;
-  left: 0;
+  top: 34rpx;
+  left: 26rpx;
   width: 12rpx;
   height: 12rpx;
   border-radius: 50%;
@@ -28,17 +29,42 @@
   gap: 20rpx;
 }
 
+.tracking-title-group {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
 .tracking-kind {
   overflow: hidden;
-  color: var(--qyt-muted);
+  color: var(--qyt-text);
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 22rpx;
+  font-size: var(--qyt-body-size);
+  font-weight: 650;
+}
+
+.tracking-subtitle,
+.tracking-detail {
+  display: block;
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+  line-height: 1.5;
 }
 
 .tracking-delta {
   color: var(--qyt-text);
   font-weight: 650;
+}
+
+.tracking-delta.positive {
+  color: #2e9d47;
+}
+
+.tracking-delta.negative {
+  color: var(--qyt-danger);
 }
 
 .tracking-time {

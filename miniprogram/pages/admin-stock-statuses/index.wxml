@@ -1,0 +1,58 @@
+<view class="page admin-list-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在读取库存状态</view>
+  <qyt-empty-state
+    wx:elif="{{errorMessage}}"
+    state="error"
+    title="库存状态加载失败"
+    description="{{errorMessage}}"
+    retryText="重新加载"
+    bind:retry="onRetry"
+  />
+
+  <block wx:else>
+    <view class="admin-top-actions">
+      <t-button wx:if="{{view.canCreate}}" theme="primary" size="large" block icon="add" bindtap="openCreate">新建库存状态</t-button>
+    </view>
+
+    <view wx:if="{{form}}" class="admin-form-panel">
+      <view class="admin-form-title">{{editingCode ? '编辑库存状态' : '新建库存状态'}}</view>
+      <t-input label="状态代码" value="{{form.code}}" disabled="{{editingCode}}" placeholder="例如 IN_STOCK" data-field="code" bind:change="setField" />
+      <t-input label="状态名称" value="{{form.name}}" placeholder="例如 在库" data-field="name" bind:change="setField" />
+      <t-input label="状态颜色" value="{{form.color}}" placeholder="例如 #03a9f4" data-field="color" bind:change="setField" />
+      <t-cell-group class="admin-toggle-group">
+        <t-cell title="可用状态" description="允许分配给库存实体" left-icon="check-circle">
+          <t-switch slot="note" value="{{form.isAvailable}}" data-field="isAvailable" bind:change="setBoolean" />
+        </t-cell>
+        <t-cell title="设为默认" description="新库存实体默认使用" left-icon="flag">
+          <t-switch slot="note" value="{{form.isDefault}}" data-field="isDefault" bind:change="setBoolean" />
+        </t-cell>
+      </t-cell-group>
+      <view class="admin-form-actions">
+        <t-button variant="outline" block bindtap="closeForm">取消</t-button>
+        <t-button theme="primary" block loading="{{saving}}" disabled="{{saving}}" bindtap="onSubmit">保存</t-button>
+      </view>
+    </view>
+
+    <view wx:if="{{view.items.length}}" class="admin-section">
+      <t-cell-group class="admin-cell-group" theme="card" title="库存状态">
+        <t-cell wx:for="{{view.items}}" wx:key="id" title="{{item.title}}" note="{{item.subtitle}}">
+          <view slot="left-icon" class="status-dot" style="background: {{item.color}}" />
+          <view slot="description" class="admin-cell-description">
+            <view class="admin-cell-meta">
+              <view wx:for="{{item.metadata}}" wx:key="label" class="admin-cell-meta-line">
+                <text>{{item.label}}</text>
+                <text class="admin-cell-meta-value">{{item.value}}</text>
+              </view>
+            </view>
+            <t-tag wx:if="{{item.archived}}" theme="danger" variant="light" size="small">已归档</t-tag>
+            <view wx:if="{{item.canEdit || item.canArchive}}" class="admin-cell-actions">
+              <t-button wx:if="{{item.canEdit}}" variant="outline" size="small" block data-status-id="{{item.id}}" bindtap="openEdit">编辑</t-button>
+              <t-button wx:if="{{item.canArchive}}" theme="danger" variant="outline" size="small" block data-status-id="{{item.id}}" bindtap="onArchive">归档</t-button>
+            </view>
+          </view>
+        </t-cell>
+      </t-cell-group>
+    </view>
+    <view wx:else class="admin-empty-state">暂无库存状态</view>
+  </block>
+</view>

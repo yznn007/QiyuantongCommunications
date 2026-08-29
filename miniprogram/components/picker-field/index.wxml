@@ -1,0 +1,22 @@
+<t-cell
+  title="{{title}}"
+  note="{{note}}"
+  description="{{description}}"
+  left-icon="{{icon}}"
+  arrow="{{!disabled}}"
+  hover="{{!disabled}}"
+  required="{{required}}"
+  bind:click="openPicker"
+/>
+
+<t-picker
+  title="{{pickerTitle || title}}"
+  visible="{{visible}}"
+  value="{{pickerValue}}"
+  keys="{{pickerKeys}}"
+  bind:confirm="onConfirm"
+  bind:cancel="onCancel"
+  bind:visible-change="onVisibleChange"
+>
+  <t-picker-item options="{{options}}" />
+</t-picker>

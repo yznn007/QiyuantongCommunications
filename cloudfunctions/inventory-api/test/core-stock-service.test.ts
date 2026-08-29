@@ -724,8 +724,8 @@ describe('CoreStockService 库存命令', () => {
         id: 'line-1',
         stocktakeId: 'stocktake-1',
         stockItemId: 'stock-1',
-        expectedVersion: 1,
-        expectedAtomic: 200,
+        expectedVersion: 2,
+        expectedAtomic: 300,
         version: 1,
         createdAt: NOW,
         createdByUserId: ownerActor.userId,
@@ -766,5 +766,70 @@ describe('CoreStockService 库存命令', () => {
         note: '实盘'
       })
     ]);
+  });
+
+  it('盘点拒绝用陈旧快照覆盖盘点后发生变更的库存', async () => {
+    const { repository, ownerActor } = await createOwnerFixture();
+    await repository.runTransaction(async (transaction) => {
+      await transaction.set('parts', 'cable', partFixture('cable', { quantityPrecision: 2 }));
+      await transaction.set(
+        'stockItems',
+        'stock-1',
+        stockItemFixture('stock-1', {
+          partId: 'cable',
+          locationId: 'warehouse-a',
+          statusCode: 'available',
+          quantityAtomic: 300,
+          version: 2
+        })
+      );
+      await transaction.set('stocktakes', 'stocktake-stale', {
+        id: 'stocktake-stale',
+        state: 'open',
+        openedByUserId: ownerActor.userId,
+        openedAt: NOW,
+        remainingLineCount: 1,
+        version: 1,
+        createdAt: NOW,
+        createdByUserId: ownerActor.userId,
+        updatedAt: NOW,
+        updatedByUserId: ownerActor.userId
+      });
+      await transaction.set('stocktakeLines', 'line-stale', {
+        id: 'line-stale',
+        stocktakeId: 'stocktake-stale',
+        stockItemId: 'stock-1',
+        expectedVersion: 1,
+        expectedAtomic: 200,
+        version: 1,
+        createdAt: NOW,
+        createdByUserId: ownerActor.userId,
+        updatedAt: NOW,
+        updatedByUserId: ownerActor.userId
+      });
+    });
+    const stock = new CoreStockService(repository);
+
+    await expect(
+      stock.count(ownerActor, {
+        requestId: 'count-stale',
+        stocktakeId: 'stocktake-stale',
+        stocktakeLineId: 'line-stale',
+        quantity: '2.50',
+        reason: '陈旧实盘'
+      })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+    await expect(repository.get('stockItems', 'stock-1')).resolves.toMatchObject({
+      quantityAtomic: 300,
+      version: 2
+    });
+    const staleLine = await repository.get('stocktakeLines', 'line-stale');
+    expect(staleLine).toMatchObject({ version: 1 });
+    expect(staleLine).not.toHaveProperty('countedAtomic');
+    expect(staleLine).not.toHaveProperty('commandId');
+    await expect(repository.get('stockCommands', 'count-stale')).resolves.toBeNull();
+    await expect(
+      repository.list('stockTracking', { where: { commandId: 'count-stale' } })
+    ).resolves.toEqual([]);
   });
 });

@@ -46,7 +46,7 @@ interface DensityTokens {
 export const APPEARANCE_STORAGE_KEY = 'qyt:appearance:v1';
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   version: 1,
-  brandColor: '#0756c7',
+  brandColor: '#03a9f4',
   colorMode: 'light',
   density: 'standard'
 };
@@ -139,6 +139,12 @@ function toHex(value: number): string {
   return Math.round(Math.max(0, Math.min(255, value)))
     .toString(16)
     .padStart(2, '0');
+}
+
+function readableForeground(color: string): '#000000' | '#ffffff' {
+  const [red, green, blue] = parseHex(color);
+  const yiq = red * 0.299 + green * 0.587 + blue * 0.114;
+  return yiq >= 128 ? '#000000' : '#ffffff';
 }
 
 export function mixHex(color: string, target: string, ratio: number): string {
@@ -356,8 +362,8 @@ export function syncAppearance(
   });
   if (typeof wx !== 'undefined' && typeof wx.setNavigationBarColor === 'function') {
     void wx.setNavigationBarColor({
-      frontColor: presentation.settings.colorMode === 'dark' ? '#ffffff' : '#000000',
-      backgroundColor: presentation.settings.colorMode === 'dark' ? '#1b2028' : '#ffffff',
+      frontColor: readableForeground(presentation.settings.brandColor),
+      backgroundColor: presentation.settings.brandColor,
       animation: { duration: 180, timingFunc: 'easeIn' }
     });
   }

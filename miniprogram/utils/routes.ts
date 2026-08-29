@@ -15,10 +15,29 @@ export const routes = {
   stockLocation(id: string): string {
     return page('/pages/stock-location/index', { id });
   },
+  stockLocationEditor(id?: string, query: { parentId?: string } = {}): string {
+    return page('/pages/stock-location/index', {
+      id,
+      mode: id ? 'edit' : 'new',
+      ...query
+    });
+  },
   part(id: string): string {
     return page('/pages/part/index', { id });
   },
+  partEditor(id?: string): string {
+    return page('/pages/part-editor/index', { id });
+  },
   partCategoryEditor(id?: string, query: { parentId?: string } = {}): string {
     return page('/pages/part-category-editor/index', { id, ...query });
+  },
+  stocktake(
+    query: {
+      id?: string;
+      scopeLocationId?: string;
+      stockItemId?: string;
+    } = {}
+  ): string {
+    return page('/pages/stocktake/index', query);
   }
 };

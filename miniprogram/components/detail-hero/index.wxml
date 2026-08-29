@@ -1,0 +1,29 @@
+<view
+  class="detail-hero {{archived ? 'is-archived' : ''}} {{tappable ? 'is-tappable' : ''}}"
+  bindtap="onTap"
+  aria-role="{{tappable ? 'button' : ''}}"
+>
+  <view class="detail-media">
+    <t-image
+      wx:if="{{image}}"
+      src="{{image}}"
+      width="104rpx"
+      height="104rpx"
+      shape="round"
+      mode="aspectFill"
+    />
+    <view wx:else class="detail-icon">
+      <t-icon name="{{icon}}" size="56rpx" />
+    </view>
+  </view>
+  <view class="detail-copy">
+    <text class="detail-title">{{title}}</text>
+    <text wx:if="{{subtitle}}" class="detail-subtitle">{{subtitle}}</text>
+    <text wx:if="{{description}}" class="detail-description">{{description}}</text>
+  </view>
+  <view wx:if="{{status || archived || tappable}}" class="detail-side">
+    <t-tag wx:if="{{status}}" theme="{{statusTheme}}" variant="light">{{status}}</t-tag>
+    <t-tag wx:if="{{archived}}" theme="danger" variant="light">已归档</t-tag>
+    <t-icon wx:if="{{tappable}}" class="detail-arrow" name="chevron-right" size="36rpx" />
+  </view>
+</view>

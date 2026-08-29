@@ -6,4 +6,10 @@
     retryText="{{checking ? '检查中' : accessState.retryText}}"
     bind:retry="refresh"
   />
+  <view wx:if="{{accessState.showRawIdentity}}" class="identity-card">
+    <text class="identity-label">当前 OpenID</text>
+    <text class="identity-value" selectable="true">{{accessState.openid}}</text>
+    <t-button class="identity-copy-button" theme="primary" variant="outline" block icon="file-copy" bindtap="copyOpenid">复制 OpenID</t-button>
+    <text class="identity-tip">将此值配置为 INITIAL_OWNER_OPENID 后重新检查</text>
+  </view>
 </view>

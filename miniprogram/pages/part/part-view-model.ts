@@ -3,11 +3,15 @@ import type { PartDetailDto, PartDto, StockItemDto, StockTrackingDto } from '../
 export type PartDetailTab = 'overview' | 'stockItems' | 'history' | 'parameters';
 
 type Metadata = { label: string; value: string };
+type DetailRow = Metadata & { id: string; icon: string; description?: string };
 type FilterOption = { label: string; value: string };
 type StockItemCard = {
   id: string;
   title: string;
   subtitle: string;
+  image: string;
+  icon: string;
+  value: string;
   metadata: Metadata[];
   actions: Array<{ id: string; label: string }>;
   archived: boolean;
@@ -20,6 +24,7 @@ export interface PartHistoryState {
   loaded: boolean;
   shouldLoad: boolean;
   hasMore: boolean;
+  nextCursor: string;
 }
 
 export interface PartDetailViewState {
@@ -28,32 +33,34 @@ export interface PartDetailViewState {
   title: string;
   subtitle: string;
   description: string;
+  image: string;
+  stockLabel: string;
   archived: boolean;
-  overview: { metadata: Metadata[]; flags: string[] };
+  overview: { metadata: DetailRow[]; flags: string[] };
   allStockItems: StockItemDto[];
   stockItems: StockItemCard[];
   visibleStockItems: StockItemCard[];
   locationFilters: FilterOption[];
   statusFilters: FilterOption[];
   filters: { locationId: string; statusCode: string };
+  stockItemsPage: { loading: boolean; error: string; nextCursor: string; hasMore: boolean };
   canReceive: boolean;
+  canEdit: boolean;
   history: PartHistoryState;
-  parameters: Array<{ id: string; label: string; value: string }>;
+  parameters: Array<{ id: string; label: string; description: string; value: string }>;
   allowedActions: string[];
 }
 
 const TABS: Array<{ value: PartDetailTab; label: string }> = [
-  { value: 'overview', label: '概览' },
+  { value: 'overview', label: '详情' },
   { value: 'stockItems', label: '库存项' },
-  { value: 'history', label: '历史' },
-  { value: 'parameters', label: '参数' }
+  { value: 'parameters', label: '参数' },
+  { value: 'history', label: '历史' }
 ];
 
 const FLAG_LABELS: Array<[keyof PartDto['flags'], string]> = [
   ['assembly', '装配体'],
   ['component', '零件'],
-  ['purchaseable', '可采购'],
-  ['salable', '可销售'],
   ['consumable', '消耗品'],
   ['testable', '可测试'],
   ['virtual', '虚拟件'],
@@ -68,7 +75,7 @@ function trackingLabel(mode: PartDto['trackingMode']): string {
 }
 
 function stockItemTitle(item: StockItemDto): string {
-  return item.serialNumber ?? item.batchCode ?? item.internalCode;
+  return item.serialNumber ?? item.batchCode ?? '未追踪库存';
 }
 
 function toStockItemCard(item: StockItemDto): StockItemCard {
@@ -79,34 +86,36 @@ function toStockItemCard(item: StockItemDto): StockItemCard {
   return {
     id: item.id,
     title: stockItemTitle(item),
-    subtitle: item.statusCode + ' · ' + item.locationId,
-    metadata,
+    subtitle:
+      (item.locationName ?? '库存库位') + ' · ' + (item.statusName ?? trackingLabelForItem(item)),
+    image: item.partImageFileId ?? '',
+    icon: 'layers',
+    value: item.quantity.value,
+    metadata: metadata.filter((entry) => entry.label !== '数量'),
     actions: [{ id: 'open', label: '查看' }],
     archived: item.archivedAt !== undefined
   };
 }
 
-function uniqueFilters(
-  items: StockItemDto[],
-  field: 'locationId' | 'statusCode',
-  allLabel: string
-): FilterOption[] {
-  const values = [...new Set(items.map((item) => item[field]))].sort((left, right) =>
-    left.localeCompare(right, 'zh-Hans-CN')
-  );
-  return [{ label: allLabel, value: '' }, ...values.map((value) => ({ label: value, value }))];
+function trackingLabelForItem(item: StockItemDto): string {
+  if (item.serialNumber) return '序列号追踪';
+  if (item.batchCode) return '批次追踪';
+  return '数量追踪';
 }
 
-function parameterValue(value: string | boolean): string {
+function parameterValue(value: string | boolean, unit?: string): string {
   if (typeof value === 'boolean') return value ? '是' : '否';
-  return value;
+  return value + (unit ? ' ' + unit : '');
 }
 
 export function receiveIntoPartRoute(partId: string): string {
   return '/pages/stock-command/index?kind=receive&partId=' + encodeURIComponent(partId);
 }
 
-export function createPartDetailViewState(detailData: PartDetailDto): PartDetailViewState {
+export function createPartDetailViewState(
+  detailData: PartDetailDto,
+  options: { canReceiveStock?: boolean } = {}
+): PartDetailViewState {
   const { part } = detailData;
   const archived = part.archivedAt !== undefined;
   const activeStockItems = detailData.stockItems.filter((item) => !item.archivedAt);
@@ -118,41 +127,126 @@ export function createPartDetailViewState(detailData: PartDetailDto): PartDetail
   return {
     tabs: TABS,
     activeTab: 'overview',
-    title: part.name,
-    subtitle: part.ipn + ' · ' + part.revision,
+    title: part.ipn || part.name,
+    subtitle: part.name + (part.revision ? ' · ' + part.revision : ''),
     description: part.description,
+    image: part.imageFileId ?? '',
+    stockLabel: detailData.stock.value + ' ' + part.unit,
     archived,
     overview: {
       metadata: [
-        { label: 'IPN', value: part.ipn },
-        { label: '追踪模式', value: trackingLabel(part.trackingMode) },
-        { label: '单位', value: part.unit },
-        { label: '精度', value: String(part.quantityPrecision) },
-        { label: '总库存', value: detailData.stock.value }
+        { id: 'ipn', icon: 'barcode', label: '内部料号', value: part.ipn },
+        {
+          id: 'stock',
+          icon: 'layers',
+          label: '可用库存',
+          value: detailData.stock.value + ' ' + part.unit
+        },
+        {
+          id: 'tracking',
+          icon: 'layers',
+          label: '追踪模式',
+          value: trackingLabel(part.trackingMode)
+        },
+        { id: 'unit', icon: 'measurement', label: '计量单位', value: part.unit },
+        {
+          id: 'precision',
+          icon: 'calculator',
+          label: '数量精度',
+          value: String(part.quantityPrecision)
+        }
       ],
       flags: FLAG_LABELS.filter(([flag]) => part.flags[flag]).map(([, label]) => label)
     },
     stockItems: activeCards,
     allStockItems: activeStockItems,
     visibleStockItems: activeCards,
-    locationFilters: uniqueFilters(activeStockItems, 'locationId', '全部库位'),
-    statusFilters: uniqueFilters(activeStockItems, 'statusCode', '全部状态'),
+    locationFilters: [{ label: '全部库位', value: '' }, ...detailData.stockItemLocationFilters],
+    statusFilters: [{ label: '全部状态', value: '' }, ...detailData.stockItemStatusFilters],
     filters: { locationId: '', statusCode: '' },
-    canReceive: !archived && detailData.allowedActions.includes('add'),
+    stockItemsPage: {
+      loading: false,
+      error: '',
+      nextCursor: detailData.stockItemsNextCursor ?? '',
+      hasMore: Boolean(detailData.stockItemsNextCursor)
+    },
+    canReceive: !archived && options.canReceiveStock === true,
+    canEdit: !archived && detailData.allowedActions.includes('change'),
     history: {
       items: [],
       loading: false,
       error: '',
       loaded: false,
       shouldLoad: false,
-      hasMore: false
+      hasMore: false,
+      nextCursor: ''
     },
     parameters: detailData.parameters.map((item) => ({
       id: item.id,
-      label: item.templateId,
-      value: parameterValue(item.value)
+      label: item.templateName ?? '未知参数',
+      description: item.templateDescription ?? '',
+      value: parameterValue(item.value, item.templateUnit)
     })),
     allowedActions: [...detailData.allowedActions]
+  };
+}
+
+export function beginPartStockItemsLoad(state: PartDetailViewState): PartDetailViewState {
+  return {
+    ...state,
+    stockItemsPage: { ...state.stockItemsPage, loading: true, error: '' }
+  };
+}
+
+export function failPartStockItemsLoad(
+  state: PartDetailViewState,
+  message: string
+): PartDetailViewState {
+  return {
+    ...state,
+    stockItemsPage: { ...state.stockItemsPage, loading: false, error: message }
+  };
+}
+
+export function applyPartStockItemsPage(
+  state: PartDetailViewState,
+  items: StockItemDto[],
+  nextCursor = ''
+): PartDetailViewState {
+  const existingIds = new Set(state.allStockItems.map((item) => item.id));
+  const allStockItems = [
+    ...state.allStockItems,
+    ...items.filter((item) => !item.archivedAt && !existingIds.has(item.id))
+  ];
+  const nextState: PartDetailViewState = {
+    ...state,
+    allStockItems,
+    stockItems: allStockItems
+      .slice()
+      .sort((left, right) => left.id.localeCompare(right.id))
+      .map(toStockItemCard),
+    stockItemsPage: {
+      loading: false,
+      error: '',
+      nextCursor,
+      hasMore: Boolean(nextCursor)
+    }
+  };
+  return filterPartStockItems(nextState, {});
+}
+
+export function resetPartStockItems(
+  state: PartDetailViewState,
+  patch: Partial<Pick<PartDetailViewState['filters'], 'locationId' | 'statusCode'>>
+): PartDetailViewState {
+  const filters = { ...state.filters, ...patch };
+  return {
+    ...state,
+    filters,
+    allStockItems: [],
+    stockItems: [],
+    visibleStockItems: [],
+    stockItemsPage: { loading: true, error: '', nextCursor: '', hasMore: false }
   };
 }
 
@@ -207,7 +301,7 @@ export function failPartHistoryLoad(
 export function applyPartHistoryPage(
   state: PartDetailViewState,
   items: StockTrackingDto[],
-  hasMore: boolean
+  nextCursor = ''
 ): PartDetailViewState {
   const existingIds = new Set(state.history.items.map((item) => item.id));
   return {
@@ -219,7 +313,8 @@ export function applyPartHistoryPage(
       error: '',
       loaded: true,
       shouldLoad: false,
-      hasMore
+      hasMore: Boolean(nextCursor),
+      nextCursor
     }
   };
 }

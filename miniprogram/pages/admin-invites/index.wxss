@@ -1,0 +1,16 @@
+@import "../../styles/admin-mobile.wxss";
+
+.group-label {
+  display: block;
+  margin-top: var(--qyt-space-md);
+  color: var(--qyt-text);
+  font-size: var(--qyt-body-size);
+  font-weight: 650;
+}
+
+.group-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--qyt-space-sm);
+  margin-top: var(--qyt-space-sm);
+}

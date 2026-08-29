@@ -47,13 +47,15 @@ describe('核心导航基座', () => {
     ]);
     expect(appConfig.tabBar?.list.map((item) => item.text)).toEqual(['库存', '物料', '我的']);
     expect(readFileSync(resolve(root, 'miniprogram/custom-tab-bar/index.wxml'), 'utf8')).toContain(
-      'onScanTap'
+      'bindchange="onChange"'
+    );
+    expect(readFileSync(resolve(root, 'miniprogram/custom-tab-bar/index.ts'), 'utf8')).toContain(
+      "label: '扫码'"
     );
   });
 
-  it('整体切换期间同时注册新旧页面', () => {
-    for (const page of NEW_PAGES) expect(appConfig.pages).toContain(page);
-    expect(appConfig.pages).toContain('pages/index/index');
+  it('只注册核心库存新页面树', () => {
+    expect(appConfig.pages).toEqual(NEW_PAGES);
   });
 
   it('生成实体详情路径', () => {

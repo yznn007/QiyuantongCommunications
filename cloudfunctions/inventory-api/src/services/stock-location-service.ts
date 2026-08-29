@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { CoreAuthorization } from '../auth/core-authorization';
 import type { Actor, StockLocation } from '../domain/core-types';
 import { DomainError } from '../domain/errors';
+import { stablePayloadHash } from '../domain/identity';
+import { createMutationCommand, existingMutationResult } from '../domain/mutation-command';
 import type {
   CoreInventoryRepository,
   CoreTransaction
 } from '../repositories/core-inventory-repository';
 
 export interface SaveStockLocationInput {
+  requestId?: string;
   id?: string;
   name: string;
   parentId?: string;
@@ -101,6 +104,7 @@ export class StockLocationService {
   }
 
   async saveLocation(actor: Actor, input: SaveStockLocationInput): Promise<StockLocation> {
+    const requestId = input.requestId?.trim() || randomUUID();
     const id = input.id ? normalizedRequired(input.id, '库位 ID') : randomUUID();
     const name = normalizedRequired(input.name, '库位名称');
     const parentId = input.parentId?.trim() || undefined;
@@ -111,8 +115,25 @@ export class StockLocationService {
       'stockLocation',
       isUpdateIntent ? 'change' : 'add'
     );
+    const payloadHash = stablePayloadHash({
+      action: 'stockLocations.save',
+      ...(input.id?.trim() ? { id: input.id.trim() } : {}),
+      name,
+      ...(parentId === undefined ? {} : { parentId }),
+      ...(input.description === undefined ? {} : { description: input.description.trim() }),
+      ...(input.isExternal === undefined ? {} : { isExternal: input.isExternal }),
+      ...(input.isStructural === undefined ? {} : { isStructural: input.isStructural }),
+      ...(input.expectedVersion === undefined ? {} : { expectedVersion: input.expectedVersion })
+    });
 
     return this.repository.runTransaction(async (transaction) => {
+      const replay = existingMutationResult<StockLocation>(
+        await transaction.get('mutationCommands', requestId),
+        'stockLocations.save',
+        payloadHash,
+        currentActor
+      );
+      if (replay) return replay;
       const current = await transaction.get('stockLocations', id);
       if (current) {
         if (!isUpdateIntent) {
@@ -147,6 +168,18 @@ export class StockLocationService {
           updatedByUserId: currentActor.userId
         };
         await transaction.set('stockLocations', id, updated);
+        await transaction.set(
+          'mutationCommands',
+          requestId,
+          createMutationCommand(
+            requestId,
+            'stockLocations.save',
+            payloadHash,
+            currentActor,
+            updated,
+            now
+          )
+        );
         return updated;
       }
       if (isUpdateIntent) {
@@ -185,6 +218,18 @@ export class StockLocationService {
           withActiveChildCount(parent, 1, currentActor.userId, now)
         );
       }
+      await transaction.set(
+        'mutationCommands',
+        requestId,
+        createMutationCommand(
+          requestId,
+          'stockLocations.save',
+          payloadHash,
+          currentActor,
+          location,
+          now
+        )
+      );
       return location;
     });
   }

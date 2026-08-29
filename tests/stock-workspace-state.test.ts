@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildAccessState } from '../miniprogram/pages/access/access-state';
 import { createStockWorkspaceState } from '../miniprogram/pages/stock/stock-state';
-import type { DashboardDto, QuantityDto, StockTrackingDto } from '../miniprogram/models/core-api';
+import type {
+  DashboardDto,
+  QuantityDto,
+  StockItemDto,
+  StockTrackingDto
+} from '../miniprogram/models/core-api';
 
 const base = {
   version: 1,
@@ -26,6 +31,8 @@ const dashboard: DashboardDto = {
     },
     { ...({ quantityAtomic: 7, precision: 0, value: '7' } satisfies QuantityDto), unit: 'g' }
   ],
+  stockItemLocationFilters: [{ value: 'location-1', label: '成品架' }],
+  stockItemStatusFilters: [{ value: 'available', label: '可用' }],
   topLocations: [
     {
       ...base,
@@ -57,15 +64,42 @@ const dashboard: DashboardDto = {
   ]
 };
 
+const stockItem: StockItemDto = {
+  ...base,
+  id: 'stock-1',
+  partId: 'part-1',
+  partName: 'USB 线',
+  partIpn: 'CABLE-USB',
+  partDescription: 'Type-C 数据线',
+  locationId: 'location-1',
+  locationName: '成品架',
+  locationPath: '主仓 / 成品架',
+  statusCode: 'available',
+  statusName: '可用',
+  quantityAtomic: 250,
+  batchCode: 'B-001',
+  note: '',
+  internalCode: 'internal-stock-1',
+  quantity: { quantityAtomic: 250, precision: 2, value: '2.50' }
+};
+
 describe('访问等待页', () => {
-  it('只展示邀请状态和重新检查，不暴露原始身份信息', () => {
-    const state = buildAccessState('pendingInvite');
+  it('待邀请状态展示当前 OpenID 并支持复制入口', () => {
+    const state = buildAccessState('pendingInvite', ' current-openid ');
 
     expect(state).toMatchObject({
       status: 'pendingInvite',
       title: '等待使用邀请',
       description: '请联系管理员接受邀请后重新进入',
       retryText: '重新检查',
+      showRawIdentity: true,
+      openid: 'current-openid'
+    });
+  });
+
+  it('没有 OpenID 时不显示身份区域', () => {
+    expect(buildAccessState('pendingInvite')).toMatchObject({
+      status: 'pendingInvite',
       showRawIdentity: false
     });
   });
@@ -98,7 +132,8 @@ describe('库存工作台视图模型', () => {
   it('渲染顶级库位卡和原始追溯数据', () => {
     const state = createStockWorkspaceState({
       dashboard,
-      roles: {}
+      roles: {},
+      stockItems: [stockItem]
     });
 
     expect(state.topLocations).toEqual([
@@ -106,6 +141,8 @@ describe('库存工作台视图模型', () => {
         id: 'location-1',
         title: '成品架',
         subtitle: '外部库位',
+        icon: 'location',
+        value: '9',
         metadata: [
           { label: '子库位', value: '3' },
           { label: '库存实体', value: '9' }
@@ -113,6 +150,14 @@ describe('库存工作台视图模型', () => {
         actions: [{ id: 'open', label: '查看' }]
       }
     ]);
+    expect(state.stockItems[0]).toMatchObject({
+      id: 'stock-1',
+      title: 'CABLE-USB',
+      subtitle: 'USB 线 · 主仓 / 成品架',
+      value: '2.50',
+      status: '可用',
+      metadata: [{ label: '追踪', value: '批次 B-001' }]
+    });
     expect(state.recentTracking).toEqual(dashboard.recentTracking);
   });
 

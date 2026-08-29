@@ -1,0 +1,45 @@
+<view class="page scan-page" style="{{appearanceStyle}}">
+  <qyt-detail-hero
+    title="扫码定位库存"
+    subtitle="库存项与物料"
+    description="扫描条码、二维码或 InvenTree 风格内部编码，识别后直接打开对应详情。"
+    icon="scan"
+  />
+
+  <t-cell-group theme="card" title="识别顺序">
+    <t-cell title="库存项" description="内部码、条码、序列号" left-icon="layers" />
+    <t-cell title="物料" description="内部码、条码、内部料号" left-icon="app" />
+  </t-cell-group>
+
+  <view wx:if="{{view.mode === 'camera' || view.mode === 'resolving'}}" class="scan-state">
+    <t-loading theme="circular" size="48rpx" />
+    <text>{{view.mode === 'camera' ? '正在打开相机' : '正在识别编码'}}</text>
+  </view>
+
+  <view wx:else class="manual-section">
+    <t-input
+      label="编码"
+      value="{{view.manualCode}}"
+      placeholder="输入条码、二维码或内部编码"
+      clearable
+      confirm-type="search"
+      status="{{view.errorMessage ? 'error' : 'default'}}"
+      tips="{{view.errorMessage}}"
+      bind:change="onManualInput"
+      bind:enter="onManualSubmit"
+    />
+    <view class="manual-actions">
+      <t-button variant="outline" size="large" block icon="scan" bindtap="onRetryCamera">
+        重新扫码
+      </t-button>
+      <t-button
+        theme="primary"
+        size="large"
+        block
+        loading="{{resolving}}"
+        disabled="{{resolving}}"
+        bindtap="onManualSubmit"
+      >识别编码</t-button>
+    </view>
+  </view>
+</view>

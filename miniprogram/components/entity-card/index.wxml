@@ -1,24 +1,35 @@
 <view class="entity-card {{archived ? 'archived' : ''}}" bindtap="onTap">
-  <view class="entity-main">
-    <view class="entity-title-row">
+  <t-cell hover="{{true}}" arrow="{{arrow}}" image="{{image}}">
+    <view wx:if="{{!image}}" slot="left-icon" class="entity-icon">
+      <t-icon name="{{icon}}" size="44rpx" />
+    </view>
+    <view slot="title" class="entity-title-row">
       <text class="entity-title">{{title}}</text>
-      <text wx:if="{{archived}}" class="archived-badge">已归档</text>
+      <t-tag wx:if="{{status}}" size="small" variant="light">{{status}}</t-tag>
+      <t-tag wx:if="{{archived}}" size="small" theme="danger" variant="light">已归档</t-tag>
     </view>
-    <text wx:if="{{subtitle}}" class="entity-subtitle">{{subtitle}}</text>
-  </view>
-  <view wx:if="{{metadata.length}}" class="entity-metadata">
-    <view wx:for="{{metadata}}" wx:key="label" class="metadata-item">
-      <text class="metadata-label">{{item.label}}</text>
-      <text class="metadata-value">{{item.value}}</text>
+    <view slot="description" class="entity-description">
+      <text wx:if="{{subtitle}}" class="entity-subtitle">{{subtitle}}</text>
+      <view wx:if="{{metadata.length}}" class="entity-metadata">
+        <text wx:for="{{metadata}}" wx:key="label" class="metadata-item">
+          {{item.label}} {{item.value}}
+        </text>
+      </view>
     </view>
-  </view>
-  <view wx:if="{{actions.length}}" class="entity-actions">
-    <button
+    <view wx:if="{{value}}" slot="note" class="entity-value {{valueTone}}">
+      {{value}}
+    </view>
+  </t-cell>
+  <view wx:if="{{actions.length > 1 || (showSingleAction && actions.length)}}" class="entity-actions">
+    <t-button
       wx:for="{{actions}}"
       wx:key="id"
       class="entity-action"
+      theme="primary"
+      variant="light"
+      size="small"
       data-action-id="{{item.id}}"
-      catchtap="onAction"
-    >{{item.label}}</button>
+      catch:tap="onAction"
+    >{{item.label}}</t-button>
   </view>
 </view>

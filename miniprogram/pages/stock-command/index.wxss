@@ -1,0 +1,65 @@
+.command-page {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 40rpx);
+}
+
+.operation-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  margin: 28rpx 4rpx 20rpx;
+}
+
+.operation-title {
+  font-size: var(--qyt-title-size);
+  font-weight: 700;
+}
+
+.operation-copy,
+.section-copy {
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+  line-height: 1.55;
+}
+
+.merge-section,
+.form-section {
+  overflow: hidden;
+  margin-top: 24rpx;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
+}
+
+.section-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 28rpx 32rpx 20rpx;
+}
+
+.section-title-inline {
+  font-size: var(--qyt-section-size);
+  font-weight: 650;
+}
+
+.form-field + .form-field {
+  border-top: 1rpx solid var(--qyt-border);
+}
+
+.error-block {
+  margin: 12rpx 8rpx 0;
+  color: var(--qyt-danger);
+  font-size: var(--qyt-small-size);
+}
+
+.submit-area {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  padding: 32rpx 0 calc(env(safe-area-inset-bottom) + 16rpx);
+  background: linear-gradient(180deg, rgb(243 246 250 / 0%), var(--qyt-bg) 28%);
+}
+
+.load-more {
+  margin-top: 24rpx;
+}

@@ -6,11 +6,18 @@ import {
 } from '../utils/appearance';
 
 const initialAppearance = currentAppearancePresentation();
+const SCAN_PATH = '/pages/scan/index';
+const MOBILE_TAB_ITEMS = [
+  TAB_ITEMS[0],
+  TAB_ITEMS[1],
+  { value: SCAN_PATH, label: '扫码', icon: 'scan' },
+  TAB_ITEMS[2]
+] as const;
 
 Component({
   data: {
-    value: '/pages/index/index' as TabPath,
-    items: TAB_ITEMS,
+    value: '/pages/stock/index' as TabPath,
+    items: MOBILE_TAB_ITEMS,
     switching: false,
     hidden: false,
     appearanceStyle: initialAppearance.style
@@ -24,17 +31,18 @@ Component({
     syncAppearance() {
       syncAppearanceState(this);
     },
-    onScanTap() {
-      void wx.navigateTo({ url: '/pages/scan/index' });
-    },
-    onChange(event: WechatMiniprogram.CustomEvent<{ value: TabPath }>) {
+    onChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
       const value = event.detail.value;
+      if (value === SCAN_PATH) {
+        void wx.navigateTo({ url: SCAN_PATH });
+        return;
+      }
       if (value === this.data.value || this.data.switching) return;
       const previousValue = this.data.value;
       this.setData({ switching: true });
       wx.switchTab({
-        url: value,
-        success: () => this.setData({ value, switching: false }),
+        url: value as TabPath,
+        success: () => this.setData({ value: value as TabPath, switching: false }),
         fail: () => this.setData({ value: previousValue, switching: false })
       });
     }

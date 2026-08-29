@@ -14,6 +14,10 @@ interface TextFieldEvent {
   };
 }
 
+interface PickerFieldChangeEvent {
+  detail: { value: string; label: string };
+}
+
 const initialAppearance = currentAppearancePresentation();
 
 Page({
@@ -26,8 +30,12 @@ Page({
     form: initializeCategoryForm(null, ''),
     categories: [] as PartCategoryDto[],
     parentOptions: [{ id: '', name: '无父分类' }],
-    parentIndex: 0,
-    archiveReason: ''
+    selectedParentName: '无父分类',
+    archiveReason: '',
+    saveRequestId: '',
+    reparentRequestId: '',
+    canSave: false,
+    canArchive: false
   },
 
   onLoad(options: Record<string, string | undefined>) {
@@ -44,6 +52,16 @@ Page({
 
   async load() {
     this.setData({ loading: true });
+    const bootstrapResult = await coreInventoryApi.bootstrap();
+    if (!bootstrapResult.ok) {
+      this.setData({ loading: false });
+      void wx.showToast({ title: bootstrapResult.error.message, icon: 'none' });
+      return;
+    }
+    if (bootstrapResult.data.state !== 'ready') {
+      void wx.redirectTo({ url: '/pages/access/index' });
+      return;
+    }
     const result = await coreInventoryApi.listCategories({ includeArchived: true });
     if (!result.ok) {
       this.setData({ loading: false });
@@ -60,16 +78,16 @@ Page({
       { id: '', name: '无父分类' },
       ...categories.filter((item) => item.id !== form.id)
     ];
-    const parentIndex = Math.max(
-      0,
-      parentOptions.findIndex((item) => item.id === form.parentId)
-    );
+    const selectedParent = parentOptions.find((item) => item.id === form.parentId);
     this.setData({
       loading: false,
       categories,
       form,
       parentOptions,
-      parentIndex
+      selectedParentName: selectedParent?.name ?? '无父分类',
+      canSave: (bootstrapResult.data.roles.partCategory ?? []).includes(current ? 'change' : 'add'),
+      canArchive:
+        Boolean(current) && (bootstrapResult.data.roles.partCategory ?? []).includes('delete')
     });
   },
 
@@ -81,12 +99,10 @@ Page({
     this.setData({ form: { ...this.data.form, description: event.detail.value } });
   },
 
-  onParentChange(event: WechatMiniprogram.PickerChange) {
-    const value = event.detail.value;
-    const index = Number(Array.isArray(value) ? value[0] : value);
-    const parent = this.data.parentOptions[index];
+  onParentChange(event: PickerFieldChangeEvent) {
+    const parent = this.data.parentOptions.find((item) => item.id === event.detail.value);
     this.setData({
-      parentIndex: index,
+      selectedParentName: parent?.name ?? '无父分类',
       form: { ...this.data.form, parentId: parent?.id ?? '' }
     });
   },
@@ -96,7 +112,7 @@ Page({
   },
 
   async onSubmit() {
-    if (this.data.saving || !this.data.form.name.trim()) {
+    if (this.data.saving || !this.data.canSave || !this.data.form.name.trim()) {
       void wx.showToast({ title: '请填写分类名称', icon: 'none' });
       return;
     }
@@ -122,6 +138,7 @@ Page({
 
     if (!editing) {
       const result = await coreInventoryApi.saveCategory({
+        ...(this.data.saveRequestId ? { requestId: this.data.saveRequestId } : {}),
         payload: {
           name: form.name.trim(),
           ...(form.description.trim() ? { description: form.description.trim() } : {}),
@@ -129,15 +146,18 @@ Page({
         }
       });
       if (!result.ok) {
+        this.setData({ saveRequestId: result.requestId });
         void wx.showToast({ title: result.error.message, icon: 'none' });
         return;
       }
+      this.setData({ saveRequestId: '' });
       await wx.navigateBack({});
       return;
     }
 
     if (!original) return;
     const saveResult = await coreInventoryApi.saveCategory({
+      ...(this.data.saveRequestId ? { requestId: this.data.saveRequestId } : {}),
       payload: {
         id: form.id,
         name: form.name.trim(),
@@ -147,12 +167,15 @@ Page({
       }
     });
     if (!saveResult.ok) {
+      this.setData({ saveRequestId: saveResult.requestId });
       void wx.showToast({ title: saveResult.error.message, icon: 'none' });
       return;
     }
+    this.setData({ saveRequestId: '' });
 
     if (parentChanged) {
       const reparentResult = await coreInventoryApi.reparentCategory({
+        ...(this.data.reparentRequestId ? { requestId: this.data.reparentRequestId } : {}),
         payload: {
           id: form.id,
           ...(form.parentId ? { parentId: form.parentId } : {}),
@@ -160,16 +183,18 @@ Page({
         }
       });
       if (!reparentResult.ok) {
+        this.setData({ reparentRequestId: reparentResult.requestId });
         void wx.showToast({ title: reparentResult.error.message, icon: 'none' });
         return;
       }
+      this.setData({ reparentRequestId: '' });
     }
     await wx.navigateBack({});
   },
 
   onArchiveTap() {
     const form = this.data.form;
-    if (!form.id) return;
+    if (!form.id || !this.data.canArchive) return;
     const confirmation = buildArchiveConfirmation(form.name);
     wx.showModal({
       title: confirmation.title,

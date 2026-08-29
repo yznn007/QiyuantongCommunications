@@ -9,42 +9,122 @@
     bind:retry="onRetry"
   />
 
-  <block wx:else>
-    <view class="search-card">
-      <input
-        class="search-input"
-        value="{{keyword}}"
-        placeholder="搜索名称、编号或条码"
-        confirm-type="search"
-        bindinput="onKeywordInput"
-      />
-      <button class="create-button" bindtap="onCreatePart">新建</button>
-    </view>
+  <t-tabs
+    wx:else
+    t-class="workspace-tabs"
+    value="{{activeTab}}"
+    theme="line"
+    space-evenly
+    bind:change="onTabChange"
+  >
+    <t-tab-panel value="categories" label="分类">
+      <view class="workspace-panel">
+        <qyt-detail-hero
+          title="物料分类"
+          subtitle="按分类逐级定位物料"
+          description="选择分类后进入对应物料列表"
+          icon="folder-open"
+          status="{{workspace.categoryCards.length}} 类"
+          statusTheme="primary"
+        />
+        <view wx:if="{{workspace.permissions.canCreateCategory}}" class="workspace-actions">
+          <t-button icon="add" theme="primary" variant="outline" block bindtap="onCreateCategory">新建分类</t-button>
+        </view>
+        <view class="section-header">
+          <text class="section-label">全部分类</text>
+          <text class="section-count">{{workspace.categoryCards.length}}</text>
+        </view>
+        <view wx:if="{{!workspace.categoryCards.length}}" class="empty-copy">暂无物料分类</view>
+        <view wx:else class="entity-list">
+          <qyt-entity-card
+            wx:for="{{workspace.categoryCards}}"
+            wx:key="id"
+            title="{{item.title}}"
+            subtitle="{{item.subtitle}}"
+            icon="{{item.icon}}"
+            value="{{item.value}}"
+            metadata="{{item.metadata}}"
+            actions="{{item.actions}}"
+            showSingleAction="{{true}}"
+            archived="{{item.archived}}"
+            data-category-id="{{item.id}}"
+            bind:tap="onCategoryTap"
+            bind:action="onCategoryAction"
+          />
+        </view>
+      </view>
+    </t-tab-panel>
 
-    <scroll-view scroll-x class="category-bar" enable-flex>
-      <button
-        wx:for="{{workspace.categoryOptions}}"
-        wx:key="id"
-        class="category-chip {{workspace.selectedCategoryId === item.id ? 'active' : ''}}"
-        data-id="{{item.id}}"
-        bindtap="onSelectCategory"
-      >{{item.label}}</button>
-    </scroll-view>
+    <t-tab-panel value="parts" label="物料">
+      <view class="workspace-panel parts-list-panel">
+        <view class="search-toolbar">
+          <t-search
+            t-class="search-input"
+            value="{{keyword}}"
+            placeholder="搜索名称、编号或条码"
+            shape="round"
+            clearable
+            bind:change="onKeywordInput"
+          />
+          <t-button
+            wx:if="{{workspace.permissions.canCreatePart}}"
+            t-class="create-button"
+            icon="add"
+            shape="round"
+            theme="primary"
+            bindtap="onCreatePart"
+          >新建</t-button>
+        </view>
 
-    <view wx:if="{{!workspace.partCards.length}}" class="muted empty-copy">没有匹配的物料</view>
-    <view wx:else class="stack">
-      <qyt-entity-card
-        wx:for="{{workspace.partCards}}"
-        wx:key="id"
-        title="{{item.title}}"
-        subtitle="{{item.subtitle}}"
-        metadata="{{item.metadata}}"
-        actions="{{item.actions}}"
-        archived="{{item.archived}}"
-        data-part-id="{{item.id}}"
-        bind:tap="onPartTap"
-        bind:action="onPartAction"
-      />
-    </view>
-  </block>
+        <t-dropdown-menu t-class="category-filter">
+          <t-dropdown-item
+            label="分类"
+            value="{{workspace.selectedCategoryId}}"
+            options="{{workspace.categoryOptions}}"
+            bind:change="onSelectCategory"
+          />
+        </t-dropdown-menu>
+
+        <view
+          wx:if="{{workspace.permissions.canCreateCategory && workspace.selectedCategoryId !== 'all'}}"
+          class="subcategory-action"
+        >
+          <t-button icon="add" variant="outline" block bindtap="onCreateSubcategory">
+            在当前分类下新建子分类
+          </t-button>
+        </view>
+
+        <view class="section-header">
+          <view>
+            <text class="section-label">{{workspace.selectedCategoryLabel}}</text>
+            <text class="section-description">当前筛选下的物料</text>
+          </view>
+          <text class="section-count">{{workspace.partCards.length}}</text>
+        </view>
+        <view wx:if="{{!workspace.partCards.length}}" class="empty-copy">没有匹配的物料</view>
+        <view wx:else class="entity-list">
+          <qyt-entity-card
+            wx:for="{{workspace.partCards}}"
+            wx:key="id"
+            title="{{item.title}}"
+            subtitle="{{item.subtitle}}"
+            image="{{item.image}}"
+            icon="{{item.icon}}"
+            value="{{item.value}}"
+            metadata="{{item.metadata}}"
+            actions="{{item.actions}}"
+            archived="{{item.archived}}"
+              data-part-id="{{item.id}}"
+              bind:tap="onPartTap"
+              bind:action="onPartAction"
+            />
+          </view>
+          <view wx:if="{{nextPartCursor}}" class="load-more">
+            <t-button variant="outline" block loading="{{loadingMoreParts}}" bindtap="onLoadMoreParts">
+              加载更多物料
+            </t-button>
+          </view>
+        </view>
+    </t-tab-panel>
+  </t-tabs>
 </view>

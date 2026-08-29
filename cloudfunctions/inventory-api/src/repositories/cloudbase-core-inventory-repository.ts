@@ -13,11 +13,21 @@ type DocumentLike = {
 };
 
 type QueryLike = {
-  where(condition: Record<string, unknown>): QueryLike;
+  where(condition: unknown): QueryLike;
   orderBy(field: string, direction: 'asc' | 'desc'): QueryLike;
   limit(count: number): QueryLike;
   skip(count: number): QueryLike;
   get(): Promise<{ data: unknown[] }>;
+};
+
+type DatabaseCommandLike = {
+  eq(value: unknown): unknown;
+  gt(value: unknown): unknown;
+  lt(value: unknown): unknown;
+  in(values: readonly unknown[]): unknown;
+  exists(value: boolean): unknown;
+  and(...conditions: unknown[]): unknown;
+  or(...conditions: unknown[]): unknown;
 };
 
 type RootCollectionLike = QueryLike & {
@@ -29,12 +39,16 @@ type TransactionCollectionLike = {
 };
 
 type CloudbaseDatabase = {
+  command: DatabaseCommandLike;
+  RegExp(options: { regexp: string; options?: string }): unknown;
   collection(name: string): RootCollectionLike;
   runTransaction<T>(
     handler: (transaction: { collection(name: string): TransactionCollectionLike }) => Promise<T>,
     retry?: number
   ): Promise<T>;
 };
+
+type TransactionOperation = <T>(operation: () => Promise<T>) => Promise<T>;
 
 const PAGE_SIZE = 100;
 const TRANSACTION_ATTEMPTS = 3;
@@ -130,6 +144,67 @@ function physicalName(collection: CoreCollection): string {
   return CLOUD_COLLECTION_NAMES[collection];
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function seekCondition(
+  command: DatabaseCommandLike,
+  orderBy: readonly [string, 'asc' | 'desc'][],
+  after: readonly unknown[]
+): unknown {
+  if (orderBy.length === 0 || orderBy.length !== after.length) {
+    throw new DomainError('VALIDATION_FAILED', '分页起点必须与排序字段一一对应');
+  }
+  const branches = orderBy.map(([field, direction], index) => {
+    const prefix = orderBy.slice(0, index).map(([prefixField], prefixIndex) => ({
+      [prefixField]: command.eq(after[prefixIndex])
+    }));
+    const comparison = {
+      [field]: direction === 'asc' ? command.gt(after[index]) : command.lt(after[index])
+    };
+    return prefix.length > 0 ? command.and(...prefix, comparison) : comparison;
+  });
+  return branches.length === 1 ? branches[0] : command.or(...branches);
+}
+
+function buildQueryCondition(database: CloudbaseDatabase, query: CoreListQuery): unknown {
+  const conditions: unknown[] = [];
+  if (query.where && Object.keys(query.where).length > 0) conditions.push(query.where);
+  for (const [field, values] of Object.entries(query.whereIn ?? {})) {
+    conditions.push({ [field]: database.command.in(values) });
+  }
+  for (const field of query.whereMissing ?? []) {
+    conditions.push({ [field]: database.command.exists(false) });
+  }
+  if (query.search?.keyword.trim()) {
+    const pattern = database.RegExp({
+      regexp: escapeRegExp(query.search.keyword.trim()),
+      options: 'i'
+    });
+    const searchConditions = query.search.fields.map((field) => ({ [field]: pattern }));
+    if (searchConditions.length > 0) conditions.push(database.command.or(...searchConditions));
+  }
+  if (query.after) {
+    conditions.push(seekCondition(database.command, query.orderBy ?? [], query.after));
+  }
+  if (conditions.length === 0) return null;
+  return conditions.length === 1 ? conditions[0] : database.command.and(...conditions);
+}
+
+function serializeTransactionOperations(): TransactionOperation {
+  // CloudBase 事务不支持同时发起多个读写请求；串行化可避免 Promise.all 触发 TransactionBusy。
+  let tail = Promise.resolve();
+  return <T>(operation: () => Promise<T>): Promise<T> => {
+    const result = tail.then(operation);
+    tail = result.then(
+      () => undefined,
+      () => undefined
+    );
+    return result;
+  };
+}
+
 export class CloudbaseCoreInventoryRepository implements CoreInventoryRepository {
   constructor(private readonly database: CloudbaseDatabase) {}
 
@@ -142,7 +217,8 @@ export class CloudbaseCoreInventoryRepository implements CoreInventoryRepository
     query: CoreListQuery
   ): Promise<CoreCollectionMap[C][]> {
     let cloudQuery: QueryLike = this.database.collection(physicalName(collection));
-    if (query.where) cloudQuery = cloudQuery.where(query.where);
+    const condition = buildQueryCondition(this.database, query);
+    if (condition) cloudQuery = cloudQuery.where(condition);
     for (const [field, direction] of query.orderBy ?? []) {
       cloudQuery = cloudQuery.orderBy(field, direction);
     }
@@ -153,22 +229,25 @@ export class CloudbaseCoreInventoryRepository implements CoreInventoryRepository
     for (let attempt = 1; attempt <= TRANSACTION_ATTEMPTS; attempt += 1) {
       try {
         return await this.database.runTransaction(async (database) => {
+          const serialize = serializeTransactionOperations();
           try {
             return await handler({
-              get: async (collection, id) => {
-                try {
-                  return await getDocument(database, physicalName(collection), id);
-                } catch (error) {
-                  throw new DatabaseFailure(toError(error, '读取数据库失败'));
-                }
-              },
-              set: async (collection, id, value) => {
-                try {
-                  await setDocument(database, physicalName(collection), id, value);
-                } catch (error) {
-                  throw new DatabaseFailure(toError(error, '写入数据库失败'));
-                }
-              }
+              get: (collection, id) =>
+                serialize(async () => {
+                  try {
+                    return await getDocument(database, physicalName(collection), id);
+                  } catch (error) {
+                    throw new DatabaseFailure(toError(error, '读取数据库失败'));
+                  }
+                }),
+              set: (collection, id, value) =>
+                serialize(async () => {
+                  try {
+                    await setDocument(database, physicalName(collection), id, value);
+                  } catch (error) {
+                    throw new DatabaseFailure(toError(error, '写入数据库失败'));
+                  }
+                })
             });
           } catch (error) {
             if (error instanceof DatabaseFailure) throw error;

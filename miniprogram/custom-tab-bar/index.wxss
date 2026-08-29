@@ -1,44 +1,16 @@
-.floating-tab-shell {
+.mobile-tab-shell {
   --td-tab-bar-bg-color: var(--qyt-surface);
-  --td-tab-bar-active-bg: var(--qyt-brand-soft);
+  --td-tab-bar-active-bg: transparent;
   --td-tab-bar-active-color: var(--qyt-brand);
   --td-tab-bar-color: var(--qyt-muted);
   --td-tab-bar-height: 104rpx;
-  --td-tab-bar-round-shadow: 0 18rpx 48rpx rgb(26 48 82 / 18%);
   position: fixed;
   z-index: 10;
-  right: 24rpx;
-  bottom: calc(env(safe-area-inset-bottom) + 16rpx);
-  left: 24rpx;
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.floating-tab-bar {
-  margin: 0 !important;
-}
-
-.central-scan-button {
-  position: absolute;
-  z-index: 1;
-  top: -34rpx;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 108rpx;
-  height: 108rpx;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--qyt-brand);
-  box-shadow: 0 16rpx 36rpx rgb(7 86 199 / 28%);
-  transform: translateX(-50%);
-  line-height: 1;
-}
-
-.central-scan-button::after {
-  border: none;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1rpx solid var(--qyt-border);
+  background: var(--qyt-surface);
+  box-shadow: 0 -8rpx 28rpx rgb(22 35 58 / 8%);
 }

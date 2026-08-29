@@ -18,6 +18,11 @@ export interface ApiError {
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
+export interface PageDto<T> {
+  items: T[];
+  nextCursor?: string;
+}
+
 export type CrudPermission = 'view' | 'add' | 'change' | 'delete';
 export type AllowedActions = CrudPermission[];
 export type TrackingMode = 'none' | 'batch' | 'serial';
@@ -67,6 +72,7 @@ export interface PartDto extends BaseDto {
   activeStockItemCount: number;
   activeVariantCount: number;
   internalCode: string;
+  stock?: QuantityDto;
   flags: Record<
     | 'active'
     | 'locked'
@@ -85,6 +91,9 @@ export interface PartDto extends BaseDto {
 export interface PartParameterDto extends BaseDto {
   partId: string;
   templateId: string;
+  templateName?: string;
+  templateDescription?: string;
+  templateUnit?: string;
   value: string | boolean;
 }
 
@@ -127,8 +136,17 @@ export interface StockStatusDto extends BaseDto {
 
 export interface StockItemDto extends BaseDto {
   partId: string;
+  partName?: string;
+  partIpn?: string;
+  partDescription?: string;
+  partImageFileId?: string;
   locationId: string;
+  locationName?: string;
+  locationPath?: string;
   statusCode: string;
+  statusName?: string;
+  statusColor?: string;
+  statusAvailable?: boolean;
   quantityAtomic: number;
   batchCode?: string;
   serialNumber?: string;
@@ -146,6 +164,9 @@ export interface PartDetailDto {
   part: PartDto;
   stock: QuantityDto;
   stockItems: StockItemDto[];
+  stockItemsNextCursor?: string;
+  stockItemLocationFilters: Array<{ value: string; label: string }>;
+  stockItemStatusFilters: Array<{ value: string; label: string }>;
   parameters: PartParameterDto[];
   allowedActions: AllowedActions;
 }
@@ -155,6 +176,7 @@ export interface StockLocationDetailDto {
   ancestors: StockLocationDto[];
   childLocations: StockLocationDto[];
   stockItems: StockItemDto[];
+  stockItemsNextCursor?: string;
   allowedActions: AllowedActions;
 }
 
@@ -173,6 +195,19 @@ export interface StockTrackingDto {
   note: string;
   actorUserId: string;
   occurredAt: string;
+  kindLabel?: string;
+  partName?: string;
+  partIpn?: string;
+  unit?: string;
+  trackingCode?: string;
+  delta?: QuantityDto;
+  before?: QuantityDto;
+  after?: QuantityDto;
+  fromLocationName?: string;
+  fromLocationPath?: string;
+  toLocationName?: string;
+  toLocationPath?: string;
+  actorName?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -191,6 +226,9 @@ export interface DashboardDto {
   stockedPartCount: number;
   quantities: Array<QuantityDto & { unit: string }>;
   topLocations: StockLocationDto[];
+  topLocationsNextCursor?: string;
+  stockItemLocationFilters: Array<{ value: string; label: string }>;
+  stockItemStatusFilters: Array<{ value: string; label: string }>;
   recentTracking: StockTrackingDto[];
 }
 
@@ -200,7 +238,7 @@ export interface ScanResultDto {
 }
 
 export type BootstrapDto =
-  | { state: 'pendingInvite' }
+  | { state: 'pendingInvite'; openid: string }
   | {
       state: 'ready';
       userId: string;

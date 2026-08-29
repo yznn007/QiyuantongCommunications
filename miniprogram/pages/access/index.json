@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "访问确认",
   "usingComponents": {
-    "qyt-empty-state": "../../components/empty-state/index"
+    "qyt-empty-state": "../../components/empty-state/index",
+    "t-button": "tdesign-miniprogram/button/button"
   }
 }

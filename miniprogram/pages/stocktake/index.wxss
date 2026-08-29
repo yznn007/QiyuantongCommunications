@@ -1,0 +1,48 @@
+.stocktake-page {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 40rpx);
+}
+
+.line-list {
+  overflow: hidden;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
+}
+
+.line-stack + .line-stack {
+  border-top: 1rpx solid var(--qyt-border);
+}
+
+.line-form {
+  margin: 0 24rpx 24rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: 18rpx;
+  background: var(--qyt-surface-muted);
+}
+
+.line-submit {
+  padding: 16rpx 24rpx 24rpx;
+}
+
+.line-command-copy {
+  display: block;
+  padding: 20rpx 24rpx 0;
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+  line-height: 1.55;
+}
+
+.inline-error {
+  margin: 12rpx 8rpx 0;
+  color: var(--qyt-danger);
+  font-size: var(--qyt-small-size);
+}
+
+.action-hint {
+  display: block;
+  margin-top: var(--qyt-space-sm);
+  color: var(--qyt-muted);
+  font-size: var(--qyt-small-size);
+  text-align: center;
+}

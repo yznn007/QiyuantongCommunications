@@ -1,7 +1,7 @@
 # InvenTree 风格小程序前端整体重构设计
 
 **日期：** 2026-08-26
-**状态：** 已确认页面方向，待审阅本文档后编写实施计划
+**状态：** 核心代码与本地自动化通过；视觉重构继续进行，待微信开发者工具、测试云环境与真机验收
 **工作分支：** `codex/inventree-cloudbase-core`
 **范围：** 以已完成的 InvenTree 风格 CloudBase 核心库存后端为目标，整体替换 `miniprogram/` 的运行时页面、客户端 DTO、导航和交互。
 **切换方式：** 新前端与新后端一起切换；不兼容旧页面、旧 API 或旧数据模型。
@@ -16,7 +16,9 @@ PartCategory → Part → StockItem → StockTracking
               StockLocation ← 库存命令
 ```
 
-用户能在手机上先定位库位或物料，再进入实际 `StockItem`，并在同一实体详情中完成收货、增加、领用、调拨、调整、合并、盘点和追溯。小程序保留微信原生操作效率与 TDesign 组件，不复制 InvenTree 的桌面侧边栏、表格布局、React/Mantine 代码或样式。
+用户能在手机上先定位库位或物料，再进入实际 `StockItem`，并在同一实体详情中完成收货、增加、领用、调拨、调整、合并、盘点和追溯。小程序保留微信原生操作效率与 TDesign 组件，不复制 InvenTree 的桌面侧边栏、表格布局或 React/Mantine 实现代码。
+
+界面与交互直接参考独立仓库 `inventree/inventree-app` 的移动端实现，而不是从桌面端自行推导一套移动样式。页面骨架按其 `AppBar + TabBar + 摘要 Card/ListTile + 通栏 ListTile + BottomAppBar/SpeedDial` 映射到微信小程序：顶部实体标题与编辑入口、实体摘要块、详情级分段 Tab、整行信息项、右侧关键数量或状态、底部扫码入口、上下文库存动作菜单，以及针对窄屏组织的表单。TDesign Miniprogram 负责实现这些模式；不得把“使用 TDesign”误解成套用通用演示卡片或重新发明另一套信息架构。
 
 第一期只交付可用的核心库存模块。采购、销售、BOM、生产、公司与价格等功能保持后端角色和领域扩展边界，但没有入口、空白页或模拟数据。
 
@@ -41,7 +43,7 @@ PartCategory → Part → StockItem → StockTracking
 | 库存 | `pages/stock/index` | 默认入口；展示库存概览、顶级库位和最近库存动作。 |
 | 物料 | `pages/parts/index` | 按 `PartCategory` 浏览、搜索和维护 `Part`。 |
 | 扫码 | `pages/scan/index` | 中间主操作，不是 Tab 页面；扫描后解析为 `StockItem` 或 `Part` 并直接跳转。 |
-| 我的 | `pages/profile/index` | 当前用户、权限、设置和按权限显示的管理中心入口。 |
+| 我的 | `pages/profile/index` | 当前账号状态和按授权范围显示的管理工具入口；不展示权限明细。 |
 
 采购、销售、BOM、生产不出现在 TabBar、个人页或设置页。它们以后以 InvenTree 的并列模块方式接入，而不是插入现有库存页的临时开关。
 
@@ -74,7 +76,7 @@ pages/
 
 #### 库存工作区
 
-`pages/stock/index` 不将不同单位的数量加成一个错误的总数。它显示后端 `dashboard.summary.quantities` 的“单位 + 格式化数量”组，以及 Part 数、库存实体数和有库存 Part 数。
+`pages/stock/index` 直接对应移动端的顶级库存位置页：顶部固定“库位 / 库存项”Tab；库位视图仅用一张摘要卡概括 Part 数、库存实体数和有库存 Part 数，之后以通栏行展示分单位库存总量、顶级库位和最近追溯；库存项视图展示全部实际库存实体。不同单位的数量不得合并成一个错误总数。
 
 顶级库位是主要内容；每张库位卡显示名称、是否外部/结构库位、直接子库位数量和活动库存实体数量。点击进入 `stock-location`。页面提供扫码、创建库位和发起盘点快捷动作，按钮是否出现由当前权限决定。
 
@@ -82,7 +84,7 @@ pages/
 
 #### 物料工作区
 
-`pages/parts/index` 顶部为关键字搜索和当前分类路径；分类以可点击层级列表而非旧的固定二级侧边栏呈现。`Part` 卡片显示 IPN、名称、单位、追踪模式、聚合库存和归档状态，不显示前端计算出的库存。
+`pages/parts/index` 直接对应移动端的顶级物料分类页：顶部固定“分类 / 物料”Tab；分类视图以路径、子分类数和物料数的通栏行逐级定位，点击后切换到该分类的物料列表；物料视图提供关键字与分类筛选。`Part` 行显示 IPN、名称、单位、追踪模式、聚合库存和归档状态，不显示前端计算出的库存。
 
 `pages/part/index` 固定为四个视图：
 
@@ -117,7 +119,7 @@ pages/
 
 `pages/scan/index` 先调用微信扫码能力，再调用 `scan.resolve`。结果为 `stockItem` 时跳转库存实体详情，结果为 `part` 时跳转物料详情；未找到、冲突或无权限在当前页明确提示，不猜测扣减对象。
 
-应用启动先调用 `bootstrap`。无有效用户或邀请时只显示 `access` 页面及“等待管理员邀请 / 重新检查”操作；已授权用户才能进入 TabBar。前端不得显示或保存原始 OpenID。
+应用启动先调用 `bootstrap`。无有效用户或邀请时只显示 `access` 页面及“等待管理员邀请 / 重新检查”操作；已授权用户才能进入 TabBar。根据后续确认的 `2026-08-27-pending-invite-openid-design.md`，`access` 页面可在首次所有者配置或等待邀请时显示并复制当前 OpenID；这是唯一例外，业务页面和本地会话不得显示或保存原始 OpenID。
 
 管理页由领域权限逐项控制，首期包括用户组、邀请/成员、库存状态、参数模板与分类默认参数。前端可隐藏无权限入口，但云函数授权结果始终优先于任何本地显示逻辑。
 
@@ -169,7 +171,7 @@ miniprogram/
 | `parts.list` / `stockItems.list` | 可筛选的摘要 DTO，包含显示所需的关联名称和格式化数量 | 物料 / 库存列表 |
 | `dashboard.summary` | 不同单位分组的数量、实体计数、顶级库位摘要和最近追溯项 | 库存主页 |
 
-每个摘要和详情 DTO 都包含 `id`、`version`、`archivedAt?`、格式化数量、可跳转关联 ID 与 `allowedActions`。原始数据库集合名、原始日期对象、原子数量计算细节和 OpenID 均不得泄漏到页面层。
+每个摘要和详情 DTO 都包含 `id`、`version`、`archivedAt?`、格式化数量、可跳转关联 ID 与 `allowedActions`。原始数据库集合名、原始日期对象和原子数量计算细节不得泄漏到页面层；OpenID 仅允许按上一节定义的访问页例外展示。
 
 客户端把云函数错误映射为固定交互：
 
@@ -184,6 +186,11 @@ miniprogram/
 
 ## 6. 视觉与交互规则
 
+- InvenTree Mobile App 是直接的页面结构与交互参考。库位详情采用“详情 / 库存项”，Part 详情采用“详情 / 库存 / 参数 / 历史”，StockItem 采用“详情 / 操作 / 历史”；微信小程序可根据已实现功能调整 Tab 数量，但不能把这些实体关系压成无层级的卡片堆。
+- 页面只允许实体摘要使用单张 Card；摘要之后必须是无独立圆角、无独立阴影的通栏信息行。顶部 Tab 使用主色背景并与原生导航栏形成连续的移动端页头，实体上下文操作集中到右下角 FAB 和动作面板。
+- 实体详情顶部必须先显示图片或实体图标、主名称、说明和状态；下方信息采用整行列表，左侧图标，中间标签与补充说明，右侧显示数量、状态或进入箭头。Part、库位和 StockItem 关联必须可点击，不得向用户展示裸 `partId`、`locationId`、`statusCode` 或模板 ID。
+- 库位、Part 和库存项列表沿用移动端的高信息密度行：左侧缩略图或类型图标，中间名称与路径/说明，右侧数量或计数。列表项之间使用分隔线，不得每条都包成独立阴影卡片。
+- 全局扫码和当前实体动作放在底部易触达区域。StockItem 的增加、领用、调拨、调整、合并和盘点通过上下文动作面板集中展示；危险动作使用明确颜色、影响说明和二次确认。
 - 使用 TDesign 的导航、搜索、输入、选择器、弹层、标签、列表、空状态和加载态；同一控件不同时使用 TDesign 与 WeUI/Vant。
 - 视觉使用 Material 3 式的清晰层级：页面背景、中性卡片、单一主操作色、状态色、16–24 rpx 间距和可触达的 88 rpx 操作高度。不能将桌面多列表格压缩进手机屏幕。
 - 状态以颜色加文字表达，不能只用颜色；批次、序列号、归档、外部库位、结构库位和不可用库存状态均有明确标签。
@@ -208,6 +215,8 @@ miniprogram/
 
 ## 8. 参考
 
+- [InvenTree Mobile 源码](https://github.com/inventree/inventree-app)
+- [InvenTree Mobile App](https://docs.inventree.org/en/latest/app/)
 - [InvenTree 用户界面](https://docs.inventree.org/en/latest/concepts/ui/)
 - [InvenTree 库存视图](https://docs.inventree.org/en/stable/app/stock/)
 - [InvenTree 物料视图](https://docs.inventree.org/en/stable/part/views/)

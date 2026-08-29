@@ -1,0 +1,15 @@
+{
+  "navigationBarTitleText": "库存实体",
+  "usingComponents": {
+    "qyt-detail-hero": "../../components/detail-hero/index",
+    "qyt-empty-state": "../../components/empty-state/index",
+    "qyt-tracking-timeline": "../../components/tracking-timeline/index",
+    "t-action-sheet": "tdesign-miniprogram/action-sheet/action-sheet",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-cell": "tdesign-miniprogram/cell/cell",
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group",
+    "t-fab": "tdesign-miniprogram/fab/fab",
+    "t-tab-panel": "tdesign-miniprogram/tab-panel/tab-panel",
+    "t-tabs": "tdesign-miniprogram/tabs/tabs"
+  }
+}

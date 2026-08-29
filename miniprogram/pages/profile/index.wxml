@@ -1,41 +1,43 @@
-<view class="page profile-page" style="{{appearanceStyle}}; padding-top: {{topInsetPx}}px">
-  <view class="identity-card">
-    <t-avatar image="/assets/QiyuantongCommunications.png" size="128rpx" shape="round" />
-    <view class="identity-copy">
-      <view class="identity-name">{{appInfo.name}}</view>
-      <view class="identity-meta">
-        <t-tag theme="primary" variant="light" size="small">管理员</t-tag>
-        <text>{{access && access.authorized ? '已授权' : '等待授权'}}</text>
+<view class="page profile-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在读取用户信息</view>
+  <qyt-empty-state
+    wx:elif="{{errorMessage}}"
+    state="error"
+    title="用户状态加载失败"
+    description="{{errorMessage}}"
+    retryText="重新加载"
+    bind:retry="onRetry"
+  />
+
+  <block wx:elif="{{profile}}">
+    <view class="identity-panel">
+      <view class="identity-avatar">
+        <t-avatar image="/assets/QiyuantongCommunications.png" size="112rpx" shape="round" />
       </view>
+      <view class="identity-copy">
+        <view class="identity-name">{{profile.userLabel}}</view>
+        <view class="identity-account">{{profile.accountLabel}}</view>
+      </view>
+      <view class="identity-status">{{profile.statusLabel}}</view>
     </view>
-  </view>
 
-  <view class="profile-section-label">管理</view>
-  <t-cell-group class="profile-cell-group">
-    <t-cell
-      title="已停用内容"
-      description="恢复或永久删除分类与物品"
-      note="{{loading ? '读取中' : disabledTotal + ' 项'}}"
-      left-icon="filter-off"
-      arrow
-      hover
-      bind:click="openDisabledContent"
-    />
-  </t-cell-group>
-
-  <t-cell-group class="profile-cell-group profile-settings-group">
-    <t-cell
-      title="设置"
-      description="外观、云环境、管理员授权与关于"
-      left-icon="setting"
-      arrow
-      hover
-      bind:click="openSettings"
-    />
-  </t-cell-group>
-
-  <view wx:if="{{loadFailed}}" class="load-note" bind:tap="refresh">
-    部分状态读取失败，点击重试
-  </view>
+    <view wx:if="{{profile.entries.length}}" class="profile-section">
+      <view class="profile-section-title">管理工具</view>
+      <t-cell-group>
+        <t-cell
+          wx:for="{{profile.entries}}"
+          wx:key="id"
+          title="{{item.title}}"
+          description="{{item.description}}"
+          left-icon="{{item.icon}}"
+          arrow
+          hover
+          data-url="{{item.url}}"
+          bind:click="openEntry"
+        />
+      </t-cell-group>
+    </view>
+    <view wx:else class="profile-empty">当前没有更多可配置项</view>
+  </block>
   <view class="profile-tab-safe" />
 </view>

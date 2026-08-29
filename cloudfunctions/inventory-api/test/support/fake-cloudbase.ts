@@ -7,11 +7,29 @@ type DocumentLike = {
 
 type QueryLike = {
   doc(id: string): DocumentLike;
-  where(condition: Row): QueryLike;
+  where(condition: unknown): QueryLike;
   orderBy(field: string, direction: 'asc' | 'desc'): QueryLike;
   limit(count: number): QueryLike;
   skip(count: number): QueryLike;
   get(): Promise<{ data: unknown[] }>;
+};
+
+type QueryCommand = {
+  kind: 'query';
+  operation: 'eq' | 'gt' | 'lt' | 'in' | 'exists';
+  value: unknown;
+};
+
+type LogicCommand = {
+  kind: 'logic';
+  operation: 'and' | 'or';
+  expressions: unknown[];
+};
+
+type RegExpCommand = {
+  kind: 'regexp';
+  regexp: string;
+  options: string;
 };
 
 type TransactionCollectionLike = {
@@ -36,12 +54,91 @@ function conflict(): Error {
   });
 }
 
+function comparable(value: unknown): string | number {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' || typeof value === 'boolean') return String(value);
+  if (value === null || value === undefined) return '';
+  throw new Error('Fake CloudBase 排序字段必须是原始值或日期');
+}
+
+function compare(left: unknown, right: unknown): number {
+  const comparableLeft = comparable(left);
+  const comparableRight = comparable(right);
+  if (typeof comparableLeft === 'number' && typeof comparableRight === 'number') {
+    return comparableLeft - comparableRight;
+  }
+  return String(comparableLeft).localeCompare(String(comparableRight));
+}
+
+function isQueryCommand(value: unknown): value is QueryCommand {
+  if (!value || typeof value !== 'object') return false;
+  const command = value as Partial<QueryCommand>;
+  return (
+    command.kind === 'query' &&
+    (command.operation === 'eq' ||
+      command.operation === 'gt' ||
+      command.operation === 'lt' ||
+      command.operation === 'in' ||
+      command.operation === 'exists')
+  );
+}
+
+function isRegExpCommand(value: unknown): value is RegExpCommand {
+  if (!value || typeof value !== 'object') return false;
+  const command = value as Partial<RegExpCommand>;
+  return (
+    command.kind === 'regexp' &&
+    typeof command.regexp === 'string' &&
+    typeof command.options === 'string'
+  );
+}
+
+function textValue(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (value === null || value === undefined) return '';
+  return '';
+}
+
+function matchesField(actual: unknown, expected: unknown): boolean {
+  if (isQueryCommand(expected)) {
+    if (expected.operation === 'eq') return actual === expected.value;
+    if (expected.operation === 'gt') return compare(actual, expected.value) > 0;
+    if (expected.operation === 'lt') return compare(actual, expected.value) < 0;
+    if (expected.operation === 'in') {
+      return Array.isArray(expected.value) && expected.value.includes(actual);
+    }
+    return (actual !== undefined) === expected.value;
+  }
+  if (isRegExpCommand(expected)) {
+    return new globalThis.RegExp(expected.regexp, expected.options).test(textValue(actual));
+  }
+  return actual === expected;
+}
+
+function matchesCondition(row: Row, condition: unknown): boolean {
+  if (!condition || typeof condition !== 'object') return false;
+  const logic = condition as Partial<LogicCommand>;
+  if (logic.kind === 'logic') {
+    const matches = (logic.expressions ?? []).map((expression) =>
+      matchesCondition(row, expression)
+    );
+    return logic.operation === 'and' ? matches.every(Boolean) : matches.some(Boolean);
+  }
+  return Object.entries(condition as Row).every(([key, value]) => matchesField(row[key], value));
+}
+
+function queryCommand(operation: QueryCommand['operation'], value: unknown): QueryCommand {
+  return { kind: 'query', operation, value };
+}
+
 class FakeQuery implements QueryLike {
   constructor(
     private readonly rows_: Row[],
     private readonly offset = 0,
     private readonly pageSize = 100,
-    private readonly conditions: readonly Row[] = [],
+    private readonly conditions: readonly unknown[] = [],
     private readonly ordering: readonly { field: string; direction: 'asc' | 'desc' }[] = []
   ) {}
 
@@ -49,7 +146,7 @@ class FakeQuery implements QueryLike {
     return documentFor(this.rows_, id);
   }
 
-  where(condition: Row): QueryLike {
+  where(condition: unknown): QueryLike {
     return new FakeQuery(
       this.rows_,
       this.offset,
@@ -77,9 +174,7 @@ class FakeQuery implements QueryLike {
   get(): Promise<{ data: unknown[] }> {
     return Promise.resolve().then(() => {
       const matchingRows = this.rows_.filter((row) =>
-        this.conditions.every((condition) =>
-          Object.entries(condition).every(([key, value]) => row[key] === value)
-        )
+        this.conditions.every((condition) => matchesCondition(row, condition))
       );
       matchingRows.sort((left, right) => {
         for (const { field, direction } of this.ordering) {
@@ -120,6 +215,30 @@ export class AtomicFakeDatabase {
   failWithConflictOnSetForRuns = 0;
   readonly retryBudgets: Array<number | undefined> = [];
   private revision = 0;
+
+  readonly command = {
+    eq: (value: unknown) => queryCommand('eq', value),
+    gt: (value: unknown) => queryCommand('gt', value),
+    lt: (value: unknown) => queryCommand('lt', value),
+    in: (values: readonly unknown[]) => queryCommand('in', values),
+    exists: (value: boolean) => queryCommand('exists', value),
+    and: (...expressions: unknown[]): LogicCommand => ({
+      kind: 'logic',
+      operation: 'and',
+      expressions
+    }),
+    or: (...expressions: unknown[]): LogicCommand => ({
+      kind: 'logic',
+      operation: 'or',
+      expressions
+    })
+  };
+
+  readonly RegExp = (options: { regexp: string; options?: string }): RegExpCommand => ({
+    kind: 'regexp',
+    regexp: options.regexp,
+    options: options.options ?? ''
+  });
 
   constructor(private collections: Record<string, Row[]> = {}) {}
 

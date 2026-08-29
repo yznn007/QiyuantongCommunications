@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { CoreAuthorization } from '../auth/core-authorization';
-import type { Actor, StockItem, Stocktake, StocktakeLine } from '../domain/core-types';
+import type {
+  Actor,
+  Part,
+  StockItem,
+  StockLocation,
+  StockStatus,
+  Stocktake,
+  StocktakeLine
+} from '../domain/core-types';
 import { DomainError } from '../domain/errors';
 import { sha256 } from '../domain/identity';
 import type { CoreInventoryRepository } from '../repositories/core-inventory-repository';
@@ -9,6 +17,7 @@ import {
   type CountStockInput,
   type CountStockResult
 } from './core-stock-service';
+import { serializeQuantity } from './core-serializers';
 
 const SNAPSHOT_BATCH_SIZE = 40;
 
@@ -30,9 +39,28 @@ export interface CloseStocktakeInput {
   expectedVersion: number;
 }
 
+export interface StocktakeReadModel extends Stocktake {
+  scopeLocationName?: string;
+  scopeLocationPath?: string;
+}
+
+export interface StocktakeLineReadModel extends StocktakeLine {
+  partName?: string;
+  partIpn?: string;
+  partUnit?: string;
+  partImageFileId?: string;
+  trackingCode?: string;
+  locationName?: string;
+  locationPath?: string;
+  statusName?: string;
+  statusColor?: string;
+  expectedQuantity?: ReturnType<typeof serializeQuantity>;
+  countedQuantity?: ReturnType<typeof serializeQuantity>;
+}
+
 export interface StocktakeDetail {
-  stocktake: Stocktake;
-  lines: StocktakeLine[];
+  stocktake: StocktakeReadModel;
+  lines: StocktakeLineReadModel[];
 }
 
 interface StockSnapshot {
@@ -83,6 +111,21 @@ function batches<T>(values: readonly T[], size: number): T[][] {
     result.push(values.slice(start, start + size));
   }
   return result;
+}
+
+function locationPath(
+  location: StockLocation,
+  locationsById: ReadonlyMap<string, StockLocation>
+): string {
+  const names: string[] = [];
+  const visited = new Set<string>();
+  let current: StockLocation | undefined = location;
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id);
+    names.unshift(current.name);
+    current = current.parentId ? locationsById.get(current.parentId) : undefined;
+  }
+  return names.join(' / ');
 }
 
 export class StocktakeService {
@@ -219,11 +262,87 @@ export class StocktakeService {
     const id = requiredText(stocktakeId, '盘点会话 ID');
     const stocktake = await this.repository.get('stocktakes', id);
     if (!stocktake) throw new DomainError('NOT_FOUND', '盘点会话不存在');
-    const lines = await this.repository.list('stocktakeLines', {
-      where: { stocktakeId: id },
-      orderBy: [['id', 'asc']]
-    });
-    return { stocktake, lines };
+    const [lines, locations] = await Promise.all([
+      this.repository.list('stocktakeLines', {
+        where: { stocktakeId: id },
+        orderBy: [['id', 'asc']]
+      }),
+      this.repository.list('stockLocations', { orderBy: [['id', 'asc']] })
+    ]);
+    const stockItems = await Promise.all(
+      [...new Set(lines.map((line) => line.stockItemId))].map(
+        async (stockItemId) =>
+          [stockItemId, await this.repository.get('stockItems', stockItemId)] as const
+      )
+    );
+    const stockItemsById = new Map(stockItems);
+    const visibleStockItems = stockItems
+      .map(([, stockItem]) => stockItem)
+      .filter((stockItem): stockItem is StockItem => stockItem !== null);
+    const [parts, statuses] = await Promise.all([
+      Promise.all(
+        [...new Set(visibleStockItems.map((stockItem) => stockItem.partId))].map(
+          async (partId) => [partId, await this.repository.get('parts', partId)] as const
+        )
+      ),
+      Promise.all(
+        [...new Set(visibleStockItems.map((stockItem) => stockItem.statusCode))].map(
+          async (statusCode) =>
+            [statusCode, await this.repository.get('stockStatuses', statusCode)] as const
+        )
+      )
+    ]);
+    const partsById = new Map<string, Part | null>(parts);
+    const statusesByCode = new Map<string, StockStatus | null>(statuses);
+    const locationsById = new Map(locations.map((location) => [location.id, location]));
+    const scopeLocation = stocktake.scopeLocationId
+      ? locationsById.get(stocktake.scopeLocationId)
+      : undefined;
+
+    return {
+      stocktake: {
+        ...stocktake,
+        ...(scopeLocation
+          ? {
+              scopeLocationName: scopeLocation.name,
+              scopeLocationPath: locationPath(scopeLocation, locationsById)
+            }
+          : {})
+      },
+      lines: lines.map((line): StocktakeLineReadModel => {
+        const stockItem = stockItemsById.get(line.stockItemId) ?? null;
+        const part = stockItem ? (partsById.get(stockItem.partId) ?? null) : null;
+        const location = stockItem ? locationsById.get(stockItem.locationId) : undefined;
+        const status = stockItem ? (statusesByCode.get(stockItem.statusCode) ?? null) : null;
+        return {
+          ...line,
+          ...(part
+            ? {
+                partName: part.name,
+                partIpn: part.ipn,
+                partUnit: part.unit,
+                ...(part.imageFileId ? { partImageFileId: part.imageFileId } : {}),
+                expectedQuantity: serializeQuantity(line.expectedAtomic, part.quantityPrecision),
+                ...(line.countedAtomic === undefined
+                  ? {}
+                  : {
+                      countedQuantity: serializeQuantity(line.countedAtomic, part.quantityPrecision)
+                    })
+              }
+            : {}),
+          ...(stockItem?.serialNumber || stockItem?.batchCode
+            ? { trackingCode: stockItem.serialNumber ?? stockItem.batchCode }
+            : {}),
+          ...(location
+            ? {
+                locationName: location.name,
+                locationPath: locationPath(location, locationsById)
+              }
+            : {}),
+          ...(status ? { statusName: status.name, statusColor: status.color } : {})
+        };
+      })
+    };
   }
 
   private async completePreparation(currentActor: Actor, stocktakeId: string): Promise<Stocktake> {

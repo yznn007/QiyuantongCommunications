@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "邀请与成员",
+  "usingComponents": {
+    "qyt-empty-state": "../../components/empty-state/index",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-cell": "tdesign-miniprogram/cell/cell",
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group",
+    "t-input": "tdesign-miniprogram/input/input",
+    "t-switch": "tdesign-miniprogram/switch/switch"
+  }
+}

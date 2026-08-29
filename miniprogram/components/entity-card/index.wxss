@@ -1,13 +1,25 @@
 .entity-card {
-  padding: 28rpx;
-  border: 1rpx solid var(--qyt-border);
-  border-radius: 16rpx;
+  --td-cell-bg-color: var(--qyt-surface);
+  --td-cell-border-color: var(--qyt-border);
+  overflow: hidden;
+  border-bottom: 1rpx solid var(--qyt-border);
   background: var(--qyt-surface);
 }
 
 .archived {
   background: var(--qyt-surface-muted);
   opacity: 0.72;
+}
+
+.entity-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 10rpx;
+  background: var(--qyt-brand-soft);
+  color: var(--qyt-brand);
 }
 
 .entity-title-row {
@@ -17,22 +29,17 @@
 }
 
 .entity-title {
+  min-width: 0;
+  overflow: hidden;
   color: var(--qyt-text);
   font-size: 30rpx;
-  font-weight: 650;
-}
-
-.archived-badge {
-  padding: 4rpx 12rpx;
-  border-radius: 999rpx;
-  background: var(--qyt-danger-soft);
-  color: var(--qyt-danger);
-  font-size: 22rpx;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .entity-subtitle {
   display: block;
-  margin-top: 8rpx;
   color: var(--qyt-muted);
   font-size: 26rpx;
 }
@@ -40,35 +47,42 @@
 .entity-metadata {
   display: flex;
   flex-wrap: wrap;
-  gap: 14rpx 24rpx;
-  margin-top: 20rpx;
+  gap: 6rpx 18rpx;
+  margin-top: 6rpx;
 }
 
-.metadata-label {
-  display: block;
+.metadata-item {
   color: var(--qyt-muted);
-  font-size: 22rpx;
+  font-size: var(--qyt-small-size);
 }
 
-.metadata-value {
+.entity-value {
   color: var(--qyt-text);
-  font-size: 26rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.entity-value.success {
+  color: #2ba471;
+}
+
+.entity-value.warning {
+  color: var(--qyt-warning);
+}
+
+.entity-value.danger {
+  color: var(--qyt-danger);
 }
 
 .entity-actions {
   display: flex;
   gap: 14rpx;
-  margin-top: 22rpx;
+  padding: 0 32rpx 20rpx 112rpx;
 }
 
 .entity-action {
+  display: block;
   min-height: 64rpx;
   margin: 0;
-  padding: 0 26rpx;
-  border: 1rpx solid var(--qyt-border);
-  border-radius: 999rpx;
-  background: var(--qyt-brand-soft);
-  color: var(--qyt-brand);
-  line-height: 62rpx;
-  font-size: 24rpx;
 }

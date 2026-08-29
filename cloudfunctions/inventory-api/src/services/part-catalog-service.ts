@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { CoreAuthorization } from '../auth/core-authorization';
 import type { Actor, IdentityClaim, Part, PartCategory, TrackingMode } from '../domain/core-types';
 import { DomainError } from '../domain/errors';
-import { createIdentityClaimId, normalizeIdentityValue } from '../domain/identity';
+import {
+  createIdentityClaimId,
+  normalizeIdentityValue,
+  stablePayloadHash
+} from '../domain/identity';
+import { createMutationCommand, existingMutationResult } from '../domain/mutation-command';
 import type {
   CoreInventoryRepository,
   CoreTransaction
@@ -10,6 +15,7 @@ import type {
 import { ParameterService } from './parameter-service';
 
 export interface SaveCategoryInput {
+  requestId?: string;
   id?: string;
   name: string;
   description?: string;
@@ -19,6 +25,7 @@ export interface SaveCategoryInput {
 }
 
 export interface SavePartInput {
+  requestId?: string;
   id?: string;
   ipn: string;
   name: string;
@@ -100,13 +107,30 @@ export class PartCatalogService {
   }
 
   async saveCategory(actor: Actor, input: SaveCategoryInput): Promise<PartCategory> {
+    const requestId = input.requestId?.trim() || randomUUID();
     const id = input.id?.trim() || randomUUID();
     const name = requiredText(input.name, '分类名称');
     const parentId = optionalId(input.parentId, '父分类 ID');
     const isUpdateIntent = input.expectedVersion !== undefined;
     const currentActor = await this.requireCategory(actor, isUpdateIntent ? 'change' : 'add');
+    const payloadHash = stablePayloadHash({
+      action: 'partCategories.save',
+      ...(input.id?.trim() ? { id: input.id.trim() } : {}),
+      name,
+      ...(parentId === undefined ? {} : { parentId }),
+      ...(input.description === undefined ? {} : { description: input.description.trim() }),
+      ...(input.imageFileId === undefined ? {} : { imageFileId: input.imageFileId.trim() }),
+      ...(input.expectedVersion === undefined ? {} : { expectedVersion: input.expectedVersion })
+    });
 
     return this.repository.runTransaction(async (transaction) => {
+      const replay = existingMutationResult<PartCategory>(
+        await transaction.get('mutationCommands', requestId),
+        'partCategories.save',
+        payloadHash,
+        currentActor
+      );
+      if (replay) return replay;
       const current = await transaction.get('partCategories', id);
       const now = new Date();
       if (current) {
@@ -134,6 +158,18 @@ export class PartCatalogService {
           updatedByUserId: currentActor.userId
         };
         await transaction.set('partCategories', id, updated);
+        await transaction.set(
+          'mutationCommands',
+          requestId,
+          createMutationCommand(
+            requestId,
+            'partCategories.save',
+            payloadHash,
+            currentActor,
+            updated,
+            now
+          )
+        );
         return updated;
       }
 
@@ -160,6 +196,18 @@ export class PartCatalogService {
         updatedByUserId: currentActor.userId
       };
       await transaction.set('partCategories', id, category);
+      await transaction.set(
+        'mutationCommands',
+        requestId,
+        createMutationCommand(
+          requestId,
+          'partCategories.save',
+          payloadHash,
+          currentActor,
+          category,
+          now
+        )
+      );
       return category;
     });
   }
@@ -259,6 +307,7 @@ export class PartCatalogService {
   }
 
   async savePart(actor: Actor, input: SavePartInput): Promise<Part> {
+    const requestId = input.requestId?.trim() || randomUUID();
     const id = input.id?.trim() || randomUUID();
     const isUpdateIntent = input.expectedVersion !== undefined;
     const currentActor = await this.requirePart(actor, isUpdateIntent ? 'change' : 'add');
@@ -281,7 +330,31 @@ export class PartCatalogService {
     if (!['none', 'batch', 'serial'].includes(input.trackingMode)) {
       throw new DomainError('VALIDATION_FAILED', '物料追踪模式无效');
     }
+    const payloadHash = stablePayloadHash({
+      action: 'parts.save',
+      ...(input.id?.trim() ? { id: input.id.trim() } : {}),
+      ipn,
+      name,
+      description: input.description.trim(),
+      revision: input.revision.trim(),
+      ...(requestedCategoryId === undefined ? {} : { categoryId: requestedCategoryId }),
+      unit,
+      quantityPrecision: input.quantityPrecision,
+      trackingMode: input.trackingMode,
+      ...(input.variantOfPartId?.trim() ? { variantOfPartId: input.variantOfPartId.trim() } : {}),
+      ...(input.imageFileId?.trim() ? { imageFileId: input.imageFileId.trim() } : {}),
+      ...(requestedBarcode === undefined ? {} : { barcode: requestedBarcode }),
+      flags: input.flags,
+      ...(input.expectedVersion === undefined ? {} : { expectedVersion: input.expectedVersion })
+    });
     return this.repository.runTransaction(async (transaction) => {
+      const replay = existingMutationResult<Part>(
+        await transaction.get('mutationCommands', requestId),
+        'parts.save',
+        payloadHash,
+        currentActor
+      );
+      if (replay) return replay;
       const current = await transaction.get('parts', id);
       const now = new Date();
       if (!current) {
@@ -348,6 +421,11 @@ export class PartCatalogService {
           await this.adjustCategoryPartCount(transaction, categoryId, 1, currentActor.userId, now);
         }
         await transaction.set('parts', id, part);
+        await transaction.set(
+          'mutationCommands',
+          requestId,
+          createMutationCommand(requestId, 'parts.save', payloadHash, currentActor, part, now)
+        );
         return part;
       }
       if (!isUpdateIntent) {
@@ -435,6 +513,11 @@ export class PartCatalogService {
         await this.declarePartBarcode(transaction, updated.id, barcode, currentActor.userId, now);
       }
       await transaction.set('parts', id, updated);
+      await transaction.set(
+        'mutationCommands',
+        requestId,
+        createMutationCommand(requestId, 'parts.save', payloadHash, currentActor, updated, now)
+      );
       return updated;
     });
   }

@@ -1,5 +1,14 @@
 import { CoreAuthorization } from '../auth/core-authorization';
-import type { Actor, CrudPermission, Role, StockItem } from '../domain/core-types';
+import type {
+  Actor,
+  CrudPermission,
+  Part,
+  Role,
+  StockItem,
+  StockLocation,
+  StockStatus,
+  StockTracking
+} from '../domain/core-types';
 import { DomainError } from '../domain/errors';
 import { normalizeIdentityValue } from '../domain/identity';
 import type { CoreInventoryRepository } from '../repositories/core-inventory-repository';
@@ -20,9 +29,16 @@ export interface ListPartsInput {
   includeArchived?: boolean;
 }
 
+export interface PageInput {
+  cursor?: string;
+  limit?: number;
+}
+
 export interface ListStockItemsInput {
   partId?: string;
   locationId?: string;
+  statusCode?: string;
+  keyword?: string;
   includeArchived?: boolean;
 }
 
@@ -30,6 +46,64 @@ export interface ListStockTrackingInput {
   stockItemId?: string;
   partId?: string;
   limit?: number;
+  cursor?: string;
+}
+
+type CursorKind = 'parts' | 'stockItems' | 'stockLocations' | 'stockTracking';
+type CursorValue = string | number;
+
+function pageLimit(limit: number | undefined): number {
+  const normalized = limit ?? 20;
+  if (!Number.isInteger(normalized) || normalized < 1 || normalized > 50) {
+    throw new DomainError('VALIDATION_FAILED', '每页数量必须在 1 到 50 之间');
+  }
+  return normalized;
+}
+
+function encodeCursor(kind: CursorKind, values: readonly CursorValue[]): string {
+  return Buffer.from(JSON.stringify({ kind, values }), 'utf8').toString('base64url');
+}
+
+function decodeCursor(
+  cursor: string | undefined,
+  kind: CursorKind,
+  valueCount: number
+): CursorValue[] | undefined {
+  if (!cursor) return undefined;
+  try {
+    const value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as {
+      kind?: unknown;
+      values?: unknown;
+    };
+    if (
+      value.kind !== kind ||
+      !Array.isArray(value.values) ||
+      value.values.length !== valueCount ||
+      value.values.some(
+        (item) => (typeof item !== 'string' && typeof item !== 'number') || item === ''
+      )
+    ) {
+      throw new Error();
+    }
+    return value.values as CursorValue[];
+  } catch {
+    throw new DomainError('VALIDATION_FAILED', '分页游标无效，请重新加载');
+  }
+}
+
+function pageResult<T>(
+  records: T[],
+  limit: number,
+  kind: CursorKind,
+  cursorValues: (record: T) => readonly CursorValue[]
+): { items: T[]; nextCursor?: string } {
+  const hasMore = records.length > limit;
+  const items = records.slice(0, limit);
+  const last = items.at(-1);
+  return {
+    items,
+    ...(hasMore && last ? { nextCursor: encodeCursor(kind, cursorValues(last)) } : {})
+  };
 }
 
 function isArchived(record: { archivedAt?: Date }): boolean {
@@ -72,6 +146,69 @@ function sumQuantityAtomic(stockItems: readonly StockItem[]): number {
   return total;
 }
 
+function locationPath(
+  location: StockLocation,
+  locationsById: ReadonlyMap<string, StockLocation>
+): string {
+  const names: string[] = [];
+  const visited = new Set<string>();
+  let current: StockLocation | undefined = location;
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id);
+    names.unshift(current.name);
+    current = current.parentId ? locationsById.get(current.parentId) : undefined;
+  }
+  return names.join(' / ');
+}
+
+function serializeStockItemReadModel(
+  stockItem: StockItem,
+  part: Part,
+  location?: StockLocation,
+  status?: StockStatus,
+  resolvedLocationPath?: string
+) {
+  return {
+    ...serializeStockItem(stockItem, part.quantityPrecision),
+    partName: part.name,
+    partIpn: part.ipn,
+    partDescription: part.description,
+    ...(part.imageFileId ? { partImageFileId: part.imageFileId } : {}),
+    ...(location
+      ? {
+          locationName: location.name,
+          locationPath: resolvedLocationPath ?? location.name
+        }
+      : {}),
+    ...(status
+      ? {
+          statusName: status.name,
+          statusColor: status.color,
+          statusAvailable: status.isAvailable
+        }
+      : {})
+  };
+}
+
+const TRACKING_KIND_LABELS: Record<StockTracking['kind'], string> = {
+  receive: '收货入库',
+  add: '增加库存',
+  remove: '扣减库存',
+  transfer: '转移库位',
+  adjust: '调整数量',
+  merge: '合并库存',
+  count: '盘点结算'
+};
+
+function serializeSignedQuantity(quantityAtomic: number, precision: number) {
+  const absolute = serializeQuantity(Math.abs(quantityAtomic), precision);
+  return {
+    ...absolute,
+    quantityAtomic,
+    value: (quantityAtomic > 0 ? '+' : quantityAtomic < 0 ? '-' : '') + absolute.value
+  };
+}
+
 function scanSingle<T extends { id: string }>(
   records: readonly T[],
   kind: '库存实体' | '物料'
@@ -98,6 +235,98 @@ export class CoreQueryService {
     return actions;
   }
 
+  private async stockItemReadModels(stockItems: readonly StockItem[]) {
+    const partIds = [...new Set(stockItems.map((stockItem) => stockItem.partId))];
+    const [parts, locations, statuses] = await Promise.all([
+      Promise.all(
+        partIds.map(async (partId) => [partId, await this.repository.get('parts', partId)] as const)
+      ),
+      this.repository.list('stockLocations', { orderBy: [['id', 'asc']] }),
+      this.repository.list('stockStatuses', { orderBy: [['code', 'asc']] })
+    ]);
+    const partsById = new Map(parts);
+    const locationsById = new Map(locations.map((location) => [location.id, location]));
+    const statusesByCode = new Map(statuses.map((status) => [status.code, status]));
+    return stockItems.map((stockItem) => {
+      const part = partsById.get(stockItem.partId);
+      if (!part) throw new DomainError('STATE_CONFLICT', '库存实体所属物料不存在');
+      const location = locationsById.get(stockItem.locationId);
+      return serializeStockItemReadModel(
+        stockItem,
+        part,
+        location,
+        statusesByCode.get(stockItem.statusCode),
+        location ? locationPath(location, locationsById) : undefined
+      );
+    });
+  }
+
+  private async trackingReadModels(records: readonly StockTracking[]) {
+    const [parts, stockItems, locations, users] = await Promise.all([
+      Promise.all(
+        [...new Set(records.map((record) => record.partId))].map(
+          async (partId) => [partId, await this.repository.get('parts', partId)] as const
+        )
+      ),
+      Promise.all(
+        [...new Set(records.map((record) => record.stockItemId))].map(
+          async (stockItemId) =>
+            [stockItemId, await this.repository.get('stockItems', stockItemId)] as const
+        )
+      ),
+      this.repository.list('stockLocations', { orderBy: [['id', 'asc']] }),
+      Promise.all(
+        [...new Set(records.map((record) => record.actorUserId))].map(
+          async (userId) => [userId, await this.repository.get('users', userId)] as const
+        )
+      )
+    ]);
+    const partsById = new Map(parts);
+    const stockItemsById = new Map(stockItems);
+    const locationsById = new Map(locations.map((location) => [location.id, location]));
+    const usersById = new Map(users);
+
+    return records.map((record) => {
+      const part = partsById.get(record.partId);
+      const stockItem = stockItemsById.get(record.stockItemId);
+      const fromLocation = record.fromLocationId
+        ? locationsById.get(record.fromLocationId)
+        : undefined;
+      const toLocation = record.toLocationId ? locationsById.get(record.toLocationId) : undefined;
+      const actor = usersById.get(record.actorUserId);
+      return {
+        ...serializeStockTracking(record),
+        kindLabel: TRACKING_KIND_LABELS[record.kind],
+        ...(part
+          ? {
+              partName: part.name,
+              partIpn: part.ipn,
+              unit: part.unit,
+              delta: serializeSignedQuantity(record.deltaAtomic, part.quantityPrecision),
+              before: serializeQuantity(record.beforeAtomic, part.quantityPrecision),
+              after: serializeQuantity(record.afterAtomic, part.quantityPrecision)
+            }
+          : {}),
+        ...(stockItem?.serialNumber || stockItem?.batchCode
+          ? { trackingCode: stockItem.serialNumber ?? stockItem.batchCode }
+          : {}),
+        ...(fromLocation
+          ? {
+              fromLocationName: fromLocation.name,
+              fromLocationPath: locationPath(fromLocation, locationsById)
+            }
+          : {}),
+        ...(toLocation
+          ? {
+              toLocationName: toLocation.name,
+              toLocationPath: locationPath(toLocation, locationsById)
+            }
+          : {}),
+        ...(actor ? { actorName: actor.displayName } : {})
+      };
+    });
+  }
+
   async listParts(actor: Actor, input: ListPartsInput = {}) {
     await this.authorization.requireActor(actor, 'part', 'view');
     const categoryId = optionalText(input.categoryId);
@@ -120,35 +349,167 @@ export class CoreQueryService {
       .map(serializePart);
   }
 
+  async listPartsPage(actor: Actor, input: ListPartsInput & PageInput = {}) {
+    await this.authorization.requireActor(actor, 'part', 'view');
+    const limit = pageLimit(input.limit);
+    const categoryId = optionalText(input.categoryId);
+    let allowedCategoryIds: string[] | undefined;
+    if (categoryId) {
+      const categories = await this.repository.list('partCategories', { orderBy: [['id', 'asc']] });
+      const descendants = new Set([categoryId]);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const category of categories) {
+          if (
+            category.parentId &&
+            descendants.has(category.parentId) &&
+            !descendants.has(category.id)
+          ) {
+            descendants.add(category.id);
+            changed = true;
+          }
+        }
+      }
+      allowedCategoryIds = [...descendants];
+    }
+    const cursor = decodeCursor(input.cursor, 'parts', 1);
+    const records = await this.repository.list('parts', {
+      ...(allowedCategoryIds ? { whereIn: { categoryId: allowedCategoryIds } } : {}),
+      ...(input.includeArchived ? {} : { whereMissing: ['archivedAt'] }),
+      ...(optionalText(input.keyword)
+        ? {
+            search: {
+              fields: ['id', 'ipn', 'name', 'barcode'],
+              keyword: requiredText(input.keyword ?? '', '关键词')
+            }
+          }
+        : {}),
+      orderBy: [['id', 'asc']],
+      ...(cursor ? { after: cursor } : {}),
+      limit: limit + 1
+    });
+    const page = pageResult(records, limit, 'parts', (part) => [part.id]);
+    const pagePartIds = page.items.map((part) => part.id);
+    const stockItems =
+      pagePartIds.length === 0
+        ? []
+        : await this.repository.list('stockItems', {
+            whereIn: { partId: pagePartIds },
+            whereMissing: ['archivedAt']
+          });
+    const quantityByPart = new Map<string, number>();
+    for (const stockItem of stockItems) {
+      assertActiveQuantity(stockItem.quantityAtomic);
+      const quantity = (quantityByPart.get(stockItem.partId) ?? 0) + stockItem.quantityAtomic;
+      if (!Number.isSafeInteger(quantity)) {
+        throw new DomainError('STATE_CONFLICT', '库存总量超过安全整数范围');
+      }
+      quantityByPart.set(stockItem.partId, quantity);
+    }
+    return {
+      items: page.items.map((part) => ({
+        ...serializePart(part),
+        stock: serializeQuantity(quantityByPart.get(part.id) ?? 0, part.quantityPrecision)
+      })),
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {})
+    };
+  }
+
   async getPart(actor: Actor, id: string) {
     await this.authorization.requireActor(actor, 'part', 'view');
     const partId = requiredText(id, '物料 ID');
     const part = await this.repository.get('parts', partId);
     if (!part || isArchived(part)) throw new DomainError('NOT_FOUND', '物料不存在或已归档');
-    const [stockItems, partParameters] = await Promise.all([
+    const [
+      stockItems,
+      stockItemPageRecords,
+      partParameters,
+      locations,
+      statuses,
+      parameterTemplates
+    ] = await Promise.all([
       this.repository.list('stockItems', {
         where: { partId },
-        orderBy: [
-          ['updatedAt', 'desc'],
-          ['id', 'asc']
-        ]
+        whereMissing: ['archivedAt'],
+        orderBy: [['id', 'asc']]
+      }),
+      this.repository.list('stockItems', {
+        where: { partId },
+        whereMissing: ['archivedAt'],
+        orderBy: [['id', 'asc']],
+        limit: 21
       }),
       this.repository.list('partParameters', {
         where: { partId },
         orderBy: [['id', 'asc']]
-      })
+      }),
+      this.repository.list('stockLocations', { orderBy: [['id', 'asc']] }),
+      this.repository.list('stockStatuses', { orderBy: [['code', 'asc']] }),
+      this.repository.list('parameterTemplates', { orderBy: [['name', 'asc']] })
     ]);
-    const activeStockItems = stockItems.filter((stockItem) => !isArchived(stockItem));
+    const activeStockItems = stockItems;
+    const stockItemsPage = pageResult(stockItemPageRecords, 20, 'stockItems', (stockItem) => [
+      stockItem.id
+    ]);
     const quantityAtomic = sumQuantityAtomic(activeStockItems);
+    const locationsById = new Map(locations.map((location) => [location.id, location]));
+    const statusesByCode = new Map(statuses.map((status) => [status.code, status]));
+    const templatesById = new Map(parameterTemplates.map((template) => [template.id, template]));
     return {
       part: serializePart(part),
       stock: serializeQuantity(quantityAtomic, part.quantityPrecision),
-      stockItems: activeStockItems.map((stockItem) =>
-        serializeStockItem(stockItem, part.quantityPrecision)
-      ),
+      stockItems: stockItemsPage.items.map((stockItem) => {
+        const location = locationsById.get(stockItem.locationId);
+        return serializeStockItemReadModel(
+          stockItem,
+          part,
+          location,
+          statusesByCode.get(stockItem.statusCode),
+          location ? locationPath(location, locationsById) : undefined
+        );
+      }),
+      ...(stockItemsPage.nextCursor ? { stockItemsNextCursor: stockItemsPage.nextCursor } : {}),
+      stockItemLocationFilters: [
+        ...new Map(
+          activeStockItems.map((stockItem) => {
+            const location = locationsById.get(stockItem.locationId);
+            return [
+              stockItem.locationId,
+              {
+                value: stockItem.locationId,
+                label: location ? locationPath(location, locationsById) : '未知库位'
+              }
+            ] as const;
+          })
+        ).values()
+      ].sort((left, right) => left.label.localeCompare(right.label, 'zh-Hans-CN')),
+      stockItemStatusFilters: [
+        ...new Map(
+          activeStockItems.map((stockItem) => {
+            const status = statusesByCode.get(stockItem.statusCode);
+            return [
+              stockItem.statusCode,
+              { value: stockItem.statusCode, label: status?.name ?? '未知状态' }
+            ] as const;
+          })
+        ).values()
+      ].sort((left, right) => left.label.localeCompare(right.label, 'zh-Hans-CN')),
       parameters: partParameters
         .filter((parameter) => !isArchived(parameter))
-        .map(serializePartParameter),
+        .map((parameter) => {
+          const template = templatesById.get(parameter.templateId);
+          return {
+            ...serializePartParameter(parameter),
+            ...(template
+              ? {
+                  templateName: template.name,
+                  templateDescription: template.description,
+                  ...(template.unit ? { templateUnit: template.unit } : {})
+                }
+              : {})
+          };
+        }),
       allowedActions: this.allowedActionsFor(actor, 'part')
     };
   }
@@ -157,30 +518,62 @@ export class CoreQueryService {
     await this.authorization.requireActor(actor, 'stockItem', 'view');
     const partId = optionalText(input.partId);
     const locationId = optionalText(input.locationId);
+    const statusCode = optionalText(input.statusCode);
     const where = {
       ...(partId === undefined ? {} : { partId }),
-      ...(locationId === undefined ? {} : { locationId })
+      ...(locationId === undefined ? {} : { locationId }),
+      ...(statusCode === undefined ? {} : { statusCode })
     };
     const stockItems = await this.repository.list('stockItems', {
       ...(Object.keys(where).length === 0 ? {} : { where }),
-      orderBy: [
-        ['updatedAt', 'desc'],
-        ['id', 'asc']
-      ]
+      ...(optionalText(input.keyword)
+        ? {
+            search: {
+              fields: ['id', 'barcode', 'serialNumber', 'batchCode'],
+              keyword: requiredText(input.keyword ?? '', '关键词')
+            }
+          }
+        : {}),
+      orderBy: [['id', 'asc']]
     });
     const visibleItems = stockItems.filter(
       (stockItem) => input.includeArchived || !isArchived(stockItem)
     );
-    const partIds = [...new Set(visibleItems.map((stockItem) => stockItem.partId))];
-    const parts = await Promise.all(
-      partIds.map(async (partId) => [partId, await this.repository.get('parts', partId)] as const)
-    );
-    const partsById = new Map(parts);
-    return visibleItems.map((stockItem) => {
-      const part = partsById.get(stockItem.partId);
-      if (!part) throw new DomainError('STATE_CONFLICT', '库存实体所属物料不存在');
-      return serializeStockItem(stockItem, part.quantityPrecision);
+    return this.stockItemReadModels(visibleItems);
+  }
+
+  async listStockItemsPage(actor: Actor, input: ListStockItemsInput & PageInput = {}) {
+    await this.authorization.requireActor(actor, 'stockItem', 'view');
+    const limit = pageLimit(input.limit);
+    const partId = optionalText(input.partId);
+    const locationId = optionalText(input.locationId);
+    const statusCode = optionalText(input.statusCode);
+    const cursor = decodeCursor(input.cursor, 'stockItems', 1);
+    const where = {
+      ...(partId === undefined ? {} : { partId }),
+      ...(locationId === undefined ? {} : { locationId }),
+      ...(statusCode === undefined ? {} : { statusCode })
+    };
+    const records = await this.repository.list('stockItems', {
+      ...(Object.keys(where).length === 0 ? {} : { where }),
+      ...(input.includeArchived ? {} : { whereMissing: ['archivedAt'] }),
+      ...(optionalText(input.keyword)
+        ? {
+            search: {
+              fields: ['id', 'barcode', 'serialNumber', 'batchCode'],
+              keyword: requiredText(input.keyword ?? '', '关键词')
+            }
+          }
+        : {}),
+      orderBy: [['id', 'asc']],
+      ...(cursor ? { after: cursor } : {}),
+      limit: limit + 1
     });
+    const page = pageResult(records, limit, 'stockItems', (stockItem) => [stockItem.id]);
+    return {
+      items: await this.stockItemReadModels(page.items),
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {})
+    };
   }
 
   async getStockItem(actor: Actor, id: string) {
@@ -188,16 +581,24 @@ export class CoreQueryService {
     const stockItemId = requiredText(id, '库存实体 ID');
     const stockItem = await this.repository.get('stockItems', stockItemId);
     if (!stockItem) throw new DomainError('NOT_FOUND', '库存实体不存在');
-    const [part, location, status] = await Promise.all([
+    const [part, location, status, locations] = await Promise.all([
       this.repository.get('parts', stockItem.partId),
       this.repository.get('stockLocations', stockItem.locationId),
-      this.repository.get('stockStatuses', stockItem.statusCode)
+      this.repository.get('stockStatuses', stockItem.statusCode),
+      this.repository.list('stockLocations', { orderBy: [['id', 'asc']] })
     ]);
     if (!part) throw new DomainError('STATE_CONFLICT', '库存实体所属物料不存在');
     if (!location) throw new DomainError('STATE_CONFLICT', '库存实体所在库位不存在');
     if (!status) throw new DomainError('STATE_CONFLICT', '库存实体状态不存在');
+    const locationsById = new Map(locations.map((item) => [item.id, item]));
     return {
-      stockItem: serializeStockItem(stockItem, part.quantityPrecision),
+      stockItem: serializeStockItemReadModel(
+        stockItem,
+        part,
+        location,
+        status,
+        locationPath(location, locationsById)
+      ),
       part: serializePart(part),
       location: serializeStockLocation(location),
       status: serializeStockStatus(status),
@@ -223,7 +624,7 @@ export class CoreQueryService {
       ancestors.unshift(serializeStockLocation(parent));
       cursorId = parent.parentId;
     }
-    const [children, stockItems] = await Promise.all([
+    const [children, stockItems, statuses] = await Promise.all([
       this.repository.list('stockLocations', {
         where: { parentId: locationId },
         orderBy: [
@@ -233,51 +634,106 @@ export class CoreQueryService {
       }),
       this.repository.list('stockItems', {
         where: { locationId },
-        orderBy: [
-          ['updatedAt', 'desc'],
-          ['id', 'asc']
-        ]
-      })
+        whereMissing: ['archivedAt'],
+        orderBy: [['id', 'asc']],
+        limit: 21
+      }),
+      this.repository.list('stockStatuses', { orderBy: [['code', 'asc']] })
     ]);
     const activeChildren = children.filter((location) => !isArchived(location));
-    const activeStockItems = stockItems.filter((stockItem) => !isArchived(stockItem));
+    const stockItemsPage = pageResult(stockItems, 20, 'stockItems', (stockItem) => [stockItem.id]);
     const parts = await Promise.all(
-      [...new Set(activeStockItems.map((stockItem) => stockItem.partId))].map(
+      [...new Set(stockItemsPage.items.map((stockItem) => stockItem.partId))].map(
         async (partId) => [partId, await this.repository.get('parts', partId)] as const
       )
     );
     const partsById = new Map(parts);
+    const statusesByCode = new Map(statuses.map((status) => [status.code, status]));
+    const currentPath = [...ancestors.map((item) => item.name), current.name].join(' / ');
     return {
       location: serializeStockLocation(current),
       ancestors,
       childLocations: activeChildren.map(serializeStockLocation),
-      stockItems: activeStockItems.map((stockItem) => {
+      stockItems: stockItemsPage.items.map((stockItem) => {
         const part = partsById.get(stockItem.partId);
         if (!part) throw new DomainError('STATE_CONFLICT', '库存实体所属物料不存在');
-        return serializeStockItem(stockItem, part.quantityPrecision);
+        return serializeStockItemReadModel(
+          stockItem,
+          part,
+          current,
+          statusesByCode.get(stockItem.statusCode),
+          currentPath
+        );
       }),
+      ...(stockItemsPage.nextCursor ? { stockItemsNextCursor: stockItemsPage.nextCursor } : {}),
       allowedActions: this.allowedActionsFor(actor, 'stockLocation')
+    };
+  }
+
+  async listStockLocationsPage(
+    actor: Actor,
+    input: PageInput & { parentId?: string; keyword?: string; includeAll?: boolean } = {}
+  ) {
+    await this.authorization.requireActor(actor, 'stockLocation', 'view');
+    const limit = pageLimit(input.limit);
+    const parentId = optionalText(input.parentId);
+    const includeAll = input.includeAll === true;
+    if (parentId && includeAll) {
+      throw new DomainError('VALIDATION_FAILED', '不能同时指定父库位和全部库位范围');
+    }
+    const cursor = decodeCursor(input.cursor, 'stockLocations', 1);
+    const records = await this.repository.list('stockLocations', {
+      ...(parentId ? { where: { parentId } } : {}),
+      whereMissing: parentId || includeAll ? ['archivedAt'] : ['parentId', 'archivedAt'],
+      ...(optionalText(input.keyword)
+        ? {
+            search: {
+              fields: ['id', 'name', 'description'],
+              keyword: requiredText(input.keyword ?? '', '关键词')
+            }
+          }
+        : {}),
+      orderBy: [['id', 'asc']],
+      ...(cursor ? { after: cursor } : {}),
+      limit: limit + 1
+    });
+    const page = pageResult(records, limit, 'stockLocations', (location) => [location.id]);
+    return {
+      items: page.items.map(serializeStockLocation),
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {})
     };
   }
 
   async getDashboard(actor: Actor) {
     await this.authorization.requireActor(actor, 'part', 'view');
     await this.authorization.requireActor(actor, 'stockItem', 'view');
-    const [parts, stockItems, locations, tracking] = await Promise.all([
-      this.repository.list('parts', { orderBy: [['id', 'asc']] }),
-      this.repository.list('stockItems', { orderBy: [['id', 'asc']] }),
-      this.repository.list('stockLocations', { orderBy: [['id', 'asc']] }),
-      this.repository.list('stockTracking', {
-        orderBy: [
-          ['occurredAt', 'desc'],
-          ['id', 'desc']
-        ],
-        limit: 10
-      })
-    ]);
+    const [parts, stockItems, topLocationRecords, tracking, locations, statuses] =
+      await Promise.all([
+        this.repository.list('parts', { orderBy: [['id', 'asc']] }),
+        this.repository.list('stockItems', { orderBy: [['id', 'asc']] }),
+        this.repository.list('stockLocations', {
+          whereMissing: ['parentId', 'archivedAt'],
+          orderBy: [['id', 'asc']],
+          limit: 21
+        }),
+        this.repository.list('stockTracking', {
+          orderBy: [
+            ['occurredAt', 'desc'],
+            ['id', 'desc']
+          ],
+          limit: 10
+        }),
+        this.repository.list('stockLocations', { orderBy: [['id', 'asc']] }),
+        this.repository.list('stockStatuses', { orderBy: [['code', 'asc']] })
+      ]);
     const activeParts = parts.filter((part) => !isArchived(part));
     const activeStockItems = stockItems.filter((stockItem) => !isArchived(stockItem));
+    const topLocationsPage = pageResult(topLocationRecords, 20, 'stockLocations', (location) => [
+      location.id
+    ]);
     const partsById = new Map(activeParts.map((part) => [part.id, part]));
+    const locationsById = new Map(locations.map((location) => [location.id, location]));
+    const statusesByCode = new Map(statuses.map((status) => [status.code, status]));
     const quantities = new Map<
       string,
       { unit: string; precision: number; quantityAtomic: number }
@@ -312,11 +768,36 @@ export class CoreQueryService {
           unit: quantity.unit,
           ...serializeQuantity(quantity.quantityAtomic, quantity.precision)
         })),
-      topLocations: locations
-        .filter((location) => !isArchived(location) && !location.parentId)
-        .slice(0, 8)
-        .map(serializeStockLocation),
-      recentTracking: tracking.slice(0, 10).map(serializeStockTracking)
+      topLocations: topLocationsPage.items.map(serializeStockLocation),
+      ...(topLocationsPage.nextCursor
+        ? { topLocationsNextCursor: topLocationsPage.nextCursor }
+        : {}),
+      stockItemLocationFilters: [
+        ...new Map(
+          activeStockItems.map((stockItem) => {
+            const location = locationsById.get(stockItem.locationId);
+            return [
+              stockItem.locationId,
+              {
+                value: stockItem.locationId,
+                label: location ? locationPath(location, locationsById) : '未知库位'
+              }
+            ] as const;
+          })
+        ).values()
+      ].sort((left, right) => left.label.localeCompare(right.label, 'zh-Hans-CN')),
+      stockItemStatusFilters: [
+        ...new Map(
+          activeStockItems.map((stockItem) => {
+            const status = statusesByCode.get(stockItem.statusCode);
+            return [
+              stockItem.statusCode,
+              { value: stockItem.statusCode, label: status?.name ?? '未知状态' }
+            ] as const;
+          })
+        ).values()
+      ].sort((left, right) => left.label.localeCompare(right.label, 'zh-Hans-CN')),
+      recentTracking: await this.trackingReadModels(tracking.slice(0, 10))
     };
   }
 
@@ -327,18 +808,35 @@ export class CoreQueryService {
     if (Boolean(stockItemId) === Boolean(partId)) {
       throw new DomainError('VALIDATION_FAILED', '必须且只能指定一个追溯范围');
     }
-    const limit = input.limit ?? 20;
-    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
-      throw new DomainError('VALIDATION_FAILED', '每页数量必须在 1 到 50 之间');
+    const limit = pageLimit(input.limit);
+    const cursor = decodeCursor(input.cursor, 'stockTracking', 2);
+    const occurredAt = cursor?.[0];
+    const cursorId = cursor?.[1];
+    if (
+      cursor &&
+      (typeof occurredAt !== 'number' ||
+        !Number.isFinite(occurredAt) ||
+        typeof cursorId !== 'string')
+    ) {
+      throw new DomainError('VALIDATION_FAILED', '分页游标无效，请重新加载');
     }
     const records = await this.repository.list('stockTracking', {
       where: stockItemId === undefined ? { partId } : { stockItemId },
       orderBy: [
         ['occurredAt', 'desc'],
         ['id', 'desc']
-      ]
+      ],
+      ...(cursor ? { after: [new Date(occurredAt as number), cursorId] } : {}),
+      limit: limit + 1
     });
-    return { items: records.slice(0, limit).map(serializeStockTracking), nextCursor: undefined };
+    const page = pageResult(records, limit, 'stockTracking', (record) => [
+      record.occurredAt.getTime(),
+      record.id
+    ]);
+    return {
+      items: await this.trackingReadModels(page.items),
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {})
+    };
   }
 
   async resolveScan(

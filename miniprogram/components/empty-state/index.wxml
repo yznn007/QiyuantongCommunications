@@ -1,9 +1,9 @@
 <view class="empty-state state-{{state}}">
-  <view wx:if="{{state === 'empty'}}" class="state-symbol">empty</view>
-  <view wx:elif="{{state === 'forbidden'}}" class="state-symbol">forbidden</view>
-  <view wx:elif="{{state === 'archived'}}" class="state-symbol">archived</view>
-  <view wx:else class="state-symbol">error</view>
-  <text class="empty-title">{{title}}</text>
-  <text wx:if="{{description}}" class="empty-description">{{description}}</text>
-  <button class="retry-button" bindtap="onRetry">{{retryText}}</button>
+  <t-result
+    theme="{{state === 'archived' ? 'warning' : state === 'forbidden' || state === 'error' ? 'error' : 'default'}}"
+    icon="{{state === 'empty' ? 'folder-open' : state === 'forbidden' ? 'lock-on' : state === 'archived' ? 'folder-off' : 'error-circle'}}"
+    title="{{title}}"
+    description="{{description}}"
+  />
+  <t-button class="retry-button" theme="primary" variant="outline" size="large" bindtap="onRetry">{{retryText}}</t-button>
 </view>

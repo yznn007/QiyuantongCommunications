@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createLocationViewState } from '../miniprogram/pages/stock-location/location-view-model';
+import {
+  applyLocationStockItemsPage,
+  beginLocationStockItemsLoad,
+  createLocationViewState
+} from '../miniprogram/pages/stock-location/location-view-model';
 import type {
   StockItemDto,
   StockLocationDetailDto,
@@ -43,8 +47,11 @@ function stockItem(
     ...base,
     id,
     partId,
+    partName: '测试物料 ' + partId,
+    partIpn: 'IPN-' + partId.toUpperCase(),
     locationId: 'location-child',
     statusCode,
+    statusName: statusCode === 'QC' ? '质检' : '在库',
     quantityAtomic: 0,
     note: '',
     internalCode: 'internal-' + id,
@@ -74,7 +81,7 @@ function detail(overrides: Partial<StockLocationDetailDto> = {}): StockLocationD
 
 describe('库位详情视图模型', () => {
   it('组合祖先路径、排序子库位并保留服务端数量字符串', () => {
-    const state = createLocationViewState(detail());
+    const state = createLocationViewState(detail(), { canReceiveStock: true });
 
     expect(state.header).toMatchObject({
       id: 'location-child',
@@ -86,25 +93,77 @@ describe('库位详情视图模型', () => {
       { id: 'location-root', label: '仓库' },
       { id: 'location-child', label: 'A 区' }
     ]);
+    expect(state.tabs.map((item) => item.value)).toEqual(['details', 'stockItems']);
     expect(state.childLocations.map((item) => item.id)).toEqual(['location-a', 'location-b']);
     expect(state.stockItems).toEqual([
       expect.objectContaining({
         id: 'stock-a',
-        title: 'SN-1',
-        metadata: [{ label: '数量', value: '1.25' }]
+        title: 'IPN-PART-A',
+        subtitle: '测试物料 part-a · SN-1',
+        value: '1.25'
       }),
       expect.objectContaining({
         id: 'stock-b',
-        title: 'part-a',
-        metadata: [{ label: '数量', value: '10.00' }]
+        title: 'IPN-PART-A',
+        subtitle: '测试物料 part-a · 未追踪库存',
+        value: '10.00'
       }),
       expect.objectContaining({
         id: 'stock-c',
-        title: 'B-2',
-        metadata: [{ label: '数量', value: '3.50' }]
+        title: 'IPN-PART-C',
+        subtitle: '测试物料 part-c · B-2',
+        value: '3.50'
       })
     ]);
     expect(state.canReceive).toBe(true);
+    expect(state.canCreateChild).toBe(true);
+    expect(state.canEdit).toBe(false);
+    expect(state.canArchive).toBe(false);
+  });
+
+  it('按后端允许动作显示编辑与归档入口', () => {
+    const state = createLocationViewState(
+      detail({ allowedActions: ['view', 'add', 'change', 'delete'] })
+    );
+
+    expect(state.canEdit).toBe(true);
+    expect(state.canArchive).toBe(true);
+  });
+
+  it('收货入口只由 StockItem.add 权限控制', () => {
+    const state = createLocationViewState(detail(), { canReceiveStock: false });
+
+    expect(state.canCreateChild).toBe(true);
+    expect(state.canReceive).toBe(false);
+  });
+
+  it('追加库位库存项分页并去重', () => {
+    const state = beginLocationStockItemsLoad(
+      createLocationViewState(detail({ stockItemsNextCursor: 'stock-cursor-1' }), {
+        canReceiveStock: true
+      })
+    );
+    const next = applyLocationStockItemsPage(
+      state,
+      [
+        stockItem('stock-a', 'part-a', 'QC', '1.25'),
+        stockItem('stock-d', 'part-d', 'IN_STOCK', '4.00')
+      ],
+      ''
+    );
+
+    expect(next.stockItems.map((item) => item.id)).toEqual([
+      'stock-a',
+      'stock-b',
+      'stock-c',
+      'stock-d'
+    ]);
+    expect(next.stockItemsPage).toEqual({
+      loading: false,
+      error: '',
+      nextCursor: '',
+      hasMore: false
+    });
   });
 
   it('结构库位不提供收货入口并标注外部子库位', () => {

@@ -1,58 +1,21 @@
-.loading-copy {
-  padding: 96rpx 0;
-  color: var(--qyt-muted);
-  text-align: center;
+.editor-page {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 40rpx);
 }
 
-.card + .card {
+.form-section,
+.danger-panel {
+  overflow: hidden;
   margin-top: 24rpx;
-}
-
-.input,
-.picker,
-.textarea {
-  box-sizing: border-box;
-  min-height: 88rpx;
-  width: 100%;
-  padding: 20rpx 24rpx;
   border: 1rpx solid var(--qyt-border);
-  border-radius: 16rpx;
-  background: var(--qyt-surface-muted);
-  color: var(--qyt-text);
-  font-size: var(--qyt-body-size);
+  border-radius: var(--qyt-card-radius);
+  background: var(--qyt-surface);
 }
 
-.textarea {
-  min-height: 132rpx;
-}
-
-.hint {
-  display: block;
-  margin-top: 12rpx;
-  color: var(--qyt-muted);
-  font-size: var(--qyt-small-size);
-}
-
-.primary-button {
-  min-height: 88rpx;
-  border: 0;
-  border-radius: 16rpx;
-  background: var(--qyt-brand);
-  color: #fff;
-  line-height: 86rpx;
-}
-
-.danger-card {
+.danger-panel {
   border-color: var(--qyt-danger-soft);
   background: var(--qyt-danger-soft);
 }
 
-.danger-button {
-  min-height: 88rpx;
-  margin-top: 22rpx;
-  border: 1rpx solid var(--qyt-danger);
-  border-radius: 16rpx;
-  background: transparent;
-  color: var(--qyt-danger);
-  line-height: 86rpx;
+.archive-action {
+  padding: 16rpx 24rpx 24rpx;
 }

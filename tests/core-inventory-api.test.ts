@@ -51,7 +51,7 @@ describe('核心库存客户端', () => {
 
   it('读取动作发送显式后端 action', async () => {
     callFunction.mockResolvedValue({
-      result: { ok: true, data: { state: 'pendingInvite' } }
+      result: { ok: true, data: { state: 'pendingInvite', openid: 'current-openid' } }
     });
     const api = await loadApi();
 
@@ -60,6 +60,39 @@ describe('核心库存客户端', () => {
     expect(callFunction).toHaveBeenCalledWith({
       name: 'inventory-api',
       data: { action: 'bootstrap', payload: {} }
+    });
+  });
+
+  it('分页读取发送游标和筛选条件', async () => {
+    callFunction.mockResolvedValue({
+      result: { ok: true, data: { items: [], nextCursor: 'next-1' } }
+    });
+    const api = await loadApi();
+
+    await api.coreInventoryApi.listPartsPage({
+      categoryId: 'cat-1',
+      keyword: 'usb',
+      cursor: 'cursor-1',
+      limit: 20
+    });
+    await api.coreInventoryApi.listStockItemsPage({
+      locationId: 'loc-1',
+      cursor: 'cursor-2',
+      limit: 20
+    });
+
+    expect(sentData(0)).toMatchObject({
+      action: 'parts.page',
+      payload: {
+        categoryId: 'cat-1',
+        keyword: 'usb',
+        cursor: 'cursor-1',
+        limit: 20
+      }
+    });
+    expect(sentData(1)).toMatchObject({
+      action: 'stockItems.page',
+      payload: { locationId: 'loc-1', cursor: 'cursor-2', limit: 20 }
     });
   });
 

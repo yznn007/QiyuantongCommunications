@@ -61,6 +61,15 @@ describe('StocktakeService', () => {
       expectedVersion: 1,
       expectedAtomic: 200
     });
+    const readableDetail = await stocktakes.get(ownerActor, session.id);
+    expect(readableDetail.lines[0]).toMatchObject({
+      partIpn: 'PART-CABLE',
+      partName: '测试物料',
+      partUnit: '个',
+      locationName: '测试库位',
+      statusName: 'available',
+      expectedQuantity: { quantityAtomic: 200, precision: 2, value: '2.00' }
+    });
 
     const counted = await stocktakes.count(ownerActor, {
       requestId: 'count-1',
@@ -142,6 +151,12 @@ describe('StocktakeService', () => {
       state: 'open',
       scopeLocationId: 'warehouse-a',
       remainingLineCount: 1
+    });
+    await expect(stocktakes.get(ownerActor, session.id)).resolves.toMatchObject({
+      stocktake: {
+        scopeLocationName: '测试库位',
+        scopeLocationPath: '测试库位'
+      }
     });
     await expect(
       repository.list('stocktakeLines', { where: { stocktakeId: session.id } })

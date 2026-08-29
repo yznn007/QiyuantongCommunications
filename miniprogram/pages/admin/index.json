@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "管理中心",
+  "usingComponents": {
+    "qyt-detail-hero": "../../components/detail-hero/index",
+    "qyt-empty-state": "../../components/empty-state/index",
+    "t-cell": "tdesign-miniprogram/cell/cell",
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group"
+  }
+}

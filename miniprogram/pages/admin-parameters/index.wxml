@@ -1,0 +1,122 @@
+<view class="page admin-list-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在读取参数</view>
+  <qyt-empty-state
+    wx:elif="{{errorMessage}}"
+    state="error"
+    title="参数加载失败"
+    description="{{errorMessage}}"
+    retryText="重新加载"
+    bind:retry="onRetry"
+  />
+
+  <block wx:else>
+    <view class="admin-top-actions">
+      <t-button wx:if="{{view.canCreateTemplate}}" theme="primary" block icon="add" bindtap="openTemplateCreate">新建参数模板</t-button>
+      <t-button wx:if="{{view.canCreateDefault}}" variant="outline" block icon="tree-round-dot-vertical" bindtap="openDefaultCreate">新增分类默认值</t-button>
+    </view>
+
+    <view wx:if="{{templateForm}}" class="admin-form-panel">
+      <view class="admin-form-title">{{editingTemplateId ? '编辑参数模板' : '新建参数模板'}}</view>
+      <t-input label="参数名称" value="{{templateForm.name}}" placeholder="请输入参数名称" data-field="name" bind:change="setTemplateField" />
+      <t-input label="单位" value="{{templateForm.unit}}" placeholder="可选" data-field="unit" bind:change="setTemplateField" />
+      <t-textarea label="参数说明" value="{{templateForm.description}}" placeholder="说明参数用途" autosize maxlength="300" data-field="description" bind:change="setTemplateField" />
+      <t-input label="选择项" value="{{templateForm.choicesText}}" placeholder="用逗号分隔（可选）" data-field="choicesText" bind:change="setTemplateField" />
+      <t-cell-group class="admin-toggle-group">
+        <t-cell title="复选参数" description="值以勾选状态录入" left-icon="check-rectangle">
+          <t-switch slot="note" value="{{templateForm.isCheckbox}}" data-field="isCheckbox" bind:change="setTemplateBoolean" />
+        </t-cell>
+        <qyt-picker-field
+          title="唯一范围"
+          note="{{uniqueScopes[uniqueScopeIndex].label}}"
+          icon="secured"
+          options="{{uniqueScopes}}"
+          value="{{templateForm.uniqueScope}}"
+          bind:change="onUniqueScopeChange"
+        />
+      </t-cell-group>
+      <view class="admin-form-actions">
+        <t-button variant="outline" block bindtap="closeForms">取消</t-button>
+        <t-button theme="primary" block loading="{{saving}}" disabled="{{saving}}" bindtap="submitTemplate">保存</t-button>
+      </view>
+    </view>
+
+    <view wx:if="{{defaultForm}}" class="admin-form-panel">
+      <view class="admin-form-title">{{editingDefaultId ? '编辑分类默认值' : '新增分类默认值'}}</view>
+      <t-cell-group class="admin-toggle-group">
+        <qyt-picker-field
+          title="分类"
+          note="{{categories[categoryIndex].name || '请选择分类'}}"
+          icon="tree-round-dot-vertical"
+          options="{{categories}}"
+          value="{{defaultForm.categoryId}}"
+          label-key="name"
+          value-key="id"
+          required
+          bind:change="onCategoryChange"
+        />
+        <qyt-picker-field
+          title="参数模板"
+          note="{{templates[templateIndex].name || '请选择模板'}}"
+          icon="setting"
+          options="{{templates}}"
+          value="{{defaultForm.templateId}}"
+          label-key="name"
+          value-key="id"
+          required
+          bind:change="onTemplateChange"
+        />
+      </t-cell-group>
+      <t-input label="默认值" value="{{defaultForm.defaultValue}}" placeholder="请输入默认值" bind:change="setDefaultValue" />
+      <view class="admin-form-actions">
+        <t-button variant="outline" block bindtap="closeForms">取消</t-button>
+        <t-button theme="primary" block loading="{{saving}}" disabled="{{saving}}" bindtap="submitDefault">保存</t-button>
+      </view>
+    </view>
+
+    <view wx:if="{{view.templates.length}}" class="admin-section">
+      <t-cell-group class="admin-cell-group" theme="card" title="参数模板">
+        <t-cell
+          wx:for="{{view.templates}}"
+          wx:key="id"
+          title="{{item.title}}"
+          note="{{item.subtitle}}"
+          left-icon="setting"
+        >
+          <view slot="description" class="admin-cell-description">
+            <view class="admin-cell-meta">
+              <view wx:for="{{item.metadata}}" wx:key="label" class="admin-cell-meta-line">
+                <text>{{item.label}}</text>
+                <text class="admin-cell-meta-value">{{item.value}}</text>
+              </view>
+            </view>
+            <t-tag wx:if="{{item.archived}}" theme="danger" variant="light" size="small">已归档</t-tag>
+            <view wx:if="{{item.canEdit}}" class="admin-cell-actions">
+              <t-button variant="outline" size="small" block data-template-id="{{item.id}}" bindtap="openTemplateEdit">编辑</t-button>
+            </view>
+          </view>
+        </t-cell>
+      </t-cell-group>
+    </view>
+    <view wx:else class="admin-empty-state">暂无参数模板</view>
+
+    <view wx:if="{{view.defaults.length}}" class="admin-section">
+      <t-cell-group class="admin-cell-group" theme="card" title="分类默认值">
+        <t-cell
+          wx:for="{{view.defaults}}"
+          wx:key="id"
+          title="{{item.title}}"
+          note="{{item.value}}"
+          left-icon="tree-round-dot-vertical"
+        >
+          <view slot="description" class="admin-cell-description">
+            <text>参数模板：{{item.subtitle}}</text>
+            <view wx:if="{{item.canEdit}}" class="admin-cell-actions">
+              <t-button variant="outline" size="small" block data-default-id="{{item.id}}" bindtap="openDefaultEdit">编辑默认值</t-button>
+            </view>
+          </view>
+        </t-cell>
+      </t-cell-group>
+    </view>
+    <view wx:else class="admin-empty-state">暂无分类默认值</view>
+  </block>
+</view>

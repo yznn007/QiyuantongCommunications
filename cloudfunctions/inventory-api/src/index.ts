@@ -2,6 +2,7 @@ import cloud from 'wx-server-sdk';
 import { createCoreRouter, type CoreRoute, type CoreRoutes } from './api/router';
 import type { ApiEvent } from './api/contracts';
 import { CoreAuthorization } from './auth/core-authorization';
+import { withBootstrapIdentity } from './api/bootstrap-response';
 import type { CrudPermission, Part, Role, RolePermissions } from './domain/core-types';
 import { DomainError } from './domain/errors';
 import {
@@ -274,15 +275,34 @@ const routes: CoreRoutes = {
       includeArchived: includeArchived(payload)
     });
   }),
+  'parts.page': protectedRoute('part', 'view', async (actor, payload) => {
+    const input = payloadRecord(payload);
+    const categoryId = optionalString(input.categoryId, '分类 ID');
+    const keyword = optionalString(input.keyword, '搜索关键词');
+    const cursor = optionalString(input.cursor, '分页游标');
+    const limit = optionalInteger(input.limit, '每页数量', 1);
+    return query.listPartsPage(actor, {
+      ...(categoryId === undefined ? {} : { categoryId }),
+      ...(keyword === undefined ? {} : { keyword }),
+      ...(cursor === undefined ? {} : { cursor }),
+      ...(limit === undefined ? {} : { limit }),
+      includeArchived: includeArchived(payload)
+    });
+  }),
   'parts.get': protectedRoute('part', 'view', async (actor, payload) =>
     query.getPart(actor, requiredString(payloadRecord(payload).id, '物料 ID'))
   ),
   'parts.save': protectedRoute(
     'part',
     'add',
-    async (actor, payload) => parts.savePart(actor, savePartInput(payload)),
+    async (actor, payload, requestId) =>
+      parts.savePart(actor, {
+        ...savePartInput(payload),
+        requestId: requestIdForStockCommand(requestId)
+      }),
     {
-      resolvePermission: changePermissionForSave
+      resolvePermission: changePermissionForSave,
+      requiresRequestId: true
     }
   ),
   'parts.archive': protectedRoute('part', 'delete', async (actor, payload) => {
@@ -296,9 +316,14 @@ const routes: CoreRoutes = {
   'partCategories.save': protectedRoute(
     'partCategory',
     'add',
-    async (actor, payload) => parts.saveCategory(actor, saveCategoryInput(payload)),
+    async (actor, payload, requestId) =>
+      parts.saveCategory(actor, {
+        ...saveCategoryInput(payload),
+        requestId: requestIdForStockCommand(requestId)
+      }),
     {
-      resolvePermission: changePermissionForSave
+      resolvePermission: changePermissionForSave,
+      requiresRequestId: true
     }
   ),
   'partCategories.reparent': protectedRoute('partCategory', 'change', async (actor, payload) => {
@@ -366,15 +391,35 @@ const routes: CoreRoutes = {
   'stockLocations.list': protectedRoute('stockLocation', 'view', async (actor, payload) =>
     stockLocations.listLocations(actor, { includeArchived: includeArchived(payload) })
   ),
+  'stockLocations.page': protectedRoute('stockLocation', 'view', async (actor, payload) => {
+    const input = payloadRecord(payload);
+    const parentId = optionalString(input.parentId, '父库位 ID');
+    const keyword = optionalString(input.keyword, '搜索关键词');
+    const includeAll = optionalBoolean(input.includeAll, '是否包含全部活动库位');
+    const cursor = optionalString(input.cursor, '分页游标');
+    const limit = optionalInteger(input.limit, '每页数量', 1);
+    return query.listStockLocationsPage(actor, {
+      ...(parentId === undefined ? {} : { parentId }),
+      ...(keyword === undefined ? {} : { keyword }),
+      ...(includeAll === undefined ? {} : { includeAll }),
+      ...(cursor === undefined ? {} : { cursor }),
+      ...(limit === undefined ? {} : { limit })
+    });
+  }),
   'stockLocations.get': protectedRoute('stockLocation', 'view', async (actor, payload) =>
     query.getStockLocation(actor, requiredString(payloadRecord(payload).id, '库位 ID'))
   ),
   'stockLocations.save': protectedRoute(
     'stockLocation',
     'add',
-    async (actor, payload) => stockLocations.saveLocation(actor, saveLocationInput(payload)),
+    async (actor, payload, requestId) =>
+      stockLocations.saveLocation(actor, {
+        ...saveLocationInput(payload),
+        requestId: requestIdForStockCommand(requestId)
+      }),
     {
-      resolvePermission: changePermissionForSave
+      resolvePermission: changePermissionForSave,
+      requiresRequestId: true
     }
   ),
   'stockLocations.reparent': protectedRoute('stockLocation', 'change', async (actor, payload) => {
@@ -411,9 +456,31 @@ const routes: CoreRoutes = {
     const input = payloadRecord(payload);
     const partId = optionalString(input.partId, '物料 ID');
     const locationId = optionalString(input.locationId, '库位 ID');
+    const statusCode = optionalString(input.statusCode, '库存状态代码');
+    const keyword = optionalString(input.keyword, '搜索关键词');
     return query.listStockItems(actor, {
       ...(partId === undefined ? {} : { partId }),
       ...(locationId === undefined ? {} : { locationId }),
+      ...(statusCode === undefined ? {} : { statusCode }),
+      ...(keyword === undefined ? {} : { keyword }),
+      includeArchived: includeArchived(payload)
+    });
+  }),
+  'stockItems.page': protectedRoute('stockItem', 'view', async (actor, payload) => {
+    const input = payloadRecord(payload);
+    const partId = optionalString(input.partId, '物料 ID');
+    const locationId = optionalString(input.locationId, '库位 ID');
+    const statusCode = optionalString(input.statusCode, '库存状态代码');
+    const keyword = optionalString(input.keyword, '搜索关键词');
+    const cursor = optionalString(input.cursor, '分页游标');
+    const limit = optionalInteger(input.limit, '每页数量', 1);
+    return query.listStockItemsPage(actor, {
+      ...(partId === undefined ? {} : { partId }),
+      ...(locationId === undefined ? {} : { locationId }),
+      ...(statusCode === undefined ? {} : { statusCode }),
+      ...(keyword === undefined ? {} : { keyword }),
+      ...(cursor === undefined ? {} : { cursor }),
+      ...(limit === undefined ? {} : { limit }),
       includeArchived: includeArchived(payload)
     });
   }),
@@ -425,9 +492,11 @@ const routes: CoreRoutes = {
     const limit = optionalInteger(input.limit, '每页数量', 1);
     const stockItemId = optionalString(input.stockItemId, '库存实体 ID');
     const partId = optionalString(input.partId, '物料 ID');
+    const cursor = optionalString(input.cursor, '分页游标');
     return query.listStockTracking(actor, {
       ...(stockItemId === undefined ? {} : { stockItemId }),
       ...(partId === undefined ? {} : { partId }),
+      ...(cursor === undefined ? {} : { cursor }),
       ...(limit === undefined ? {} : { limit })
     });
   }),
@@ -661,7 +730,7 @@ const routes: CoreRoutes = {
         const actor = await authorization.actorFor(openid);
         await stockStatuses.seedDefaults(actor);
       }
-      return result;
+      return withBootstrapIdentity(result, openid);
     }
   }
 };

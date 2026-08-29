@@ -19,20 +19,4 @@ describe('开源信息', () => {
     expect(readme).toContain('Apache-2.0');
     expect(readme).toContain(packageJson.repository?.url);
   });
-
-  it('小程序关于区显示许可证与仓库地址', () => {
-    const template = readFileSync(resolve(root, 'miniprogram/pages/about/index.wxml'), 'utf8');
-    const source = readFileSync(resolve(root, 'miniprogram/pages/about/index.ts'), 'utf8');
-    expect(template).toContain('title="开源许可证"');
-    expect(template).toContain('note="{{appInfo.license}}"');
-    expect(template).toContain('title="源码仓库"');
-    expect(template).toContain('bind:click="copyRepositoryUrl"');
-    expect(source).toContain('wx.setClipboardData');
-    const profileTemplate = readFileSync(
-      resolve(root, 'miniprogram/pages/profile/index.wxml'),
-      'utf8'
-    );
-    expect(profileTemplate).not.toContain('title="开源许可证"');
-    expect(profileTemplate).not.toContain('title="源码仓库"');
-  });
 });

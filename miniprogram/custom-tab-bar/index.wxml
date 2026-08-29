@@ -1,8 +1,5 @@
-<view wx:if="{{!hidden}}" class="floating-tab-shell" style="{{appearanceStyle}}">
-  <t-tab-bar t-class="floating-tab-bar" value="{{value}}" shape="round" theme="tag" fixed="{{false}}" split="{{false}}" bordered="{{false}}" safe-area-inset-bottom="{{false}}" bindchange="onChange">
+<view wx:if="{{!hidden}}" class="mobile-tab-shell" style="{{appearanceStyle}}">
+  <t-tab-bar value="{{value}}" fixed="{{false}}" split bordered="{{false}}" safe-area-inset-bottom="{{false}}" bindchange="onChange">
     <t-tab-bar-item wx:for="{{items}}" wx:key="value" value="{{item.value}}" icon="{{item.icon}}">{{item.label}}</t-tab-bar-item>
   </t-tab-bar>
-  <button class="central-scan-button" aria-label="扫码" bindtap="onScanTap">
-    <t-icon name="scan" />
-  </button>
 </view>

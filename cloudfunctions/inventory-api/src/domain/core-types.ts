@@ -179,6 +179,14 @@ export interface StockCommand<
   readonly occurredAt: ImmutableDate;
 }
 
+export interface MutationCommand extends ImmutableAuditedRecord {
+  readonly action: string;
+  readonly payloadHash: string;
+  readonly actorUserId: string;
+  readonly result: unknown;
+  readonly occurredAt: ImmutableDate;
+}
+
 export interface StockTracking extends ImmutableAuditedRecord {
   readonly commandId: string;
   readonly lineNo: number;
@@ -277,6 +285,7 @@ export interface CoreCollectionMap {
   stockLocations: StockLocation;
   stockStatuses: StockStatus;
   stockItems: StockItem;
+  mutationCommands: MutationCommand;
   stockCommands: StockCommand;
   stockTracking: StockTracking;
   stocktakes: Stocktake;
@@ -298,6 +307,7 @@ export const CLOUD_COLLECTION_NAMES: Record<keyof CoreCollectionMap, string> = {
   stockLocations: 'stock_locations',
   stockStatuses: 'stock_statuses',
   stockItems: 'stock_items',
+  mutationCommands: 'mutation_commands',
   stockCommands: 'stock_commands',
   stockTracking: 'stock_tracking',
   stocktakes: 'stocktakes',

@@ -3,10 +3,10 @@ import { PartCatalogService, type SavePartInput } from '../src/services/part-cat
 import { createIdentityClaimId } from '../src/domain/identity';
 import { createOwnerFixture, partFixture } from './support/core-fixtures';
 
-function partInput(id: string, patch: Partial<SavePartInput> = {}): SavePartInput {
+function partInput(id: string | undefined, patch: Partial<SavePartInput> = {}): SavePartInput {
   return {
-    id,
-    ipn: `PART-${id.toUpperCase()}`,
+    ...(id === undefined ? {} : { id }),
+    ipn: `PART-${(id ?? 'NEW').toUpperCase()}`,
     name: '测试物料',
     description: '',
     revision: '',
@@ -30,6 +30,31 @@ function partInput(id: string, patch: Partial<SavePartInput> = {}): SavePartInpu
 }
 
 describe('PartCatalogService 分类层级', () => {
+  it('用同一请求 ID 重放分类和物料创建且拒绝不同载荷复用', async () => {
+    const { repository, ownerActor } = await createOwnerFixture();
+    const catalog = new PartCatalogService(repository);
+
+    const categoryInput = { requestId: 'create-category-1', name: '连接器' };
+    const category = await catalog.saveCategory(ownerActor, categoryInput);
+    const replayedCategory = await catalog.saveCategory(ownerActor, categoryInput);
+    expect(replayedCategory.id).toBe(category.id);
+    await expect(
+      catalog.saveCategory(ownerActor, { ...categoryInput, name: '不同分类' })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+
+    const createPartInput = partInput(undefined, {
+      requestId: 'create-part-1',
+      categoryId: category.id
+    });
+    const part = await catalog.savePart(ownerActor, createPartInput);
+    const replayedPart = await catalog.savePart(ownerActor, createPartInput);
+    expect(replayedPart.id).toBe(part.id);
+    await expect(repository.list('parts', {})).resolves.toHaveLength(1);
+    await expect(
+      catalog.savePart(ownerActor, { ...createPartInput, name: '不同物料' })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+  });
+
   it('支持任意深度分类树，并拒绝重挂到自身后代', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     const catalog = new PartCatalogService(repository);

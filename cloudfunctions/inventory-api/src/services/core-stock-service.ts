@@ -1153,6 +1153,12 @@ export class CoreStockService {
       if (!Number.isSafeInteger(stockItem.quantityAtomic) || stockItem.quantityAtomic < 0) {
         throw new DomainError('STATE_CONFLICT', '库存实体数量异常');
       }
+      if (
+        stockItem.version !== stocktakeLine.expectedVersion ||
+        stockItem.quantityAtomic !== stocktakeLine.expectedAtomic
+      ) {
+        throw new DomainError('STATE_CONFLICT', '库存已在盘点快照后更新，请刷新盘点行');
+      }
       const part = await transaction.get('parts', stockItem.partId);
       if (!part) {
         throw new DomainError('NOT_FOUND', '盘点库存实体所属物料不存在');

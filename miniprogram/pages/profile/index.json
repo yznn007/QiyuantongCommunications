@@ -1,10 +1,9 @@
 {
-  "navigationBarTitleText": "启源通通讯",
-  "navigationStyle": "custom",
+  "navigationBarTitleText": "我的",
   "usingComponents": {
+    "qyt-empty-state": "../../components/empty-state/index",
     "t-avatar": "tdesign-miniprogram/avatar/avatar",
     "t-cell": "tdesign-miniprogram/cell/cell",
-    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group",
-    "t-tag": "tdesign-miniprogram/tag/tag"
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group"
   }
 }

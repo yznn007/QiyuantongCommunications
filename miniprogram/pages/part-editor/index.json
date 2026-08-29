@@ -1,4 +1,10 @@
 {
   "navigationBarTitleText": "物料编辑",
-  "usingComponents": {}
+  "usingComponents": {
+    "qyt-detail-hero": "../../components/detail-hero/index",
+    "qyt-picker-field": "../../components/picker-field/index",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-input": "tdesign-miniprogram/input/input",
+    "t-textarea": "tdesign-miniprogram/textarea/textarea"
+  }
 }

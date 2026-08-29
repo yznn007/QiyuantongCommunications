@@ -10,100 +10,140 @@
   />
 
   <block wx:elif="{{view}}">
-    <view class="card part-header {{view.archived ? 'archived' : ''}}">
-      <view class="title-row">
-        <text class="part-title">{{view.title}}</text>
-        <text wx:if="{{view.archived}}" class="archived-badge">已归档</text>
-      </view>
-      <text class="muted">{{view.subtitle}}</text>
-      <text wx:if="{{view.description}}" class="description">{{view.description}}</text>
+    <view wx:if="{{view.canEdit}}" class="detail-toolbar">
+      <t-button icon="edit-1" variant="text" theme="primary" bindtap="onEdit">编辑</t-button>
     </view>
-
-    <view class="tabs" aria-role="tablist">
-      <button
-        wx:for="{{view.tabs}}"
-        wx:key="value"
-        class="tab {{view.activeTab === item.value ? 'active' : ''}}"
-        data-tab="{{item.value}}"
-        bindtap="onTabChange"
-        aria-role="tab"
-      >{{item.label}}</button>
-    </view>
-
-    <view wx:if="{{view.activeTab === 'overview'}}" class="section">
-      <view class="card">
-        <view wx:for="{{view.overview.metadata}}" wx:key="label" class="metadata-row">
-          <text class="metadata-label">{{item.label}}</text>
-          <text class="metadata-value">{{item.value}}</text>
+    <t-tabs
+      t-class="detail-tabs"
+      value="{{view.activeTab}}"
+      theme="line"
+      space-evenly
+      bind:change="onTabChange"
+    >
+      <t-tab-panel value="overview" label="详情">
+        <view class="tab-content">
+          <qyt-detail-hero
+            title="{{view.title}}"
+            subtitle="{{view.subtitle}}"
+            description="{{view.description}}"
+            image="{{view.image}}"
+            icon="app"
+            status="{{view.stockLabel}}"
+            statusTheme="success"
+            archived="{{view.archived}}"
+          />
+          <t-cell-group>
+            <t-cell
+              wx:for="{{view.overview.metadata}}"
+              wx:key="id"
+              title="{{item.label}}"
+              description="{{item.description}}"
+              note="{{item.value}}"
+              left-icon="{{item.icon}}"
+            />
+          </t-cell-group>
+          <view wx:if="{{view.overview.flags.length}}" class="flag-list">
+            <t-tag
+              wx:for="{{view.overview.flags}}"
+              wx:key="*this"
+              variant="light"
+            >{{item}}</t-tag>
+          </view>
         </view>
-        <view wx:if="{{view.overview.flags.length}}" class="flag-list">
-          <text wx:for="{{view.overview.flags}}" wx:key="*this" class="flag">{{item}}</text>
+      </t-tab-panel>
+
+      <t-tab-panel value="stockItems" label="库存">
+        <view class="tab-content">
+          <t-dropdown-menu wx:if="{{view.locationFilters.length > 1 || view.statusFilters.length > 1}}">
+            <t-dropdown-item
+              label="库位"
+              value="{{view.filters.locationId}}"
+              options="{{view.locationFilters}}"
+              bind:change="onLocationFilter"
+            />
+            <t-dropdown-item
+              label="状态"
+              value="{{view.filters.statusCode}}"
+              options="{{view.statusFilters}}"
+              bind:change="onStatusFilter"
+            />
+          </t-dropdown-menu>
+          <view wx:if="{{!view.visibleStockItems.length}}" class="empty-copy">没有匹配的库存项</view>
+          <view wx:else class="entity-list">
+            <qyt-entity-card
+              wx:for="{{view.visibleStockItems}}"
+              wx:key="id"
+              title="{{item.title}}"
+              subtitle="{{item.subtitle}}"
+              image="{{item.image}}"
+              icon="{{item.icon}}"
+              value="{{item.value}}"
+              valueTone="success"
+              metadata="{{item.metadata}}"
+              actions="{{item.actions}}"
+              archived="{{item.archived}}"
+              data-stock-item-id="{{item.id}}"
+              bind:tap="onStockTap"
+            />
+          </view>
+          <view wx:if="{{view.stockItemsPage.error}}" class="inline-error">
+            {{view.stockItemsPage.error}}
+          </view>
+          <view wx:if="{{view.stockItemsPage.hasMore}}" class="load-more">
+            <t-button
+              variant="outline"
+              block
+              loading="{{view.stockItemsPage.loading}}"
+              bindtap="onLoadMoreStockItems"
+            >加载更多库存项</t-button>
+          </view>
         </view>
-      </view>
-      <button wx:if="{{view.canReceive}}" class="receive-button" bindtap="onReceive">收货</button>
-    </view>
+      </t-tab-panel>
 
-    <view wx:elif="{{view.activeTab === 'stockItems'}}" class="section">
-      <view class="filters">
-        <picker
-          class="filter-picker"
-          mode="selector"
-          range="{{view.locationFilters}}"
-          range-key="label"
-          bindchange="onLocationFilter"
-        >
-          <view class="filter-value">{{view.filters.locationId || '全部库位'}}</view>
-        </picker>
-        <picker
-          class="filter-picker"
-          mode="selector"
-          range="{{view.statusFilters}}"
-          range-key="label"
-          bindchange="onStatusFilter"
-        >
-          <view class="filter-value">{{view.filters.statusCode || '全部状态'}}</view>
-        </picker>
-      </view>
-      <view wx:if="{{!view.visibleStockItems.length}}" class="card empty-copy">没有匹配的库存项</view>
-      <view wx:else class="stack">
-        <qyt-entity-card
-          wx:for="{{view.visibleStockItems}}"
-          wx:key="id"
-          title="{{item.title}}"
-          subtitle="{{item.subtitle}}"
-          metadata="{{item.metadata}}"
-          actions="{{item.actions}}"
-          archived="{{item.archived}}"
-          data-stock-item-id="{{item.id}}"
-          bind:tap="onStockTap"
-        />
-      </view>
-    </view>
-
-    <view wx:elif="{{view.activeTab === 'history'}}" class="section">
-      <view wx:if="{{view.history.loading}}" class="loading-copy">正在加载历史</view>
-      <qyt-empty-state
-        wx:elif="{{view.history.error}}"
-        state="error"
-        title="历史加载失败"
-        description="{{view.history.error}}"
-        retryText="重新加载"
-        bind:retry="onRetryHistory"
-      />
-      <view wx:elif="{{!view.history.items.length}}" class="card empty-copy">暂无库存历史</view>
-      <view wx:else class="card">
-        <qyt-tracking-timeline items="{{view.history.items}}" />
-      </view>
-    </view>
-
-    <view wx:else class="section">
-      <view wx:if="{{!view.parameters.length}}" class="card empty-copy">暂无参数</view>
-      <view wx:else class="stack">
-        <view wx:for="{{view.parameters}}" wx:key="id" class="card parameter-row">
-          <text>{{item.label}}</text>
-          <text class="parameter-value">{{item.value}}</text>
+      <t-tab-panel value="parameters" label="参数">
+        <view class="tab-content">
+          <view wx:if="{{!view.parameters.length}}" class="empty-copy">暂无参数</view>
+          <t-cell-group wx:else>
+            <t-cell
+              wx:for="{{view.parameters}}"
+              wx:key="id"
+              title="{{item.label}}"
+              description="{{item.description}}"
+              note="{{item.value}}"
+              left-icon="setting-1"
+            />
+          </t-cell-group>
         </view>
-      </view>
-    </view>
+      </t-tab-panel>
+
+      <t-tab-panel value="history" label="历史">
+        <view class="tab-content">
+          <view wx:if="{{view.history.loading}}" class="loading-copy">正在加载历史</view>
+          <qyt-empty-state
+            wx:elif="{{view.history.error}}"
+            state="error"
+            title="历史加载失败"
+            description="{{view.history.error}}"
+            retryText="重新加载"
+            bind:retry="onRetryHistory"
+          />
+          <view wx:elif="{{!view.history.items.length}}" class="empty-copy">暂无库存历史</view>
+          <qyt-tracking-timeline wx:else items="{{view.history.items}}" />
+          <view wx:if="{{view.history.hasMore}}" class="load-more">
+            <t-button variant="outline" block loading="{{view.history.loading}}" bindtap="onLoadMoreHistory">
+              加载更多
+            </t-button>
+          </view>
+        </view>
+      </t-tab-panel>
+    </t-tabs>
+
+    <t-fab
+      wx:if="{{view.canReceive}}"
+      icon="add"
+      text="收货"
+      style="bottom: 144rpx;"
+      bind:click="onReceive"
+    />
   </block>
 </view>

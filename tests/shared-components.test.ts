@@ -8,6 +8,7 @@ const componentsRoot = resolve(root, 'miniprogram/components');
 
 const COMPONENTS = [
   'entity-card',
+  'detail-hero',
   'empty-state',
   'hierarchy-path',
   'permission-actions',
@@ -67,10 +68,29 @@ describe('库存共享组件', () => {
   it('实体卡暴露摘要、动作与归档状态', () => {
     const properties = propertiesOf('entity-card');
     expect([...properties]).toEqual(
-      expect.arrayContaining(['title', 'subtitle', 'metadata', 'actions', 'archived'])
+      expect.arrayContaining([
+        'title',
+        'subtitle',
+        'image',
+        'icon',
+        'value',
+        'metadata',
+        'actions',
+        'archived'
+      ])
     );
     expect(readComponent('entity-card', 'index.wxml')).toContain('bindtap="onTap"');
-    expect(readComponent('entity-card', 'index.wxml')).toContain('catchtap="onAction"');
+    expect(readComponent('entity-card', 'index.wxml')).toContain('catch:tap="onAction"');
+  });
+
+  it('实体详情摘要覆盖图片、状态和可点击关联', () => {
+    const properties = propertiesOf('detail-hero');
+    expect([...properties]).toEqual(
+      expect.arrayContaining(['title', 'subtitle', 'description', 'image', 'icon', 'status'])
+    );
+    const template = readComponent('detail-hero', 'index.wxml');
+    expect(template).toContain('<t-image');
+    expect(template).toContain('<t-tag');
   });
 
   it('数量输入使用字符串变更事件并执行精度校验', () => {
@@ -88,12 +108,14 @@ describe('库存共享组件', () => {
     expect(readComponent('permission-actions', 'index.wxss')).toMatch(/min-height:\s*88rpx/);
   });
 
-  it('追溯时间和数量保持服务端原值', () => {
+  it('追溯记录只渲染格式化数量、动作名称和移动端时间', () => {
     expect(propertiesOf('tracking-timeline').has('items')).toBe(true);
     const template = readComponent('tracking-timeline', 'index.wxml');
-    expect(template).toContain('{{item.occurredAt}}');
-    expect(template).toContain('{{item.deltaAtomic}}');
-    expect(template).not.toMatch(/parseFloat|Number\(item\.delta/);
+    expect(template).toContain('{{item.title}}');
+    expect(template).toContain('{{item.time}}');
+    expect(template).toContain('{{item.delta}}');
+    expect(template).not.toContain('{{item.occurredAt}}');
+    expect(template).not.toContain('{{item.deltaAtomic}}');
   });
 
   it('层级路径支持祖先点击', () => {

@@ -1,9 +1,53 @@
 .access-page {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 20rpx;
+  padding: 32rpx;
+  box-sizing: border-box;
 }
 
-.access-page qyt-empty-state {
+.access-page qyt-empty-state,
+.identity-card {
   width: min(640rpx, 100%);
+}
+
+.identity-card {
+  padding: 28rpx 32rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--qyt-border);
+  border-radius: 16rpx;
+  background: var(--qyt-surface);
+}
+
+.identity-label {
+  display: block;
+  color: var(--qyt-text);
+  font-size: 26rpx;
+  font-weight: 650;
+}
+
+.identity-value {
+  display: block;
+  margin-top: 12rpx;
+  color: var(--qyt-text);
+  font-size: 23rpx;
+  line-height: 1.5;
+  text-align: left;
+  word-break: break-all;
+}
+
+.identity-copy-button {
+  display: block;
+  margin-top: 24rpx;
+}
+
+.identity-tip {
+  display: block;
+  margin-top: 18rpx;
+  color: var(--qyt-muted);
+  font-size: 22rpx;
+  line-height: 1.5;
+  text-align: center;
 }

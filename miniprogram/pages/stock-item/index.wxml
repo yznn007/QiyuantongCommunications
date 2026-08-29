@@ -1,0 +1,93 @@
+<view class="page stock-item-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在加载库存实体</view>
+  <qyt-empty-state
+    wx:elif="{{errorState}}"
+    state="error"
+    title="{{errorState.title}}"
+    description="{{errorState.description}}"
+    retryText="{{errorState.retryText}}"
+    bind:retry="onRetry"
+  />
+
+  <block wx:elif="{{view}}">
+    <t-tabs
+      t-class="detail-tabs"
+      value="{{view.activeTab}}"
+      theme="line"
+      space-evenly
+      bind:change="onTabChange"
+    >
+      <t-tab-panel value="overview" label="详情">
+        <view class="tab-content">
+          <qyt-detail-hero
+            title="{{view.header.title}}"
+            subtitle="{{view.header.subtitle}}"
+            description="{{view.header.description}}"
+            image="{{view.header.image}}"
+            icon="layers"
+            status="{{view.header.status}}"
+            statusTheme="{{view.header.statusTheme}}"
+            archived="{{view.archived}}"
+          />
+          <t-cell-group>
+            <t-cell
+              wx:for="{{view.metadata}}"
+              wx:key="id"
+              title="{{item.label}}"
+              description="{{item.description}}"
+              note="{{item.value}}"
+              left-icon="{{item.icon}}"
+              arrow="{{item.targetId ? true : false}}"
+              hover="{{item.targetId ? true : false}}"
+              data-target="{{item.target}}"
+              data-target-id="{{item.targetId}}"
+              bind:click="onInfoRowTap"
+            />
+          </t-cell-group>
+          <view wx:if="{{!view.commands.length}}" class="empty-copy">当前库存实体为只读状态</view>
+        </view>
+      </t-tab-panel>
+      <t-tab-panel value="history" label="历史">
+        <view class="tab-content history-panel">
+          <view wx:if="{{view.history.loading}}" class="loading-copy">正在加载历史</view>
+          <qyt-empty-state
+            wx:elif="{{view.history.error}}"
+            state="error"
+            title="历史加载失败"
+            description="{{view.history.error}}"
+            retryText="重新加载"
+            bind:retry="onRetryHistory"
+          />
+          <view wx:elif="{{!view.history.items.length}}" class="empty-copy">暂无库存历史</view>
+          <qyt-tracking-timeline wx:else items="{{view.history.items}}" />
+          <view wx:if="{{view.history.hasMore}}" class="load-more">
+            <t-button variant="outline" block loading="{{view.history.loading}}" bindtap="onLoadMoreHistory">
+              加载更多
+            </t-button>
+          </view>
+        </view>
+      </t-tab-panel>
+    </t-tabs>
+
+    <t-fab
+      wx:if="{{view.commands.length}}"
+      icon="ellipsis"
+      text="库存操作"
+      style="bottom: 144rpx;"
+      bind:click="onOpenActions"
+    />
+    <t-action-sheet
+      visible="{{actionSheetVisible}}"
+      items="{{view.commandSheetItems}}"
+      theme="grid"
+      count="3"
+      description="对当前库存实体执行操作"
+      show-cancel
+      cancel-text="取消"
+      bind:selected="onActionSelected"
+      bind:close="onActionSheetClose"
+      bind:cancel="onActionSheetClose"
+      bind:visible-change="onActionSheetVisibleChange"
+    />
+  </block>
+</view>

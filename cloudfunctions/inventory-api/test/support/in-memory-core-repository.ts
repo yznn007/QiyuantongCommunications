@@ -38,6 +38,7 @@ function emptyStore(): CoreStore {
     stockLocations: new Map(),
     stockStatuses: new Map(),
     stockItems: new Map(),
+    mutationCommands: new Map(),
     stockCommands: new Map(),
     stockTracking: new Map(),
     stocktakes: new Map(),
@@ -55,18 +56,61 @@ function cloneStore(store: CoreStore): CoreStore {
   return next;
 }
 
-function matches(
-  value: Record<string, unknown>,
-  where: Record<string, unknown> | undefined
-): boolean {
-  return !where || Object.entries(where).every(([key, expected]) => value[key] === expected);
+function matches(value: Record<string, unknown>, query: CoreListQuery): boolean {
+  if (
+    query.where &&
+    !Object.entries(query.where).every(([key, expected]) => value[key] === expected)
+  ) {
+    return false;
+  }
+  if (
+    query.whereIn &&
+    !Object.entries(query.whereIn).every(([key, expected]) => expected.includes(value[key]))
+  ) {
+    return false;
+  }
+  if (query.whereMissing && !query.whereMissing.every((key) => value[key] === undefined)) {
+    return false;
+  }
+  if (query.search) {
+    const keyword = query.search.keyword.trim().toUpperCase();
+    if (
+      keyword &&
+      !query.search.fields.some((field) =>
+        searchableText(value[field]).toUpperCase().includes(keyword)
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function searchableText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (value instanceof Date) return value.toISOString();
+  return '';
 }
 
 function compareValues(left: unknown, right: unknown): number {
   if (left === right) return 0;
   if (left === undefined) return -1;
   if (right === undefined) return 1;
+  if (typeof left === 'number' && typeof right === 'number') return left - right;
   return comparableText(left).localeCompare(comparableText(right));
+}
+
+function compareByOrdering(
+  left: Record<string, unknown>,
+  right: readonly unknown[],
+  orderBy: readonly [string, 'asc' | 'desc'][]
+): number {
+  for (const [index, [field, direction]] of orderBy.entries()) {
+    const comparison = compareValues(left[field], right[index]);
+    if (comparison !== 0) return direction === 'asc' ? comparison : -comparison;
+  }
+  return 0;
 }
 
 function comparableText(value: unknown): string {
@@ -83,7 +127,7 @@ function listFrom<C extends CoreCollection>(
   query: CoreListQuery
 ): CoreCollectionMap[C][] {
   const values = [...store[collection].values()].filter((value) =>
-    matches(value as unknown as Record<string, unknown>, query.where)
+    matches(value as unknown as Record<string, unknown>, query)
   );
   for (const [field, direction] of [...(query.orderBy ?? [])].reverse()) {
     values.sort((left, right) => {
@@ -94,8 +138,19 @@ function listFrom<C extends CoreCollection>(
       return direction === 'asc' ? comparison : -comparison;
     });
   }
+  const after = query.after;
+  const orderBy = query.orderBy ?? [];
+  if (after && after.length !== orderBy.length) {
+    throw new Error('分页起点必须与排序字段一一对应');
+  }
+  const visibleValues = after
+    ? values.filter(
+        (value) =>
+          compareByOrdering(value as unknown as Record<string, unknown>, after, orderBy) > 0
+      )
+    : values;
   return copy(
-    query.limit === undefined ? values : values.slice(0, query.limit)
+    query.limit === undefined ? visibleValues : visibleValues.slice(0, query.limit)
   ) as unknown as CoreCollectionMap[C][];
 }
 

@@ -1,31 +1,57 @@
 <view class="page category-editor" style="{{appearanceStyle}}">
   <view wx:if="{{loading}}" class="loading-copy">正在读取分类</view>
   <block wx:else>
-    <view class="card">
-      <label class="field-label required">名称</label>
-      <input class="input" value="{{form.name}}" bindinput="setName" />
+    <qyt-detail-hero
+      title="{{form.id ? form.name : '新建分类'}}"
+      subtitle="Part Category"
+      description="{{form.description || '建立适合手机逐层浏览的物料分类'}}"
+      icon="tree-round-dot-vertical"
+    />
 
-      <label class="field-label">描述</label>
-      <textarea class="textarea" value="{{form.description}}" bindinput="setDescription" auto-height />
-
-      <label class="field-label">父分类</label>
-      <picker range="{{parentOptions}}" range-key="name" value="{{parentIndex}}" bindchange="onParentChange">
-        <view class="picker">{{parentOptions[parentIndex].name}}</view>
-      </picker>
+    <view class="form-section">
+      <t-input label="名称" value="{{form.name}}" placeholder="请输入分类名称" bind:change="setName" />
+      <t-textarea
+        label="描述"
+        value="{{form.description}}"
+        placeholder="补充分类范围或用途"
+        maxlength="300"
+        autosize
+        bind:change="setDescription"
+      />
+      <qyt-picker-field
+        title="父分类"
+        note="{{selectedParentName}}"
+        icon="tree-round-dot-vertical"
+        options="{{parentOptions}}"
+        value="{{form.parentId}}"
+        label-key="name"
+        value-key="id"
+        bind:change="onParentChange"
+      />
     </view>
 
     <view class="fixed-actions">
-      <button class="primary-button" loading="{{saving}}" disabled="{{saving}}" bindtap="onSubmit">保存</button>
+      <t-button theme="primary" size="large" block loading="{{saving}}" disabled="{{saving || !canSave}}" bindtap="onSubmit">
+        保存分类
+      </t-button>
     </view>
 
-    <block wx:if="{{form.id}}">
-      <view class="section-title">归档</view>
-      <view class="card danger-card">
-        <label class="field-label required">归档原因</label>
-        <textarea class="textarea" value="{{archiveReason}}" bindinput="setArchiveReason" auto-height />
-        <button class="danger-button" bindtap="onArchiveTap">归档分类</button>
+    <view wx:if="{{form.id && canArchive}}" class="archive-section">
+      <view class="section-title">归档分类</view>
+      <view class="danger-panel">
+        <t-textarea
+          label="归档原因"
+          value="{{archiveReason}}"
+          placeholder="说明为什么停用此分类"
+          maxlength="200"
+          autosize
+          bind:change="setArchiveReason"
+        />
+        <view class="archive-action">
+          <t-button theme="danger" variant="outline" block bindtap="onArchiveTap">归档分类</t-button>
+        </view>
       </view>
-    </block>
+    </view>
     <view class="safe-bottom"></view>
   </block>
 </view>

@@ -1,0 +1,65 @@
+<view class="page admin-list-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在读取用户组</view>
+  <qyt-empty-state
+    wx:elif="{{errorMessage}}"
+    state="error"
+    title="用户组加载失败"
+    description="{{errorMessage}}"
+    retryText="重新加载"
+    bind:retry="onRetry"
+  />
+
+  <block wx:else>
+    <view class="admin-top-actions">
+      <t-button wx:if="{{view.canCreate}}" theme="primary" size="large" block icon="add" bindtap="openCreate">新建用户组</t-button>
+    </view>
+
+    <view wx:if="{{form}}" class="admin-form-panel">
+      <view class="admin-form-title">{{editingGroupId ? '编辑用户组' : '新建用户组'}}</view>
+      <t-input label="名称" value="{{form.name}}" placeholder="用户组名称" bind:change="setName" />
+      <text class="admin-form-hint">点击权限按钮切换授权；蓝色表示已授予。</text>
+      <view wx:for="{{roleOptions}}" wx:key="role" class="permission-group">
+        <text class="permission-role">{{item.label}}</text>
+        <view class="permission-buttons">
+          <t-button
+            wx:for="{{item.permissions}}"
+            wx:for-item="permission"
+            wx:key="value"
+            theme="{{permission.selected ? 'primary' : 'default'}}"
+            variant="{{permission.selected ? 'light' : 'outline'}}"
+            size="small"
+            data-role="{{item.role}}"
+            data-permission="{{permission.value}}"
+            bindtap="togglePermission"
+          >{{permission.label}}</t-button>
+        </view>
+      </view>
+      <view class="admin-form-actions">
+        <t-button variant="outline" block bindtap="closeForm">取消</t-button>
+        <t-button theme="primary" block loading="{{saving}}" disabled="{{saving}}" bindtap="onSubmit">保存</t-button>
+      </view>
+    </view>
+
+    <view wx:if="{{view.items.length}}" class="admin-section">
+      <t-cell-group class="admin-cell-group" theme="card" title="用户组">
+        <t-cell
+          wx:for="{{view.items}}"
+          wx:key="id"
+          title="{{item.title}}"
+          note="{{item.subtitle}}"
+          left-icon="usergroup"
+        >
+          <view slot="description" class="admin-cell-description">
+            <text>{{item.permissions}}</text>
+            <t-tag wx:if="{{item.archived}}" theme="danger" variant="light" size="small">已归档</t-tag>
+            <view wx:if="{{item.canEdit || item.canArchive}}" class="admin-cell-actions">
+              <t-button wx:if="{{item.canEdit}}" variant="outline" size="small" block data-group-id="{{item.id}}" bindtap="openEdit">编辑</t-button>
+              <t-button wx:if="{{item.canArchive}}" theme="danger" variant="outline" size="small" block data-group-id="{{item.id}}" bindtap="onArchive">归档</t-button>
+            </view>
+          </view>
+        </t-cell>
+      </t-cell-group>
+    </view>
+    <view wx:else class="admin-empty-state">暂无用户组</view>
+  </block>
+</view>

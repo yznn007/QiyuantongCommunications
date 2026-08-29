@@ -1,5 +1,5 @@
 <view class="page stock-page" style="{{appearanceStyle}}">
-  <view wx:if="{{loading}}" class="loading-copy">正在加载库存工作台</view>
+  <view wx:if="{{loading}}" class="loading-copy">正在加载库存</view>
   <qyt-empty-state
     wx:elif="{{errorState}}"
     state="error"
@@ -9,68 +9,171 @@
     bind:retry="onRetry"
   />
 
-  <block wx:elif="{{workspace}}">
-    <view class="metrics">
-      <view wx:for="{{workspace.metrics}}" wx:key="label" class="metric-card">
-        <text class="metric-value">{{item.value}}</text>
-        <text class="metric-label">{{item.label}}</text>
-      </view>
-    </view>
+  <t-tabs
+    wx:else
+    t-class="workspace-tabs"
+    value="{{activeTab}}"
+    theme="line"
+    space-evenly
+    bind:change="onTabChange"
+  >
+      <t-tab-panel value="locations" label="库位">
+        <view class="workspace-panel">
+          <qyt-detail-hero
+            title="{{workspace.header.title}}"
+            subtitle="{{workspace.header.subtitle}}"
+            description="{{workspace.header.description}}"
+            icon="layers"
+            status="{{workspace.header.status}}"
+            statusTheme="primary"
+          />
 
-    <view class="quick-actions">
-      <button
-        wx:if="{{workspace.quickActions.createLocation}}"
-        class="quick-action primary"
-        bindtap="onCreateLocation"
-      >新建库位</button>
-      <button
-        wx:if="{{workspace.quickActions.startStocktake}}"
-        class="quick-action"
-        bindtap="onStartStocktake"
-      >发起盘点</button>
-    </view>
+          <view wx:if="{{workspace.quantityGroups.length}}" class="workspace-section">
+            <view class="section-header">
+              <text class="section-label">库存总量</text>
+              <text class="section-description">按计量单位分别显示</text>
+            </view>
+            <t-cell-group>
+              <block wx:for="{{workspace.quantityGroups}}" wx:key="unit" wx:for-item="group">
+                <t-cell
+                  wx:for="{{group.quantities}}"
+                  wx:key="quantityAtomic"
+                  title="{{group.unit}}"
+                  note="{{item.value}}"
+                  left-icon="layers"
+                />
+              </block>
+            </t-cell-group>
+          </view>
 
-    <view wx:if="{{workspace.quantityGroups.length}}" class="section">
-      <view class="section-title">库存分布</view>
-      <view class="card quantity-card">
-        <view wx:for="{{workspace.quantityGroups}}" wx:key="unit" wx:for-item="group" class="quantity-group">
-          <text class="quantity-unit">{{group.unit}}</text>
-          <view class="quantity-values">
-            <text
-              wx:for="{{group.quantities}}"
-              wx:key="quantityAtomic"
-              class="quantity-value"
-            >{{item.value}}</text>
+          <view class="workspace-section">
+            <view class="section-header">
+              <text class="section-label">顶级库位</text>
+              <text class="section-count">{{workspace.topLocations.length}}</text>
+            </view>
+            <view wx:if="{{!workspace.topLocations.length}}" class="empty-copy">暂无启用库位</view>
+            <view wx:else class="entity-list">
+              <qyt-entity-card
+                wx:for="{{workspace.topLocations}}"
+                wx:key="id"
+                title="{{item.title}}"
+                subtitle="{{item.subtitle}}"
+                icon="{{item.icon}}"
+                value="{{item.value}}"
+                metadata="{{item.metadata}}"
+                actions="{{item.actions}}"
+                archived="{{false}}"
+                data-location-id="{{item.id}}"
+                bind:tap="onLocationTap"
+                bind:action="onLocationAction"
+              />
+            </view>
+            <view wx:if="{{nextTopLocationCursor}}" class="load-more">
+              <t-button
+                variant="outline"
+                block
+                loading="{{loadingMoreLocations}}"
+                bindtap="onLoadMoreLocations"
+              >加载更多库位</t-button>
+            </view>
+          </view>
+
+          <view class="workspace-section">
+            <view class="section-header">
+              <text class="section-label">最近追溯</text>
+              <text class="section-count">{{workspace.recentTracking.length}}</text>
+            </view>
+            <view wx:if="{{!workspace.recentTracking.length}}" class="empty-copy">暂无库存流水</view>
+            <qyt-tracking-timeline wx:else items="{{workspace.recentTracking}}" />
           </view>
         </view>
-      </view>
-    </view>
+      </t-tab-panel>
 
-    <view class="section">
-      <view class="section-title">顶级库位</view>
-      <view wx:if="{{!workspace.topLocations.length}}" class="muted">暂无启用库位</view>
-      <view wx:else class="stack">
-        <qyt-entity-card
-          wx:for="{{workspace.topLocations}}"
-          wx:key="id"
-          title="{{item.title}}"
-          subtitle="{{item.subtitle}}"
-          metadata="{{item.metadata}}"
-          actions="{{item.actions}}"
-          archived="{{false}}"
-          data-location-id="{{item.id}}"
-          bind:tap="onLocationTap"
-          bind:action="onLocationAction"
-        />
-      </view>
-    </view>
+      <t-tab-panel value="stockItems" label="库存项">
+        <view class="workspace-panel stock-items-panel">
+          <view class="stock-filter-panel">
+            <t-search
+              value="{{keyword}}"
+              placeholder="搜索库存码、批次或序列号"
+              action="搜索"
+              bind:change="onStockKeywordInput"
+              bind:submit="onStockSearch"
+              bind:action-click="onStockSearch"
+              bind:clear="onStockSearchClear"
+            />
+            <t-dropdown-menu>
+              <t-dropdown-item
+                label="库位"
+                value="{{selectedLocationId}}"
+                options="{{stockLocationFilters}}"
+                bind:change="onStockLocationFilter"
+              />
+              <t-dropdown-item
+                label="状态"
+                value="{{selectedStatusCode}}"
+                options="{{stockStatusFilters}}"
+                bind:change="onStockStatusFilter"
+              />
+            </t-dropdown-menu>
+          </view>
+          <view class="section-header">
+            <view>
+              <text class="section-label">全部库存项</text>
+              <text class="section-description">按物料与库位浏览实际库存</text>
+            </view>
+            <text class="section-count">{{workspace.stockItems.length}}</text>
+          </view>
+          <view wx:if="{{!workspace.stockItems.length}}" class="empty-copy">暂无库存项</view>
+          <view wx:else class="entity-list">
+            <qyt-entity-card
+              wx:for="{{workspace.stockItems}}"
+              wx:key="id"
+              title="{{item.title}}"
+              subtitle="{{item.subtitle}}"
+              image="{{item.image}}"
+              icon="{{item.icon}}"
+              value="{{item.value}}"
+              valueTone="success"
+              status="{{item.status}}"
+              metadata="{{item.metadata}}"
+              actions="{{item.actions}}"
+              archived="{{item.archived}}"
+              data-stock-item-id="{{item.id}}"
+              bind:tap="onStockItemTap"
+              bind:action="onStockItemAction"
+            />
+          </view>
+          <view wx:if="{{nextStockItemCursor}}" class="load-more">
+            <t-button
+              variant="outline"
+              block
+              loading="{{loadingMoreStockItems}}"
+              bindtap="onLoadMoreStockItems"
+            >加载更多库存项</t-button>
+          </view>
+        </view>
+      </t-tab-panel>
+  </t-tabs>
 
-    <view class="section">
-      <view class="section-title">最近追溯</view>
-      <view wx:if="{{!workspace.recentTracking.length}}" class="muted">暂无库存流水</view>
-      <view wx:else class="card">
-        <qyt-tracking-timeline items="{{workspace.recentTracking}}" />
-      </view>
-    </view>
-  </block>
+  <t-fab
+    wx:if="{{workspace && workspace.quickActionItems.length}}"
+    icon="ellipsis"
+    text="库存操作"
+    style="bottom: 144rpx;"
+    bind:click="onOpenActions"
+  />
+  <t-action-sheet
+    wx:if="{{workspace}}"
+    visible="{{actionSheetVisible}}"
+    items="{{workspace.quickActionItems}}"
+    theme="grid"
+    count="2"
+    description="库存工作区操作"
+    show-cancel
+    cancel-text="取消"
+    bind:selected="onActionSelected"
+    bind:close="onActionSheetClose"
+    bind:cancel="onActionSheetClose"
+    bind:visible-change="onActionSheetVisibleChange"
+  />
 </view>

@@ -1,11 +1,12 @@
 <view class="quantity-field {{disabled ? 'disabled' : ''}}">
-  <input
+  <t-input
     class="quantity-input"
     type="digit"
     value="{{value}}"
     disabled="{{disabled}}"
-    bindinput="onInput"
     placeholder="0"
+    status="{{errorText ? 'error' : 'default'}}"
+    tips="{{errorText}}"
+    bind:change="onInput"
   />
-  <text wx:if="{{errorText}}" class="quantity-error">{{errorText}}</text>
 </view>

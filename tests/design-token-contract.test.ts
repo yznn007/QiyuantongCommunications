@@ -44,24 +44,30 @@ describe('全局外观与尺寸约束', () => {
     }
   });
 
-  it('悬浮胶囊导航跟随主题变量且外壳保持透明单层', () => {
+  it('移动端底部导航跟随主题变量并保持全宽单层', () => {
     const style = readFileSync(resolve(root, 'miniprogram/custom-tab-bar/index.wxss'), 'utf8');
     expect(style).toContain('--td-tab-bar-bg-color: var(--qyt-surface)');
     expect(style).toContain('--td-tab-bar-active-color: var(--qyt-brand)');
-    expect(style).toMatch(/\.floating-tab-shell[\s\S]*background:\s*transparent/);
+    expect(style).toMatch(/\.mobile-tab-shell[\s\S]*left:\s*0/);
+    expect(style).toMatch(/\.mobile-tab-shell[\s\S]*right:\s*0/);
+    expect(style).toMatch(/\.mobile-tab-shell[\s\S]*background:\s*var\(--qyt-surface\)/);
   });
 
-  it('分类页批量模式使用页内普通操作栏并跟随主题变量', () => {
-    const style = readFileSync(resolve(root, 'miniprogram/pages/categories/index.wxss'), 'utf8');
-    expect(style).not.toContain('.inline-batch-status');
-    expect(style).not.toContain('.batch-selection-toolbar');
-    expect(style).not.toContain('.inline-stock-type');
-    expect(style).toContain('.inline-batch-actions');
-    expect(style).toContain('.inline-batch-select');
-    expect(style).toContain('.inline-batch-buttons');
-    expect(style).toContain('.batch-item-selected');
-    expect(style).toMatch(/\.batch-inline-check[\s\S]*--td-checkbox-bg-color:\s*transparent/);
-    expect(style).toMatch(/\.inline-batch-actions[\s\S]*background:\s*var\(--qyt-surface\)/);
-    expect(style).not.toMatch(/\.inline-batch-actions[\s\S]*border-radius:\s*999/);
+  it('物料工作区的顶部 Tab、搜索与分类筛选跟随主题变量', () => {
+    const template = readFileSync(resolve(root, 'miniprogram/pages/parts/index.wxml'), 'utf8');
+    const config = readFileSync(resolve(root, 'miniprogram/pages/parts/index.json'), 'utf8');
+    const style = readFileSync(resolve(root, 'miniprogram/pages/parts/index.wxss'), 'utf8');
+    expect(template).toContain('<t-search');
+    expect(template).toContain('<t-button');
+    expect(template).toContain('<t-tabs');
+    expect(template).toContain('<t-dropdown-menu');
+    expect(config).toContain('tdesign-miniprogram/search/search');
+    expect(config).toContain('tdesign-miniprogram/button/button');
+    expect(config).toContain('tdesign-miniprogram/tabs/tabs');
+    expect(config).toContain('tdesign-miniprogram/dropdown-menu/dropdown-menu');
+    expect(style).toContain('--td-tab-nav-bg-color: var(--qyt-brand)');
+    expect(style).toContain('--td-dropdown-menu-bg-color: var(--qyt-surface)');
+    expect(style).not.toContain('.category-chip');
+    expect(style).not.toMatch(/\.search-input[\s\S]*background:\s*#/);
   });
 });

@@ -31,7 +31,20 @@ Page({
 
     this.setData({
       checking: false,
-      accessState: buildAccessState(result.data.state)
+      accessState: buildAccessState(result.data.state, result.data.openid)
+    });
+  },
+  copyOpenid() {
+    const openid = this.data.accessState.openid;
+    if (!openid) return;
+    wx.setClipboardData({
+      data: openid,
+      success: () => {
+        void wx.showToast({ title: 'OpenID 已复制', icon: 'success' });
+      },
+      fail: () => {
+        void wx.showToast({ title: '复制失败，请长按选择', icon: 'none' });
+      }
     });
   }
 });

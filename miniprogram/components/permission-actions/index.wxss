@@ -5,15 +5,9 @@
 }
 
 .permission-action {
+  display: block;
   min-height: 88rpx;
   margin: 0;
-  padding: 0 32rpx;
-  border: 1rpx solid var(--qyt-brand-soft);
-  border-radius: 16rpx;
-  background: var(--qyt-brand-soft);
-  color: var(--qyt-brand);
-  line-height: 86rpx;
-  font-size: 26rpx;
 }
 
 .permission-actions.disabled {

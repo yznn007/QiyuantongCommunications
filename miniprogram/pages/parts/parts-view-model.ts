@@ -1,14 +1,30 @@
-import type { PartCategoryDto, PartDto, TrackingMode } from '../../models/core-api';
+import type { CrudPermission, PartCategoryDto, PartDto, TrackingMode } from '../../models/core-api';
+
+type WorkspaceRoles = Partial<Record<string, CrudPermission[]>>;
 
 export interface CategoryOption {
-  id: string;
+  value: string;
   label: string;
+}
+
+export interface CategoryCard {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+  value: string;
+  metadata: Array<{ label: string; value: string }>;
+  actions: Array<{ id: string; label: string }>;
+  archived: boolean;
 }
 
 export interface PartCard {
   id: string;
   title: string;
   subtitle: string;
+  image: string;
+  icon: string;
+  value: string;
   metadata: Array<{ label: string; value: string }>;
   actions: Array<{ id: string; label: string }>;
   archived: boolean;
@@ -17,8 +33,15 @@ export interface PartCard {
 export interface PartsWorkspaceState {
   keyword: string;
   selectedCategoryId: string;
+  selectedCategoryLabel: string;
   categoryOptions: CategoryOption[];
+  categoryCards: CategoryCard[];
   partCards: PartCard[];
+  permissions: {
+    canCreateCategory: boolean;
+    canEditCategory: boolean;
+    canCreatePart: boolean;
+  };
 }
 
 const TRACKING_LABELS: Record<TrackingMode, string> = {
@@ -70,9 +93,16 @@ export function createPartsWorkspaceState(input: {
   parts: PartDto[];
   keyword?: string;
   selectedCategoryId?: string;
+  roles?: WorkspaceRoles;
 }): PartsWorkspaceState {
   const keyword = input.keyword?.trim().toLowerCase() ?? '';
   const selectedCategoryId = input.selectedCategoryId ?? 'all';
+  const roles = input.roles ?? {};
+  const permissions = {
+    canCreateCategory: (roles.partCategory ?? []).includes('add'),
+    canEditCategory: (roles.partCategory ?? []).includes('change'),
+    canCreatePart: (roles.part ?? []).includes('add')
+  };
   const categoriesById = new Map(input.categories.map((category) => [category.id, category]));
   const allowedCategories =
     selectedCategoryId === 'all' ? undefined : descendantIds(selectedCategoryId, input.categories);
@@ -88,23 +118,47 @@ export function createPartsWorkspaceState(input: {
     })
     .map((item) => ({
       id: item.id,
-      title: item.name,
-      subtitle: item.ipn + ' · ' + item.revision,
+      title: item.ipn || item.name,
+      subtitle: item.name + (item.revision ? ' · ' + item.revision : ''),
+      image: item.imageFileId ?? '',
+      icon: 'app',
+      value: item.stock ? item.stock.value + ' ' + item.unit : '库存待加载',
       metadata: [
         { label: '单位', value: item.unit },
-        { label: '库存实体', value: String(item.activeStockItemCount) },
         { label: '追踪方式', value: TRACKING_LABELS[item.trackingMode] }
       ],
       actions: [{ id: 'open', label: '查看' }],
       archived: item.archivedAt !== undefined
     }));
-  const categoryOptions: CategoryOption[] = [{ id: 'all', label: '全部分类' }];
+  const categoryOptions: CategoryOption[] = [{ value: 'all', label: '全部分类' }];
   for (const category of input.categories) {
     categoryOptions.push({
-      id: category.id,
+      value: category.id,
       label: categoryPath(category.id, categoriesById).join(' / ')
     });
   }
+  const categoryCards = input.categories
+    .map((category) => ({
+      id: category.id,
+      title: category.name,
+      subtitle: categoryPath(category.id, categoriesById).join(' / '),
+      icon: 'folder-open',
+      value: String(category.activePartCount),
+      metadata: [{ label: '子分类', value: String(category.activeChildCount) }],
+      actions: permissions.canEditCategory ? [{ id: 'edit', label: '编辑' }] : [],
+      archived: category.archivedAt !== undefined
+    }))
+    .sort((left, right) => left.subtitle.localeCompare(right.subtitle, 'zh-Hans-CN'));
+  const selectedCategoryLabel =
+    categoryOptions.find((option) => option.value === selectedCategoryId)?.label ?? '全部分类';
 
-  return { keyword, selectedCategoryId, categoryOptions, partCards };
+  return {
+    keyword,
+    selectedCategoryId,
+    selectedCategoryLabel,
+    categoryOptions,
+    categoryCards,
+    partCards,
+    permissions
+  };
 }

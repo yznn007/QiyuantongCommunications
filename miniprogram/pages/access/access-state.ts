@@ -6,6 +6,7 @@ export interface AccessUiState {
   description: string;
   retryText: string;
   showRawIdentity: boolean;
+  openid?: string;
 }
 
 const ACCESS_COPY = {
@@ -27,13 +28,15 @@ const ACCESS_COPY = {
   }
 } as const;
 
-export function buildAccessState(status: AccessStatus): AccessUiState {
+export function buildAccessState(status: AccessStatus, openid?: string): AccessUiState {
   const copy = ACCESS_COPY[status];
+  const normalizedOpenid = openid?.trim();
   return {
     status,
     title: copy.title,
     description: copy.description,
     retryText: status === 'loading' ? '刷新中' : '重新检查',
-    showRawIdentity: false
+    showRawIdentity: status === 'pendingInvite' && Boolean(normalizedOpenid),
+    ...(status === 'pendingInvite' && normalizedOpenid ? { openid: normalizedOpenid } : {})
   };
 }

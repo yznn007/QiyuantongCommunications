@@ -1,0 +1,40 @@
+<view class="page admin-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在读取管理权限</view>
+  <qyt-empty-state
+    wx:elif="{{errorMessage}}"
+    state="error"
+    title="管理中心加载失败"
+    description="{{errorMessage}}"
+    retryText="重新加载"
+    bind:retry="onRetry"
+  />
+  <block wx:else>
+    <qyt-detail-hero
+      title="管理中心"
+      subtitle="系统配置"
+      description="按领域维护成员权限、库存状态与参数模板"
+      icon="setting"
+    />
+    <t-cell-group wx:if="{{items.length}}" theme="card">
+      <t-cell
+        wx:for="{{items}}"
+        wx:key="id"
+        title="{{item.title}}"
+        description="{{item.description}}"
+        left-icon="{{item.icon}}"
+        arrow
+        hover
+        data-url="{{item.url}}"
+        bind:click="openEntry"
+      />
+    </t-cell-group>
+    <qyt-empty-state
+      wx:else
+      state="forbidden"
+      title="没有管理权限"
+      description="请联系管理员分配对应领域权限"
+      retryText="返回"
+      bind:retry="onRetry"
+    />
+  </block>
+</view>

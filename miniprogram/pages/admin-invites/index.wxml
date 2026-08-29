@@ -1,0 +1,80 @@
+<view class="page admin-list-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在读取邀请与成员</view>
+  <qyt-empty-state
+    wx:elif="{{errorMessage}}"
+    state="error"
+    title="邀请与成员加载失败"
+    description="{{errorMessage}}"
+    retryText="重新加载"
+    bind:retry="onRetry"
+  />
+
+  <block wx:else>
+    <view class="admin-top-actions">
+      <t-button wx:if="{{view.canCreate}}" theme="primary" size="large" block icon="user-add" bindtap="openCreate">新建邀请</t-button>
+    </view>
+
+    <view wx:if="{{form}}" class="admin-form-panel">
+      <view class="admin-form-title">新建邀请</view>
+      <t-input label="目标 OpenID" value="{{form.targetOpenid}}" placeholder="粘贴对方 OpenID" bind:change="setOpenid" />
+      <text class="admin-form-hint">OpenID 只提交给云函数，用于匹配受邀用户。</text>
+      <text class="group-label">用户组</text>
+      <view class="group-options">
+        <t-button
+          wx:for="{{groupOptions}}"
+          wx:key="id"
+          theme="{{item.selected ? 'primary' : 'default'}}"
+          variant="{{item.selected ? 'light' : 'outline'}}"
+          size="small"
+          data-group-id="{{item.id}}"
+          bindtap="toggleGroup"
+        >{{item.name}}</t-button>
+      </view>
+      <view class="admin-form-actions">
+        <t-button variant="outline" block bindtap="closeForm">取消</t-button>
+        <t-button theme="primary" block loading="{{saving}}" disabled="{{saving}}" bindtap="submitInvite">发送邀请</t-button>
+      </view>
+    </view>
+
+    <view wx:if="{{view.invites.length}}" class="admin-section">
+      <t-cell-group class="admin-cell-group" theme="card" title="邀请记录">
+        <t-cell
+          wx:for="{{view.invites}}"
+          wx:key="id"
+          title="{{item.title}}"
+          note="{{item.subtitle}}"
+          left-icon="mail"
+        >
+          <view slot="description" class="admin-cell-description">
+            <text>{{item.groupText}}</text>
+            <view wx:if="{{item.canCancel}}" class="admin-cell-actions">
+              <t-button theme="danger" variant="outline" size="small" block data-invite-id="{{item.id}}" bindtap="cancelInvite">取消邀请</t-button>
+            </view>
+          </view>
+        </t-cell>
+      </t-cell-group>
+    </view>
+    <view wx:else class="admin-empty-state">暂无邀请记录</view>
+
+    <view wx:if="{{view.users.length}}" class="admin-section">
+      <t-cell-group class="admin-cell-group" theme="card" title="成员">
+        <t-cell
+          wx:for="{{view.users}}"
+          wx:key="id"
+          title="{{item.title}}"
+          description="{{item.subtitle}} · {{item.activeLabel}}"
+          left-icon="user"
+        >
+          <t-switch
+            slot="note"
+            value="{{item.active}}"
+            disabled="{{!item.canToggle || saving}}"
+            data-user-id="{{item.id}}"
+            bind:change="toggleUser"
+          />
+        </t-cell>
+      </t-cell-group>
+    </view>
+    <view wx:else class="admin-empty-state">暂无成员</view>
+  </block>
+</view>

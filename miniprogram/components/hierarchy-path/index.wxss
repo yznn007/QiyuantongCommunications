@@ -2,7 +2,11 @@
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 88rpx;
+  min-height: 72rpx;
+  box-sizing: border-box;
+  padding: 0 24rpx;
+  border-bottom: 1rpx solid var(--qyt-border);
+  background: var(--qyt-surface);
   white-space: nowrap;
 }
 
@@ -10,9 +14,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 56rpx;
-  padding: 0 14rpx;
-  border-radius: 14rpx;
-  background: var(--qyt-surface-muted);
+  padding: 0 8rpx;
   color: var(--qyt-brand);
   font-size: 24rpx;
 }

@@ -1,8 +1,19 @@
 {
   "navigationBarTitleText": "库位详情",
   "usingComponents": {
+    "qyt-detail-hero": "../../components/detail-hero/index",
     "qyt-empty-state": "../../components/empty-state/index",
     "qyt-entity-card": "../../components/entity-card/index",
-    "qyt-hierarchy-path": "../../components/hierarchy-path/index"
+    "qyt-hierarchy-path": "../../components/hierarchy-path/index",
+    "qyt-picker-field": "../../components/picker-field/index",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-cell": "tdesign-miniprogram/cell/cell",
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group",
+    "t-fab": "tdesign-miniprogram/fab/fab",
+    "t-input": "tdesign-miniprogram/input/input",
+    "t-switch": "tdesign-miniprogram/switch/switch",
+    "t-tab-panel": "tdesign-miniprogram/tab-panel/tab-panel",
+    "t-tabs": "tdesign-miniprogram/tabs/tabs",
+    "t-textarea": "tdesign-miniprogram/textarea/textarea"
   }
 }

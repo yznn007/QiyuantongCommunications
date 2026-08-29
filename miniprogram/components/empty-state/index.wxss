@@ -1,56 +1,20 @@
 .empty-state {
   display: flex;
+  min-height: 360rpx;
+  box-sizing: border-box;
   flex-direction: column;
   align-items: center;
-  min-height: 360rpx;
-  padding: 48rpx 32rpx;
-  border: 1rpx solid var(--qyt-border);
-  border-radius: 16rpx;
-  background: var(--qyt-surface);
+  justify-content: center;
+  padding: 48rpx 24rpx;
   text-align: center;
 }
 
-.state-symbol {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 108rpx;
-  min-height: 88rpx;
-  padding: 0 20rpx;
-  border-radius: 50%;
-  background: var(--qyt-brand-soft);
-  color: var(--qyt-brand);
-  font-size: 22rpx;
-}
-
-.state-forbidden .state-symbol,
-.state-error .state-symbol {
-  background: var(--qyt-danger-soft);
-  color: var(--qyt-danger);
-}
-
-.empty-title {
-  margin-top: 24rpx;
-  color: var(--qyt-text);
-  font-size: 30rpx;
-  font-weight: 650;
-}
-
-.empty-description {
-  margin-top: 10rpx;
-  color: var(--qyt-muted);
-  font-size: 26rpx;
+.empty-state t-result {
+  display: block;
 }
 
 .retry-button {
+  display: block;
   min-width: 220rpx;
-  min-height: 88rpx;
-  margin: 34rpx 0 0;
-  padding: 0 36rpx;
-  border: 0;
-  border-radius: 16rpx;
-  background: var(--qyt-brand);
-  color: #fff;
-  line-height: 86rpx;
-  font-size: 26rpx;
+  margin-top: 34rpx;
 }

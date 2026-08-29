@@ -7,6 +7,7 @@ import type {
   CountStocktakePayload,
   DashboardDto,
   MergeStockPayload,
+  PageDto,
   PartCategoryDto,
   PartDetailDto,
   PartDto,
@@ -87,6 +88,15 @@ export const coreInventoryApi = {
   }): Promise<ApiResult<PartDto[]>> {
     return read('parts.list', payload);
   },
+  listPartsPage(payload: {
+    categoryId?: string;
+    keyword?: string;
+    includeArchived?: boolean;
+    cursor?: string;
+    limit?: number;
+  }): Promise<ApiResult<PageDto<PartDto>>> {
+    return read('parts.page', payload);
+  },
   getPart(payload: { id: string }): Promise<ApiResult<PartDetailDto>> {
     return read('parts.get', payload);
   },
@@ -121,6 +131,15 @@ export const coreInventoryApi = {
 
   listLocations(payload: { includeArchived?: boolean }): Promise<ApiResult<StockLocationDto[]>> {
     return read('stockLocations.list', payload);
+  },
+  listLocationsPage(payload: {
+    parentId?: string;
+    keyword?: string;
+    includeAll?: boolean;
+    cursor?: string;
+    limit?: number;
+  }): Promise<ApiResult<PageDto<StockLocationDto>>> {
+    return read('stockLocations.page', payload);
   },
   getLocation(payload: { id: string }): Promise<ApiResult<StockLocationDetailDto>> {
     return read('stockLocations.get', payload);
@@ -167,9 +186,22 @@ export const coreInventoryApi = {
   listStockItems(payload: {
     partId?: string;
     locationId?: string;
+    statusCode?: string;
+    keyword?: string;
     includeArchived?: boolean;
   }): Promise<ApiResult<StockItemDto[]>> {
     return read('stockItems.list', payload);
+  },
+  listStockItemsPage(payload: {
+    partId?: string;
+    locationId?: string;
+    statusCode?: string;
+    keyword?: string;
+    includeArchived?: boolean;
+    cursor?: string;
+    limit?: number;
+  }): Promise<ApiResult<PageDto<StockItemDto>>> {
+    return read('stockItems.page', payload);
   },
   getStockItem(payload: { id: string }): Promise<ApiResult<StockItemDetailDto>> {
     return read('stockItems.get', payload);
@@ -245,7 +277,8 @@ export const coreInventoryApi = {
     stockItemId?: string;
     partId?: string;
     limit?: number;
-  }): Promise<ApiResult<{ items: StockTrackingDto[] }>> {
+    cursor?: string;
+  }): Promise<ApiResult<PageDto<StockTrackingDto>>> {
     return read('stockTracking.list', payload);
   },
 

@@ -2,7 +2,7 @@
 
 本说明用于新的核心库存后端。它不会迁移、转换或清空旧版遗留集合；任何生产数据清理都必须另行获得明确授权。
 
-新后端与旧小程序页面不兼容。请先在测试环境完成新前端联调和真机验收，只有两者准备完成后才可以同步切换生产环境。
+新后端与旧小程序页面不兼容。发布顺序必须是：先部署 `inventory-api`，再在微信开发者工具构建 npm 并上传体验版，最后完成真机验收；自动化验证不能替代这些步骤。请先在测试环境完成新前端联调和真机验收，只有两者准备完成后才可以同步切换生产环境。
 
 ## 1. 创建测试云环境
 
@@ -16,7 +16,7 @@
 
 - 初始化与访问控制：`inventory_meta`、`users`、`user_groups`、`user_group_memberships`、`user_invites`、`identity_claims`
 - 物料与参数：`part_categories`、`parts`、`parameter_templates`、`category_parameter_defaults`、`part_parameters`
-- 库存：`stock_locations`、`stock_statuses`、`stock_items`、`stock_commands`、`stock_tracking`
+- 库存：`stock_locations`、`stock_statuses`、`stock_items`、`mutation_commands`、`stock_commands`、`stock_tracking`
 - 盘点：`stocktakes`、`stocktake_lines`
 
 把每一个集合的客户端权限设为“所有用户不可读写”。根目录 [database.rules.json](../database.rules.json) 必须保持：
@@ -72,13 +72,17 @@ npm run build:cloud
 
 部署后，用配置的首位所有者账号进入**新前端**。首次 `bootstrap` 会创建系统所有者、系统所有者组、完整角色权限，以及默认的可用和隔离库存状态。
 
-## 5. 立即移除初始化变量
+## 5. 构建并上传小程序体验版
+
+云函数部署成功后，在微信开发者工具中执行“构建 npm”，确认构建产物更新，再上传小程序体验版。体验版必须连接同一个测试云环境，并使用新前端页面树；不要只上传小程序代码而跳过云函数部署。
+
+## 6. 立即移除初始化变量
 
 确认首位所有者已经成功进入后，从云函数环境变量中删除 `INITIAL_OWNER_OPENID`，并重新部署云函数使配置生效。
 
 之后的用户由管理员创建邀请、分配用户组和管理角色权限；不要重新设置该变量来获得管理员权限。
 
-## 6. 真机验收
+## 7. 真机验收
 
 在测试环境真机验证以下项目：
 

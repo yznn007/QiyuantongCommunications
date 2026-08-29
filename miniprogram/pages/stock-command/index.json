@@ -1,0 +1,15 @@
+{
+  "navigationBarTitleText": "库存操作",
+  "usingComponents": {
+    "qyt-detail-hero": "../../components/detail-hero/index",
+    "qyt-empty-state": "../../components/empty-state/index",
+    "qyt-picker-field": "../../components/picker-field/index",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-cell": "tdesign-miniprogram/cell/cell",
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group",
+    "t-checkbox": "tdesign-miniprogram/checkbox/checkbox",
+    "t-checkbox-group": "tdesign-miniprogram/checkbox-group/checkbox-group",
+    "t-input": "tdesign-miniprogram/input/input",
+    "t-textarea": "tdesign-miniprogram/textarea/textarea"
+  }
+}

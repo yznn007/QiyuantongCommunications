@@ -18,6 +18,10 @@ const TRACKING_MODES = [
   { value: 'serial', label: '序列号追踪' }
 ] as const;
 
+interface PickerFieldChangeEvent {
+  detail: { value: string; label: string };
+}
+
 Page({
   data: {
     appearanceStyle: initialAppearance.style,
@@ -26,12 +30,15 @@ Page({
     partId: '',
     form: initializePartForm(null),
     editingPart: null as PartDto | null,
-    categories: [] as PartCategoryDto[],
-    categoryIndex: 0,
+    categoryOptions: [{ id: '', name: '未分类' }] as Array<Pick<PartCategoryDto, 'id' | 'name'>>,
+    selectedCategoryName: '未分类' as string,
     trackingModes: TRACKING_MODES,
-    trackingIndex: 0,
+    selectedTrackingName: TRACKING_MODES[0].label as string,
     trackingHint: trackingModeHint('none'),
-    archiveReason: ''
+    archiveReason: '',
+    saveRequestId: '',
+    canSave: false,
+    canArchive: false
   },
 
   onLoad(options: Record<string, string | undefined>) {
@@ -45,6 +52,16 @@ Page({
 
   async load() {
     this.setData({ loading: true });
+    const bootstrapResult = await coreInventoryApi.bootstrap();
+    if (!bootstrapResult.ok) {
+      this.setData({ loading: false });
+      void wx.showToast({ title: bootstrapResult.error.message, icon: 'none' });
+      return;
+    }
+    if (bootstrapResult.data.state !== 'ready') {
+      void wx.redirectTo({ url: '/pages/access/index' });
+      return;
+    }
     const categoriesResult = await coreInventoryApi.listCategories({});
     if (!categoriesResult.ok) {
       this.setData({ loading: false });
@@ -58,7 +75,11 @@ Page({
         loading: false,
         form: initializePartForm(null),
         editingPart: null,
-        categories: categoriesResult.data
+        categoryOptions: [{ id: '', name: '未分类' }, ...categoriesResult.data],
+        selectedCategoryName: '未分类',
+        selectedTrackingName: TRACKING_MODES[0].label,
+        canSave: (bootstrapResult.data.roles.part ?? []).includes('add'),
+        canArchive: false
       });
       return;
     }
@@ -72,19 +93,18 @@ Page({
 
     const editingPart = partResult.data.part;
     const form = initializePartForm(editingPart);
-    const categoryIndex = Math.max(
-      0,
-      categoriesResult.data.findIndex((item) => item.id === form.categoryId)
-    );
-    const trackingIndex = TRACKING_MODES.findIndex((item) => item.value === form.trackingMode);
+    const selectedCategory = categoriesResult.data.find((item) => item.id === form.categoryId);
+    const selectedTracking = TRACKING_MODES.find((item) => item.value === form.trackingMode);
     this.setData({
       loading: false,
       form,
       editingPart,
-      categories: categoriesResult.data,
-      categoryIndex,
-      trackingIndex: trackingIndex < 0 ? 0 : trackingIndex,
-      trackingHint: trackingModeHint(form.trackingMode)
+      categoryOptions: [{ id: '', name: '未分类' }, ...categoriesResult.data],
+      selectedCategoryName: selectedCategory?.name ?? '未分类',
+      selectedTrackingName: selectedTracking?.label ?? TRACKING_MODES[0].label,
+      trackingHint: trackingModeHint(form.trackingMode),
+      canSave: partResult.data.allowedActions.includes('change'),
+      canArchive: partResult.data.allowedActions.includes('delete')
     });
   },
 
@@ -95,25 +115,21 @@ Page({
     });
   },
 
-  onCategoryChange(event: WechatMiniprogram.PickerChange) {
-    const value = event.detail.value;
-    const index = Number(Array.isArray(value) ? value[0] : value);
-    const category = this.data.categories[index];
+  onCategoryChange(event: PickerFieldChangeEvent) {
+    const category = this.data.categoryOptions.find((item) => item.id === event.detail.value);
     this.setData({
-      categoryIndex: index,
+      selectedCategoryName: category?.name ?? '未分类',
       form: { ...this.data.form, categoryId: category?.id ?? '' }
     });
   },
 
-  onTrackingChange(event: WechatMiniprogram.PickerChange) {
-    const value = event.detail.value;
-    const index = Number(Array.isArray(value) ? value[0] : value);
-    const mode = TRACKING_MODES[index]?.value;
-    if (mode) {
+  onTrackingChange(event: PickerFieldChangeEvent) {
+    const selected = TRACKING_MODES.find((item) => item.value === event.detail.value);
+    if (selected) {
       this.setData({
-        trackingIndex: index,
-        form: { ...this.data.form, trackingMode: mode },
-        trackingHint: trackingModeHint(mode)
+        selectedTrackingName: selected.label,
+        form: { ...this.data.form, trackingMode: selected.value },
+        trackingHint: trackingModeHint(selected.value)
       });
     }
   },
@@ -123,7 +139,7 @@ Page({
   },
 
   async onSubmit() {
-    if (this.data.saving) return;
+    if (this.data.saving || !this.data.canSave) return;
     const result = buildPartSavePayload(this.data.form, this.data.editingPart);
     if (!result.ok) {
       const message = Object.values(result.errors)[0] ?? '表单填写无效';
@@ -132,18 +148,23 @@ Page({
     }
 
     this.setData({ saving: true });
-    const saveResult = await coreInventoryApi.savePart({ payload: result.payload });
+    const saveResult = await coreInventoryApi.savePart({
+      ...(this.data.saveRequestId ? { requestId: this.data.saveRequestId } : {}),
+      payload: result.payload
+    });
     this.setData({ saving: false });
     if (!saveResult.ok) {
+      this.setData({ saveRequestId: saveResult.requestId });
       void wx.showToast({ title: saveResult.error.message, icon: 'none' });
       return;
     }
+    this.setData({ saveRequestId: '' });
     await wx.redirectTo({ url: routes.part(saveResult.data.id) });
   },
 
   onArchiveTap() {
     const editingPart = this.data.editingPart;
-    if (!editingPart) return;
+    if (!editingPart || !this.data.canArchive) return;
     wx.showModal({
       title: '归档物料',
       content: '将归档“' + editingPart.name + '”。归档不是删除，可在需要时恢复。',

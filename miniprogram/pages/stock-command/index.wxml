@@ -1,0 +1,212 @@
+<view class="page command-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在准备库存操作</view>
+  <qyt-empty-state
+    wx:elif="{{errorMessage}}"
+    state="error"
+    title="无法初始化"
+    description="{{errorMessage}}"
+    retryText="返回"
+    bind:retry="onBack"
+  />
+
+  <block wx:else>
+    <qyt-detail-hero
+      wx:if="{{context}}"
+      title="{{context.title}}"
+      subtitle="{{context.subtitle}}"
+      description="{{context.description}}"
+      image="{{context.image}}"
+      icon="layers"
+      status="{{context.status}}"
+      statusTheme="{{context.statusTheme}}"
+    />
+
+    <view class="operation-heading">
+      <text class="operation-title">{{title}}</text>
+      <text class="operation-copy">按页面所示对象执行操作，提交前会校验当前库存状态。</text>
+    </view>
+
+    <qyt-picker-field
+      wx:if="{{needsPart}}"
+      title="物料"
+      note="{{selectedPartName || '请选择物料'}}"
+      icon="app"
+      options="{{parts}}"
+      value="{{selectedPartId}}"
+      label-key="name"
+      value-key="id"
+      required
+      bind:change="onPartChange"
+    />
+    <t-cell
+      wx:if="{{needsPart && nextPartCursor}}"
+      title="加载更多物料"
+      note="{{loadingMoreParts ? '正在加载' : '继续选择'}}"
+      left-icon="more"
+      arrow
+      bind:click="onLoadMoreParts"
+    />
+
+    <block wx:if="{{state}}">
+      <t-cell-group
+        wx:if="{{state.kind === 'receive' || state.kind === 'transfer' || state.kind === 'merge'}}"
+        theme="card"
+        title="库存位置"
+      >
+        <qyt-picker-field
+          wx:if="{{state.kind === 'receive'}}"
+          title="库位"
+          note="{{selectedLocationName || '请选择库位'}}"
+          icon="location"
+          options="{{locations}}"
+          value="{{state.values.locationId}}"
+          label-key="name"
+          value-key="id"
+          required
+          bind:change="onLocationChange"
+        />
+        <qyt-picker-field
+          wx:if="{{state.kind === 'receive'}}"
+          title="库存状态"
+          note="{{selectedStatusName || '请选择状态'}}"
+          icon="check-circle"
+          options="{{statuses}}"
+          value="{{state.values.statusCode}}"
+          label-key="name"
+          value-key="code"
+          required
+          bind:change="onStatusChange"
+        />
+        <qyt-picker-field
+          wx:if="{{state.kind === 'transfer' || state.kind === 'merge'}}"
+          title="目标库位"
+          note="{{selectedTargetLocationName || '请选择目标库位'}}"
+          icon="location"
+          options="{{locations}}"
+          value="{{state.values.toLocationId}}"
+          label-key="name"
+          value-key="id"
+          required
+          bind:change="onToLocationChange"
+        />
+        <t-cell
+          wx:if="{{nextLocationCursor}}"
+          title="加载更多库位"
+          note="{{loadingMoreLocations ? '正在加载' : '继续选择'}}"
+          left-icon="more"
+          arrow
+          bind:click="onLoadMoreLocations"
+        />
+      </t-cell-group>
+
+      <view wx:if="{{errors.locationId || errors.statusCode || errors.toLocationId}}" class="error-block">
+        {{errors.locationId || errors.statusCode || errors.toLocationId}}
+      </view>
+
+      <view wx:if="{{state.kind === 'merge'}}" class="merge-section">
+        <view class="section-heading">
+          <text class="section-title-inline">选择合并来源</text>
+          <text class="section-copy">仅显示同物料、同状态且符合批次规则的库存项</text>
+        </view>
+        <t-checkbox-group value="{{mergeSourceIds}}" bind:change="onMergeSourcesChange">
+          <t-checkbox
+            wx:for="{{mergeCandidates}}"
+            wx:key="id"
+            value="{{item.id}}"
+            label="{{item.label}}"
+            content="{{item.content}}"
+            placement="right"
+          />
+        </t-checkbox-group>
+        <view wx:if="{{nextMergeCandidateCursor}}" class="load-more">
+          <t-button
+            variant="outline"
+            block
+            loading="{{loadingMoreMergeCandidates}}"
+            bindtap="onLoadMoreMergeCandidates"
+          >加载更多可合并库存项</t-button>
+        </view>
+        <view wx:if="{{errors.sources}}" class="error-block">{{errors.sources}}</view>
+      </view>
+
+      <view class="form-section">
+        <view wx:if="{{state.kind !== 'merge'}}" class="form-field">
+          <t-input
+            label="数量"
+            value="{{state.values.quantity}}"
+            type="digit"
+            placeholder="请输入数量"
+            readonly="{{state.trackingMode === 'serial' && (state.kind === 'receive' || state.kind === 'remove' || state.kind === 'transfer' || state.kind === 'count')}}"
+            status="{{errors.quantity ? 'error' : 'default'}}"
+            tips="{{errors.quantity}}"
+            data-field="quantity"
+            bind:change="onFieldInput"
+          />
+        </view>
+
+        <view wx:if="{{state.kind === 'receive' && state.trackingMode === 'batch'}}" class="form-field">
+          <t-input
+            label="批次号"
+            value="{{state.values.batchCode}}"
+            placeholder="请输入批次号"
+            status="{{errors.batchCode ? 'error' : 'default'}}"
+            tips="{{errors.batchCode}}"
+            data-field="batchCode"
+            bind:change="onFieldInput"
+          />
+        </view>
+
+        <view wx:if="{{state.kind === 'receive' && state.trackingMode === 'serial'}}" class="form-field">
+          <t-input
+            label="序列号"
+            value="{{state.values.serialNumber}}"
+            placeholder="请输入唯一序列号"
+            status="{{errors.serialNumber ? 'error' : 'default'}}"
+            tips="{{errors.serialNumber}}"
+            data-field="serialNumber"
+            bind:change="onFieldInput"
+          />
+        </view>
+
+        <view wx:if="{{state.kind === 'adjust' || state.kind === 'count'}}" class="form-field">
+          <t-input
+            label="原因"
+            value="{{state.values.reason}}"
+            placeholder="请说明本次变更原因"
+            status="{{errors.reason ? 'error' : 'default'}}"
+            tips="{{errors.reason}}"
+            data-field="reason"
+            bind:change="onFieldInput"
+          />
+        </view>
+
+        <view
+          wx:if="{{state.kind === 'add' || state.kind === 'remove' || state.kind === 'transfer' || state.kind === 'merge'}}"
+          class="form-field"
+        >
+          <t-textarea
+            label="备注"
+            value="{{state.values.note}}"
+            placeholder="补充本次操作说明（可选）"
+            autosize
+            maxlength="200"
+            data-field="note"
+            bind:change="onFieldInput"
+          />
+        </view>
+      </view>
+
+      <view class="submit-area">
+        <t-button
+          theme="primary"
+          size="large"
+          block
+          loading="{{state.submitting}}"
+          disabled="{{state.submitting}}"
+          bindtap="onSubmit"
+        >确认{{title}}</t-button>
+      </view>
+      <view class="safe-bottom" />
+    </block>
+  </block>
+</view>

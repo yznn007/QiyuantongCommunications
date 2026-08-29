@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "扫码",
+  "usingComponents": {
+    "qyt-detail-hero": "../../components/detail-hero/index",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-cell": "tdesign-miniprogram/cell/cell",
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group",
+    "t-input": "tdesign-miniprogram/input/input",
+    "t-loading": "tdesign-miniprogram/loading/loading"
+  }
+}

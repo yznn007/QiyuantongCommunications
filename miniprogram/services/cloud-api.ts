@@ -1,5 +1,4 @@
 import type { ApiError, ApiResult, ClientErrorCode } from '../models/core-api';
-import type { ApiResult as LegacyApiResult } from '../models/api';
 
 const CLIENT_ERROR_CODES: readonly ClientErrorCode[] = [
   'NETWORK_ERROR',
@@ -63,18 +62,6 @@ export async function callCoreApi<TPayload extends object, TData>(
       error: { code: 'NETWORK_ERROR', message: '网络异常，请稍后重试' }
     };
   }
-}
-
-/**
- * 旧页面在整体切换完成前继续使用同名入口；新页面必须使用 coreInventoryApi。
- */
-export async function callApi<TPayload extends object, TData>(
-  action: string,
-  payload: TPayload,
-  requestId?: string
-): Promise<LegacyApiResult<TData>> {
-  const result = await callCoreApi<TPayload, TData>(action, payload, requestId);
-  return result.ok ? { ok: true, data: result.data } : (result as LegacyApiResult<TData>);
 }
 
 export function showApiError(error: ApiError | { code: string; message: string }): void {

@@ -1,12 +1,18 @@
-<view wx:if="{{items.length}}" class="tracking-timeline">
-  <view wx:for="{{items}}" wx:key="id" class="tracking-item">
+<view wx:if="{{viewItems.length}}" class="tracking-timeline">
+  <view wx:for="{{viewItems}}" wx:key="id" class="tracking-item">
     <view class="tracking-marker"></view>
     <view class="tracking-content">
       <view class="tracking-head">
-        <text class="tracking-kind">{{item.kind}}</text>
-        <text class="tracking-delta">{{item.deltaAtomic}}</text>
+        <view class="tracking-title-group">
+          <text class="tracking-kind">{{item.title}}</text>
+          <text wx:if="{{item.subtitle}}" class="tracking-subtitle">{{item.subtitle}}</text>
+        </view>
+        <text class="tracking-delta {{item.tone}}">{{item.delta}}</text>
       </view>
-      <text class="tracking-time">{{item.occurredAt}}</text>
+      <text wx:if="{{item.quantity}}" class="tracking-detail">{{item.quantity}}</text>
+      <text wx:if="{{item.location}}" class="tracking-detail">{{item.location}}</text>
+      <text wx:if="{{item.actor}}" class="tracking-detail">操作人 {{item.actor}}</text>
+      <text class="tracking-time">{{item.time}}</text>
       <text wx:if="{{item.note}}" class="tracking-note">{{item.note}}</text>
     </view>
   </view>

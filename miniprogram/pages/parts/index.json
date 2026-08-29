@@ -1,7 +1,14 @@
 {
   "navigationBarTitleText": "物料",
   "usingComponents": {
+    "qyt-detail-hero": "../../components/detail-hero/index",
     "qyt-empty-state": "../../components/empty-state/index",
-    "qyt-entity-card": "../../components/entity-card/index"
+    "qyt-entity-card": "../../components/entity-card/index",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-dropdown-item": "tdesign-miniprogram/dropdown-item/dropdown-item",
+    "t-dropdown-menu": "tdesign-miniprogram/dropdown-menu/dropdown-menu",
+    "t-search": "tdesign-miniprogram/search/search",
+    "t-tab-panel": "tdesign-miniprogram/tab-panel/tab-panel",
+    "t-tabs": "tdesign-miniprogram/tabs/tabs"
   }
 }

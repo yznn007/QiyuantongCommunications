@@ -1,0 +1,19 @@
+@import "../../styles/admin-mobile.wxss";
+
+.permission-group {
+  margin-top: var(--qyt-space-md);
+}
+
+.permission-role {
+  display: block;
+  color: var(--qyt-text);
+  font-size: var(--qyt-body-size);
+  font-weight: 650;
+}
+
+.permission-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
+  margin-top: var(--qyt-space-sm);
+}

@@ -1,0 +1,14 @@
+{
+  "navigationBarTitleText": "参数模板",
+  "usingComponents": {
+    "qyt-empty-state": "../../components/empty-state/index",
+    "qyt-picker-field": "../../components/picker-field/index",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-cell": "tdesign-miniprogram/cell/cell",
+    "t-cell-group": "tdesign-miniprogram/cell-group/cell-group",
+    "t-input": "tdesign-miniprogram/input/input",
+    "t-switch": "tdesign-miniprogram/switch/switch",
+    "t-tag": "tdesign-miniprogram/tag/tag",
+    "t-textarea": "tdesign-miniprogram/textarea/textarea"
+  }
+}

@@ -43,6 +43,21 @@ class FirstLocationReadHiddenRepository implements CoreInventoryRepository {
 }
 
 describe('库位服务', () => {
+  it('用同一请求 ID 重放库位创建且拒绝不同载荷复用', async () => {
+    const { repository, ownerActor } = await createOwnerFixture();
+    const locations = new StockLocationService(repository);
+    const input = { requestId: 'create-location-1', name: 'A 区' };
+
+    const location = await locations.saveLocation(ownerActor, input);
+    const replayed = await locations.saveLocation(ownerActor, input);
+
+    expect(replayed.id).toBe(location.id);
+    await expect(repository.list('stockLocations', {})).resolves.toHaveLength(1);
+    await expect(
+      locations.saveLocation(ownerActor, { ...input, name: 'B 区' })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+  });
+
   it('创建子库位时维护父级的直接活动子级计数', async () => {
     const { repository, ownerActor } = await createOwnerFixture();
     const locations = new StockLocationService(repository);

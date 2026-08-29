@@ -77,7 +77,10 @@ describe('物料工作台视图模型', () => {
       category('cat-connector', '连接器', { parentId: 'cat-electrical' })
     ];
     const parts = [
-      part('part-usb', 'USB 线', { categoryId: 'cat-connector' }),
+      part('part-usb', 'USB 线', {
+        categoryId: 'cat-connector',
+        stock: { quantityAtomic: 425, precision: 2, value: '4.25' }
+      }),
       part('part-resistor', '电阻')
     ];
     const state = createPartsWorkspaceState({
@@ -88,21 +91,67 @@ describe('物料工作台视图模型', () => {
     });
 
     expect(state.categoryOptions).toEqual([
-      { id: 'all', label: '全部分类' },
-      { id: 'cat-electrical', label: '电气' },
-      { id: 'cat-connector', label: '电气 / 连接器' }
+      { value: 'all', label: '全部分类' },
+      { value: 'cat-electrical', label: '电气' },
+      { value: 'cat-connector', label: '电气 / 连接器' }
+    ]);
+    expect(state.selectedCategoryLabel).toBe('电气');
+    expect(state.categoryCards).toEqual([
+      {
+        id: 'cat-electrical',
+        title: '电气',
+        subtitle: '电气',
+        icon: 'folder-open',
+        value: '0',
+        metadata: [{ label: '子分类', value: '0' }],
+        actions: [],
+        archived: false
+      },
+      {
+        id: 'cat-connector',
+        title: '连接器',
+        subtitle: '电气 / 连接器',
+        icon: 'folder-open',
+        value: '0',
+        metadata: [{ label: '子分类', value: '0' }],
+        actions: [],
+        archived: false
+      }
     ]);
     expect(state.partCards).toHaveLength(1);
     expect(state.partCards[0]).toMatchObject({
       id: 'part-usb',
-      title: 'USB 线',
-      subtitle: 'PART-USB · A',
+      title: 'PART-USB',
+      subtitle: 'USB 线 · A',
+      value: '4.25 pcs',
       metadata: [
         { label: '单位', value: 'pcs' },
-        { label: '库存实体', value: '4' },
         { label: '追踪方式', value: '不追踪' }
       ]
     });
+    expect(state.permissions).toEqual({
+      canCreateCategory: false,
+      canEditCategory: false,
+      canCreatePart: false
+    });
+  });
+
+  it('按角色权限显示分类和物料维护入口', () => {
+    const state = createPartsWorkspaceState({
+      categories: [category('cat-1', '连接器')],
+      parts: [part('part-1', 'USB 线')],
+      roles: {
+        partCategory: ['add', 'change'],
+        part: ['add']
+      }
+    });
+
+    expect(state.permissions).toEqual({
+      canCreateCategory: true,
+      canEditCategory: true,
+      canCreatePart: true
+    });
+    expect(state.categoryCards[0]?.actions).toEqual([{ id: 'edit', label: '编辑' }]);
   });
 });
 

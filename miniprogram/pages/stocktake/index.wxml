@@ -1,0 +1,106 @@
+<view class="page stocktake-page" style="{{appearanceStyle}}">
+  <view wx:if="{{loading}}" class="loading-copy">正在加载盘点</view>
+  <qyt-empty-state
+    wx:elif="{{errorState}}"
+    state="error"
+    title="{{errorState.title}}"
+    description="{{errorState.description}}"
+    retryText="{{errorState.retryText}}"
+    bind:retry="onRetry"
+  />
+
+  <block wx:elif="{{view}}">
+    <qyt-detail-hero
+      title="{{view.title}}"
+      subtitle="{{view.subtitle}}"
+      description="逐项核对账面数量与现场实盘数量"
+      icon="check-circle"
+      status="{{view.phase === 'open' ? '进行中' : view.phase === 'closed' ? '已关闭' : '准备中'}}"
+      statusTheme="{{view.phase === 'open' ? 'primary' : view.phase === 'closed' ? 'default' : 'warning'}}"
+    />
+
+    <t-cell-group theme="card" title="盘点进度">
+      <t-cell title="盘点行" note="{{view.summary.totalLineCount}}" left-icon="root-list" />
+      <t-cell title="已结算" note="{{view.summary.countedLineCount}}" left-icon="check-circle" />
+      <t-cell title="待实盘" note="{{view.summary.pendingLineCount}}" left-icon="time" />
+    </t-cell-group>
+    <view wx:if="{{view.pageError}}" class="inline-error">{{view.pageError}}</view>
+
+    <t-cell-group wx:if="{{view.canCreateLine}}" theme="card" title="加入库存项">
+      <t-cell
+        title="扫码加入"
+        description="扫描库存项条码、二维码或内部码"
+        left-icon="scan"
+        arrow
+        hover
+        bind:click="onScanStockItem"
+      />
+      <qyt-picker-field
+        title="从列表选择"
+        note="{{stockItemOptions.length ? '已加载 ' + stockItemOptions.length + ' 项' : '暂无可选库存项'}}"
+        description="按物料、追踪码和库位识别"
+        icon="view-list"
+        options="{{stockItemOptions}}"
+        value="{{selectedStockItemId}}"
+        label-key="label"
+        value-key="id"
+        disabled="{{!stockItemOptions.length}}"
+        bind:change="onSelectStockItem"
+      />
+      <t-cell
+        wx:if="{{nextStockItemCursor}}"
+        title="加载更多可选库存项"
+        note="{{loadingStockItemOptions ? '正在加载' : '继续'}}"
+        left-icon="more"
+        arrow
+        bind:click="onLoadMoreStockItemOptions"
+      />
+    </t-cell-group>
+    <view wx:if="{{stockItemOptionsError}}" class="inline-error">{{stockItemOptionsError}}</view>
+    <view wx:if="{{view.createLineSubmitting}}" class="loading-copy">正在加入盘点</view>
+    <view wx:if="{{view.createLineError}}" class="inline-error">{{view.createLineError}}</view>
+
+    <view class="section-title">逐行实盘</view>
+    <view wx:if="{{!view.lines.length}}" class="empty-copy">当前盘点还没有库存项</view>
+    <view wx:else class="line-list">
+      <view wx:for="{{view.lines}}" wx:key="id" class="line-stack">
+        <qyt-entity-card
+          title="{{item.title}}"
+          subtitle="{{item.subtitle}}"
+          image="{{item.image}}"
+          icon="{{item.icon}}"
+          value="{{item.value}}"
+          status="{{item.statusLabel}}"
+          metadata="{{item.metadata}}"
+          arrow="{{false}}"
+        />
+        <view wx:if="{{!item.counted}}" class="line-form">
+          <text class="line-command-copy">进入统一库存操作页填写实盘数量和盘点原因。</text>
+          <view class="line-submit">
+            <t-button
+              theme="primary"
+              block
+              data-line-id="{{item.id}}"
+              bindtap="onCountLine"
+            >填写实盘结果</t-button>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="fixed-actions">
+      <t-button
+        theme="danger"
+        size="large"
+        block
+        disabled="{{!view.canClose}}"
+        loading="{{view.closeSubmitting}}"
+        bindtap="onCloseStocktake"
+      >关闭盘点</t-button>
+      <text wx:if="{{!view.canClose && view.closeDisabledReason}}" class="action-hint">
+        {{view.closeDisabledReason}}
+      </text>
+    </view>
+    <view class="safe-bottom" />
+  </block>
+</view>

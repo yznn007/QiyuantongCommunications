@@ -1,0 +1,40 @@
+.stock-item-page {
+  padding: 0;
+  background: var(--qyt-bg);
+}
+
+.detail-tabs {
+  --td-tab-nav-bg-color: var(--qyt-brand);
+  --td-tab-item-color: rgb(6 38 58 / 68%);
+  --td-tab-item-active-color: #06263a;
+  --td-tab-track-color: #fff;
+  --td-tab-track-thickness: 5rpx;
+}
+
+.tab-content {
+  min-height: calc(100vh - 96rpx);
+  padding: 0 0 160rpx;
+  background: var(--qyt-bg);
+}
+
+.history-panel {
+  background: var(--qyt-surface);
+}
+
+.empty-copy {
+  padding: 54rpx 32rpx;
+  background: var(--qyt-surface);
+  color: var(--qyt-muted);
+  text-align: center;
+}
+
+.loading-copy {
+  padding: 96rpx 0;
+  color: var(--qyt-muted);
+  text-align: center;
+}
+
+.load-more {
+  padding: 20rpx 32rpx 36rpx;
+  background: var(--qyt-surface);
+}

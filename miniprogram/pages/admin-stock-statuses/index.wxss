@@ -1,0 +1,10 @@
+@import "../../styles/admin-mobile.wxss";
+
+.status-dot {
+  width: 24rpx;
+  height: 24rpx;
+  margin-right: var(--qyt-space-sm);
+  border: 4rpx solid var(--qyt-surface);
+  border-radius: 999rpx;
+  box-shadow: 0 0 0 1rpx var(--qyt-border);
+}

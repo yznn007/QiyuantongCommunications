@@ -13,7 +13,11 @@ export interface CoreTransaction {
 
 export interface CoreListQuery {
   where?: Record<string, unknown>;
+  whereIn?: Record<string, readonly unknown[]>;
+  whereMissing?: readonly string[];
+  search?: { fields: readonly string[]; keyword: string };
   orderBy?: readonly [string, 'asc' | 'desc'][];
+  after?: readonly unknown[];
   limit?: number;
 }
 

@@ -1,8 +1,0 @@
-{
-  "navigationBarTitleText": "启源通通讯",
-  "navigationStyle": "custom",
-  "usingComponents": {
-    "t-loading": "tdesign-miniprogram/loading/loading",
-    "t-icon": "tdesign-miniprogram/icon/icon"
-  }
-}

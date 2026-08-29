@@ -46,6 +46,8 @@ export interface StocktakeDto {
   id: string;
   version: number;
   scopeLocationId?: string;
+  scopeLocationName?: string;
+  scopeLocationPath?: string;
   state: StocktakeState;
   openedByUserId: string;
   openedAt: string;
@@ -64,6 +66,17 @@ export interface StocktakeLineDto extends BaseDto {
   expectedAtomic: number;
   countedAtomic?: number;
   commandId?: string;
+  partName?: string;
+  partIpn?: string;
+  partUnit?: string;
+  partImageFileId?: string;
+  trackingCode?: string;
+  locationName?: string;
+  locationPath?: string;
+  statusName?: string;
+  statusColor?: string;
+  expectedQuantity?: import('./core-api').QuantityDto;
+  countedQuantity?: import('./core-api').QuantityDto;
 }
 
 export interface StocktakeDetailDto {

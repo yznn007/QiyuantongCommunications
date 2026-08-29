@@ -1,51 +1,82 @@
 <view class="page editor-page" style="{{appearanceStyle}}">
   <view wx:if="{{loading}}" class="loading-copy">正在读取物料</view>
   <block wx:else>
-    <view class="card">
-      <label class="field-label required">物料编号</label>
-      <input class="input" value="{{form.ipn}}" data-field="ipn" bindinput="setField" />
+    <qyt-detail-hero
+      title="{{editingPart ? editingPart.ipn : '新建物料'}}"
+      subtitle="{{editingPart ? editingPart.name : 'Part'}}"
+      description="{{editingPart ? editingPart.description : '录入物料身份、分类与库存追踪规则'}}"
+      image="{{editingPart ? editingPart.imageFileId : ''}}"
+      icon="app"
+    />
 
-      <label class="field-label required">名称</label>
-      <input class="input" value="{{form.name}}" data-field="name" bindinput="setField" />
-
-      <label class="field-label">描述</label>
-      <textarea class="textarea" value="{{form.description}}" data-field="description" bindinput="setField" auto-height />
-
-      <label class="field-label">分类</label>
-      <picker range="{{categories}}" range-key="name" value="{{categoryIndex}}" bindchange="onCategoryChange">
-        <view class="picker">{{categories[categoryIndex].name || '未分类'}}</view>
-      </picker>
-
-      <label class="field-label">版本</label>
-      <input class="input" value="{{form.revision}}" data-field="revision" bindinput="setField" />
+    <view class="form-section">
+      <t-input label="物料编号" value="{{form.ipn}}" placeholder="例如 IPN-001" data-field="ipn" bind:change="setField" />
+      <t-input label="名称" value="{{form.name}}" placeholder="请输入物料名称" data-field="name" bind:change="setField" />
+      <t-textarea
+        label="描述"
+        value="{{form.description}}"
+        placeholder="补充规格、用途或识别说明"
+        autosize
+        maxlength="300"
+        data-field="description"
+        bind:change="setField"
+      />
+      <qyt-picker-field
+        title="分类"
+        note="{{selectedCategoryName}}"
+        icon="tree-round-dot-vertical"
+        options="{{categoryOptions}}"
+        value="{{form.categoryId}}"
+        label-key="name"
+        value-key="id"
+        bind:change="onCategoryChange"
+      />
+      <t-input label="修订" value="{{form.revision}}" placeholder="例如 A" data-field="revision" bind:change="setField" />
     </view>
 
-    <view class="card">
-      <label class="field-label required">单位</label>
-      <input class="input" value="{{form.unit}}" data-field="unit" bindinput="setField" />
-
-      <label class="field-label required">数量精度</label>
-      <input class="input" type="number" value="{{form.quantityPrecision}}" data-field="quantityPrecision" bindinput="setField" />
-
-      <label class="field-label">追踪方式</label>
-      <picker range="{{trackingModes}}" range-key="label" value="{{trackingIndex}}" bindchange="onTrackingChange">
-        <view class="picker">{{trackingModes[trackingIndex].label}}</view>
-      </picker>
-      <text class="hint">{{trackingHint}}</text>
+    <view class="form-section">
+      <t-input label="单位" value="{{form.unit}}" placeholder="例如 个、pcs、kg" data-field="unit" bind:change="setField" />
+      <t-input
+        label="数量精度"
+        value="{{form.quantityPrecision}}"
+        type="number"
+        placeholder="0 到 6"
+        data-field="quantityPrecision"
+        bind:change="setField"
+      />
+      <qyt-picker-field
+        title="追踪方式"
+        note="{{selectedTrackingName}}"
+        description="{{trackingHint}}"
+        icon="barcode"
+        options="{{trackingModes}}"
+        value="{{form.trackingMode}}"
+        bind:change="onTrackingChange"
+      />
     </view>
 
     <view class="fixed-actions">
-      <button class="primary-button" loading="{{saving}}" disabled="{{saving}}" bindtap="onSubmit">保存</button>
+      <t-button theme="primary" size="large" block loading="{{saving}}" disabled="{{saving || !canSave}}" bindtap="onSubmit">
+        保存物料
+      </t-button>
     </view>
 
-    <block wx:if="{{editingPart}}">
-      <view class="section-title">归档</view>
-      <view class="card danger-card">
-        <label class="field-label required">归档原因</label>
-        <textarea class="textarea" value="{{archiveReason}}" data-field="archiveReason" bindinput="setArchiveReason" auto-height />
-        <button class="danger-button" bindtap="onArchiveTap">归档物料</button>
+    <view wx:if="{{editingPart && canArchive}}" class="archive-section">
+      <view class="section-title">归档物料</view>
+      <view class="danger-panel">
+        <t-textarea
+          label="归档原因"
+          value="{{archiveReason}}"
+          placeholder="说明为什么停用此物料"
+          autosize
+          maxlength="200"
+          bind:change="setArchiveReason"
+        />
+        <view class="archive-action">
+          <t-button theme="danger" variant="outline" block bindtap="onArchiveTap">归档物料</t-button>
+        </view>
       </view>
-    </block>
+    </view>
     <view class="safe-bottom"></view>
   </block>
 </view>
